@@ -219,8 +219,10 @@ export function bgmEventFor(game) {
     case 'explore':
     case 'outcome':
       return 'explore';
-    case 'event':
-      return 'eerie';
+    case 'event': {
+      const custom = game.event && game.event.event && game.event.event.bgm;
+      return custom && AUDIO_EVENTS[custom] ? custom : 'explore';
+    }
     default:
       return 'explore';
   }

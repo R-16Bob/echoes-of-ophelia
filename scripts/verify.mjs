@@ -253,6 +253,8 @@ const { bgmEventFor } = await import('../src/data/audio.js');
 ok('战斗 BGM 按敌人分流', bgmEventFor({ screen: 'combat', combat: { enemy: { id: 'chorus' } } }) === 'bossFinal');
 ok('普通战斗 BGM', bgmEventFor({ screen: 'combat', combat: { enemy: { id: 'crawler' } } }) === 'battle');
 ok('标题 BGM', bgmEventFor({ screen: 'title' }) === 'title');
+ok('普通事件卡沿用探索 BGM（不切歌）', bgmEventFor({ screen: 'event', event: { event: { id: 'gate_marks' } } }) === 'explore');
+ok('长剧情事件卡可通过 bgm 字段切曲', bgmEventFor({ screen: 'event', event: { event: { id: 'later', bgm: 'eerie' } } }) === 'eerie');
 const { AUDIO_EVENTS } = await import('../src/data/audio.js');
 const { existsSync } = await import('node:fs');
 ok(

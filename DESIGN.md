@@ -348,6 +348,8 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 2. 在 `src/data/audio.js` 的 `AUDIO_EVENTS` 里加事件，填 `src / volume / fadeIn / fadeOut / priority`；
 3. 让它被触发：改 `bgmEventFor(game)`（按 screen / 敌人分流），或在 `App.render` 里 `audio.sync(game, '事件id')`。
 
+**切歌原则**：只给玩家会停留较久的场景单独配曲（战斗、安全屋、长剧情事件、结局）。普通事件卡只有几秒阅读+选择，沿用探索曲，避免高频交叉淡入淡出打断节奏；未来的长剧情事件在事件数据里写 `bgm: 'eerie'` 即可单独切曲，`bgmEventFor` 会优先读这个字段。
+
 控制器不认具体曲名，只消费表：换曲、叠优先级、改淡入淡出时长都只改表。音效同理走 `SFX_EVENTS`（WebAudio 合成参数），加一条即可。
 
 ### 加一个特殊行动
