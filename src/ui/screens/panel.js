@@ -613,12 +613,28 @@ export function savePanel(game, app) {
   const mode = app.ui.saveMode === 'load' ? 'load' : 'save';
   const slots = game.getSaves();
   const flash = app.ui.saveFlash;
-  const slotCard = (slot) => {
+  const slotCard = (slot, { readOnly = false } = {}) => {
     const empty = slot.empty;
+    const isAuto = slot.slot === 'auto';
+    const name = isAuto ? '自动存档' : `存档位 ${slot.slot}`;
     const confirmSave = app.ui.confirmSaveSlot === slot.slot;
     const confirmDelete = app.ui.confirmDeleteSlot === slot.slot;
     const actions = [];
-    if (mode === 'save') {
+    const loadAction = h(
+      'button',
+      {
+        class: `btn btn--small ${empty ? 'btn--quiet' : 'btn--primary'}`,
+        disabled: empty,
+        dataset: { sfx: empty ? null : 'confirm' },
+        onclick: () => {
+          if (!empty) app.loadSlot(slot.slot);
+        },
+      },
+      '读取',
+    );
+    if (readOnly) {
+      actions.push(loadAction);
+    } else if (mode === 'save') {
       actions.push(
         h(
           'button',
@@ -638,20 +654,7 @@ export function savePanel(game, app) {
         ),
       );
     } else {
-      actions.push(
-        h(
-          'button',
-          {
-            class: `btn btn--small ${empty ? 'btn--quiet' : 'btn--primary'}`,
-            disabled: empty,
-            dataset: { sfx: empty ? null : 'confirm' },
-            onclick: () => {
-              if (!empty) app.loadSlot(slot.slot);
-            },
-          },
-          '读取',
-        ),
-      );
+      actions.push(loadAction);
     }
     if (!empty) {
       actions.push(
@@ -675,11 +678,11 @@ export function savePanel(game, app) {
     }
     return h(
       'article',
-      { class: `save-slot ${empty ? 'save-slot--empty' : ''}`.trim() },
+      { class: `save-slot ${empty ? 'save-slot--empty' : ''} ${isAuto ? 'save-slot--auto' : ''}`.trim() },
       h(
         'div',
         { class: 'save-slot__head' },
-        h('div', { class: 'save-slot__name' }, `存档位 ${slot.slot}`),
+        h('div', { class: 'save-slot__name' }, name),
         h(
           'div',
           { class: 'save-slot__meta' },
@@ -691,6 +694,9 @@ export function savePanel(game, app) {
         : h(
             'div',
             { class: 'save-slot__rows' },
+            isAuto
+              ? h('div', {}, h('span', {}, '触发'), h('b', {}, AUTO_SAVE_LABELS[slot.trigger] || slot.trigger || '自动'))
+              : null,
             h('div', {}, h('span', {}, '记录时间'), h('b', {}, formatSaveTime(slot.savedAt))),
             h('div', {}, h('span', {}, '游玩时长'), h('b', {}, formatPlayTime(slot.playSeconds))),
             h('div', {}, h('span', {}, '当前区域'), h('b', {}, slot.areaName || '校园')),
@@ -699,6 +705,10 @@ export function savePanel(game, app) {
       h('div', { class: 'save-slot__actions' }, actions),
     );
   };
+  const auto = game.getAutoSave();
+  const cards = [];
+  if (auto) cards.push(slotCard(auto, { readOnly: true }));
+  for (const slot of slots) cards.push(slotCard(slot));
   return modalPanel(
     mode === 'load' ? '读取存档' : '存档',
     h(
@@ -709,14 +719,22 @@ export function savePanel(game, app) {
         { class: 'list__desc' },
         mode === 'load'
           ? '读取会覆盖当前进度。存档包含角色状态、探索度与当前事件；战斗与临时浮层不会写入。'
-          : '选择一个位置写入当前进度。战斗、结局与结算画面不能存档。',
+          : '选择一个位置写入当前进度。战斗、结局与结算画面不能存档；自动存档在进入安全屋时写入。',
       ),
       flash ? h('div', { class: 'save-flash' }, flash) : null,
-      h('div', { class: 'saves__list' }, slots.map(slotCard)),
+      h('div', { class: 'saves__list' }, cards),
     ),
     closeFoot(app),
   );
 }
+
+const AUTO_SAVE_LABELS = {
+  prologue: '序章结束',
+  event: '事件结算',
+  fixed: '区域剧情',
+  safe: '进入安全屋',
+  combat: '战斗胜利',
+};
 
 export function settingsPanel(game, app) {
   const body = h(

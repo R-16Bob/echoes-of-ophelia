@@ -38,7 +38,9 @@ export function titleScreen(game, app) {
             },
           },
           h('span', {}, '继 续 游 戏'),
-          h('span', { class: 'faint' }, latest ? `存档位 ${latest.slot} · ${latest.areaName}` : 'NO SAVE'),
+          h('span', { class: 'faint' }, latest
+            ? `${latest.slot === 'auto' ? '自动存档' : `存档位 ${latest.slot}`} · ${latest.areaName}`
+            : 'NO SAVE'),
         ),
         h(
           'button',
@@ -74,7 +76,7 @@ export function titleScreen(game, app) {
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.10'),
+        h('span', {}, 'DEMO 0.11'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),

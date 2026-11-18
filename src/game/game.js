@@ -17,7 +17,15 @@ import { Combat } from './combat.js';
 import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
 import { audio } from '../audio/index.js';
-import { SAVE_VERSION, SAVE_SLOTS, readSaves, writeSaves } from './save.js';
+import {
+  SAVE_VERSION,
+  SAVE_SLOTS,
+  readSaves,
+  writeSaves,
+  readAutoSave,
+  writeAutoSave,
+  clearAutoSave,
+} from './save.js';
 
 const SETTINGS_KEY = 'alice.settings.v1';
 const DEFAULT_SETTINGS = { showRolls: true, bgmVolume: 60, sfxVolume: 70, muted: false };
@@ -26,7 +34,8 @@ function loadSettings() {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SETTINGS_KEY) : null;
     if (!raw) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) || {};
+    return { ...DEFAULT_SETTINGS, ...parsed };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }
@@ -289,26 +298,37 @@ export class Game {
     return list;
   }
 
-  latestSave() {
-    const filled = this.getSaves().filter((slot) => !slot.empty);
-    if (filled.length === 0) return null;
-    return filled.sort((a, b) => b.savedAt - a.savedAt)[0];
+  getAutoSave() {
+    const entry = readAutoSave();
+    if (!entry) return null;
+    return {
+      slot: 'auto',
+      empty: false,
+      level: entry.level || 0,
+      areaName: entry.areaName || '',
+      progress: entry.progress || 0,
+      savedAt: entry.savedAt || 0,
+      playSeconds: entry.playSeconds || 0,
+      screen: entry.screen || '',
+      trigger: entry.trigger || '',
+    };
   }
 
-  saveGame(slot) {
-    if (!this.canSave()) {
-      this.notice = this.state
-        ? '战斗中、浮层未处理或本局已结束时无法存档。'
-        : '还没有可以保存的游戏。';
-      this.emit();
-      return false;
-    }
+  latestSave() {
+    const list = this.getSaves().filter((slot) => !slot.empty);
+    const auto = this.getAutoSave();
+    if (auto) list.push(auto);
+    if (list.length === 0) return null;
+    return list.sort((a, b) => b.savedAt - a.savedAt)[0];
+  }
+
+  buildSaveEntry(extra = {}) {
     const state = this.state;
     const area = state.currentArea ? getArea(state.currentArea) : null;
     const runtime = state.currentArea ? state.areas[state.currentArea] : null;
     state.playSeconds = this.playSeconds();
     this.sessionStartedAt = Date.now();
-    const entry = {
+    return {
       version: SAVE_VERSION,
       savedAt: Date.now(),
       playSeconds: state.playSeconds,
@@ -320,7 +340,31 @@ export class Game {
       state: deepClone(state),
       event: this.event ? deepClone(this.event) : null,
       safe: this.safe ? deepClone(this.safe) : null,
+      ...extra,
     };
+  }
+
+  saveGame(slot, { auto = false } = {}) {
+    if (!this.canSave()) {
+      if (!auto) {
+        this.notice = this.state
+          ? '战斗中、浮层未处理或本局已结束时无法存档。'
+          : '还没有可以保存的游戏。';
+        this.emit();
+      }
+      return false;
+    }
+    const entry = this.buildSaveEntry(auto ? { trigger: this.autoSaveTrigger || '' } : {});
+    if (slot === 'auto' || auto) {
+      if (!writeAutoSave(entry)) {
+        if (!auto) {
+          this.notice = '写入自动存档失败（浏览器可能禁用了本地存储）。';
+          this.emit();
+        }
+        return false;
+      }
+      return true;
+    }
     const saves = readSaves();
     saves[slot] = entry;
     if (!writeSaves(saves)) {
@@ -333,9 +377,29 @@ export class Game {
     return true;
   }
 
+  /**
+   * 写自动存档。调用点就是「可配置的存档点」：
+   * 默认只在进入安全屋时调用；剧情事件可在数据里标 `autosave: true`，
+   * 或在流程代码里直接调用 `game.autoSave('标签')`。
+   */
+  autoSave(label = 'checkpoint') {
+    if (!this.canSave()) return false;
+    const names = {
+      safe: '进入安全屋',
+      prologue: '序章结束',
+      event: '事件结算',
+      fixed: '区域剧情',
+      combat: '战斗胜利',
+    };
+    this.autoSaveTrigger = label;
+    const ok = this.saveGame('auto', { auto: true });
+    if (ok) this.logEvent('save', `自动存档 · ${names[label] || label}`);
+    this.autoSaveTrigger = '';
+    return ok;
+  }
+
   loadGame(slot) {
-    const saves = readSaves();
-    const entry = saves[slot];
+    const entry = slot === 'auto' ? readAutoSave() : readSaves()[slot];
     if (!entry || entry.version !== SAVE_VERSION || !entry.state) {
       this.notice = '这个存档位是空的，或者存档版本不兼容。';
       this.emit();
@@ -366,6 +430,11 @@ export class Game {
   }
 
   deleteSave(slot) {
+    if (slot === 'auto') {
+      const ok = clearAutoSave();
+      if (ok) this.emit();
+      return ok;
+    }
     const saves = readSaves();
     if (!saves[slot]) return false;
     saves[slot] = null;
@@ -386,6 +455,8 @@ export class Game {
     }
     if (this.screen === 'prologue') this.logEvent('event', '爱丽丝推开铁门，走进圣艾格尼丝的校门。');
     this.setScreen('map');
+    // 剧情存档点示例：需要「推门后自动存档」时取消下一行注释。
+    // this.autoSave('prologue');
   }
 
   // ── 派生数值 ───────────────────────────────────────────
@@ -904,6 +975,7 @@ export class Game {
     if (event.isFixed) {
       runtime.cleared = true;
       this.setScreen('map');
+      if (event.event.autosave) this.autoSave('fixed');
       return;
     }
 
@@ -921,6 +993,7 @@ export class Game {
     }
 
     this.setScreen('explore');
+    if (event.event.autosave) this.autoSave('event');
   }
 
   finishDemo() {
@@ -956,6 +1029,7 @@ export class Game {
     };
     this.logEvent('safe', `进入安全屋（${at}% · 第 ${runtime ? runtime.safeVisited.length : 1} 次补给）`);
     this.setScreen('safe');
+    this.autoSave('safe');
   }
 
   leaveSafeRoom() {

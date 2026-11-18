@@ -326,6 +326,20 @@ safeSave.loadGame(3);
 ok('读档回到安全屋', safeSave.screen === 'safe' && safeSave.safe && safeSave.safe.at === 50);
 ok('删除存档', saveGame.deleteSave(1) === true && saveGame.getSaves()[0].empty === true);
 
+const autoGame = new Game();
+autoGame.deleteSave('auto');
+autoGame.newGame();
+autoGame.startGame();
+ok('默认不在序章后写自动存档', autoGame.getAutoSave() === null);
+autoGame.enterArea('gate');
+autoGame.enterSafeRoom(50);
+const auto = autoGame.getAutoSave();
+ok('进入安全屋时自动存档', auto && auto.slot === 'auto' && auto.trigger === 'safe' && auto.screen === 'safe');
+autoGame.state.hp = 3;
+ok('读档可以读取自动存档', autoGame.loadGame('auto') === true && autoGame.state.hp !== 3);
+ok('剧情代码可调用自动存档接口', autoGame.autoSave('custom') === true && autoGame.getAutoSave().trigger === 'custom');
+ok('删除自动存档', autoGame.deleteSave('auto') === true && autoGame.getAutoSave() === null);
+
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

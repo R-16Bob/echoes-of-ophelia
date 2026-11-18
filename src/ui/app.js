@@ -113,7 +113,8 @@ export class App {
 
   deleteSlot(slot) {
     const ok = this.game.deleteSave(slot);
-    this.ui.saveFlash = ok ? `已删除存档位 ${slot}。` : '这个位置没有存档。';
+    const label = slot === 'auto' ? '自动存档' : `存档位 ${slot}`;
+    this.ui.saveFlash = ok ? `已删除${label}。` : '这个位置没有存档。';
     this.ui.confirmDeleteSlot = null;
     this.render();
   }

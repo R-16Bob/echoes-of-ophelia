@@ -76,12 +76,7 @@ export function hud(game) {
         label: `理智 SAN · 侵蚀 ${mark.value}/${mark.max}`,
         pips: mark,
       }),
-      h(
-        'div',
-        { class: 'hud__xpgroup' },
-        bar('xp', state.xp, 100, { label: `经验 · LV.${state.level}` }),
-        h('div', { class: 'hud__coins', title: '硬币' }, String(state.coins)),
-      ),
+      bar('xp', state.xp, 100, { label: `经验 · LV.${state.level}` }),
     ),
     h(
       'div',

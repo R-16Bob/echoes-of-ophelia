@@ -166,6 +166,9 @@ export function applyPreview(app) {
       game.saveGame(1);
       game.state.level = 2;
       game.state.currentArea = 'gate';
+      game.state.areas.gate.progress = 50;
+      game.autoSaveTrigger = 'safe';
+      game.saveGame('auto', { auto: true });
       game.state.areas.gate.progress = 28;
       game.saveGame(2);
       app.ui.panel = 'saves';

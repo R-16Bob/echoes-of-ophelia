@@ -350,13 +350,19 @@
 @media (max-width: 620px) { .skillbook__grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* 设置 */
-.settings { padding: 4px 2px; }
+.settings { padding: 4px 2px 72px; }
 .settings__row {
   display: flex; align-items: center; justify-content: space-between; gap: 24px;
   padding: 12px 0; border-bottom: 1px solid var(--line);
 }
 .settings__row:first-child { padding-top: 0; }
 .settings__row:last-of-type { border-bottom: 0; }
+.settings__row--compact { padding: 7px 0; }
+.settings__row--compact .settings__text { display: flex; align-items: baseline; gap: 10px; }
+.settings__row--compact .list__desc { display: none; }
+.settings__row--compact b { font-size: 12.5px; }
+.save-slot--auto { border-color: rgba(143, 224, 182, 0.28); }
+.save-slot--auto .save-slot__name { color: var(--mint); }
 .settings__text { max-width: 520px; }
 .settings__text b { display: block; font-size: 13.5px; color: var(--text); }
 .settings__text .list__desc { margin-top: 4px; }
@@ -835,7 +841,7 @@
 @media (max-width: 560px) { .build { padding: 18px 14px 32px; } .build__attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settings__range { width: 120px; } }
 
 /* ── v0.9.1：存档与齿轮设置 ── */
-.saves { display: flex; flex-direction: column; gap: 12px; }
+.saves { display: flex; flex-direction: column; gap: 12px; padding-bottom: 56px; }
 .saves__list { display: grid; gap: 10px; }
 .save-slot {
   display: grid; grid-template-columns: 1fr auto; gap: 10px 16px;

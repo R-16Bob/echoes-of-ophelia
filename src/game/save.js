@@ -4,6 +4,7 @@
 export const SAVE_VERSION = 1;
 export const SAVE_SLOTS = 3;
 export const SAVE_KEY = 'alice.saves.v1';
+export const AUTO_KEY = 'alice.autosave.v1';
 
 function storage() {
   try {
@@ -42,6 +43,41 @@ export function writeSaves(map) {
   if (!store) return false;
   try {
     store.setItem(SAVE_KEY, JSON.stringify(map));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readAutoSave() {
+  const store = storage();
+  if (!store) return null;
+  try {
+    const raw = store.getItem(AUTO_KEY);
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    return entry && entry.state ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeAutoSave(entry) {
+  const store = storage();
+  if (!store) return false;
+  try {
+    store.setItem(AUTO_KEY, JSON.stringify(entry));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearAutoSave() {
+  const store = storage();
+  if (!store) return false;
+  try {
+    store.removeItem(AUTO_KEY);
     return true;
   } catch {
     return false;
