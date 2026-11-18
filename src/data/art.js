@@ -1,8 +1,8 @@
 // 插画位登记表。
 // 先由占位图填充；替换真实图片时只改这里，或直接把同名文件覆盖到 assets/images/。
 export const ART = {
-  title_bg: 'assets/images/title_bg.svg',
-  alice: 'assets/images/alice.svg',
+  title_bg: 'assets/images/title_bg.png',
+  alice: 'assets/images/alice.jpg',
   gate: 'assets/images/gate.svg',
   hall: 'assets/images/hall.svg',
   music: 'assets/images/music.svg',

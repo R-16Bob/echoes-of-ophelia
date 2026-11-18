@@ -142,6 +142,18 @@ export const SKILLS = {
     sureHit: true,
     desc: '停下脚步，调整呼吸与姿势。下一次攻击必定命中——给低命中武器留的保底手段。',
   },
+
+  // 特殊行动：切手技。只能作为本回合最后一个行动。
+  switchWeapon: {
+    id: 'switchWeapon',
+    name: '切手技',
+    en: 'SWITCH HAND',
+    cost: 50,
+    attr: 'dex',
+    kind: 'switch',
+    requiresLast: true,
+    desc: '把手里这件家伙丢回包里，抽出另一件，顺势就是一下。切换武器并立刻用新武器普通攻击；只能作为本回合最后一个行动。',
+  },
 };
 
 export function getSkill(id) {
@@ -152,3 +164,6 @@ export function getSkill(id) {
 
 /** 与武器无关、任何角色都永远可用的技能。 */
 export const UNIVERSAL_SKILLS = ['aim'];
+
+/** 战斗专用、不出现在技能面板通用组里的特殊行动。 */
+export const SPECIAL_SKILLS = ['switchWeapon'];

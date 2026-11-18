@@ -15,9 +15,11 @@ import { rollCheck, checkTarget } from './checks.js';
 import { applyEffects } from './effects.js';
 import { Combat } from './combat.js';
 import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME } from './stats.js';
+import { CODEX_CATEGORIES } from '../data/codex.js';
+import { audio } from '../audio/index.js';
 
 const SETTINGS_KEY = 'alice.settings.v1';
-const DEFAULT_SETTINGS = { showRolls: true };
+const DEFAULT_SETTINGS = { showRolls: true, bgmVolume: 60, sfxVolume: 70, muted: false };
 
 function loadSettings() {
   try {
@@ -113,6 +115,13 @@ export class Game {
     this.emit();
   }
 
+  setSetting(key, value) {
+    if (!(key in this.settings)) return;
+    this.settings[key] = value;
+    saveSettings(this.settings);
+    this.emit();
+  }
+
   // ── 图鉴 ──────────────────────────────────────────────
 
   codexHas(category, id) {
@@ -134,9 +143,24 @@ export class Game {
     return list ? list.length : 0;
   }
 
+  /** 测试用：解锁全部图鉴条目。 */
+  unlockAllCodex() {
+    for (const category of CODEX_CATEGORIES) {
+      for (const entry of category.entries()) this.unlockCodex(category.id, entry.id);
+    }
+    return this.codex;
+  }
+
+  /** 测试用：清空图鉴，恢复全部未解锁。 */
+  resetCodex() {
+    this.codex = emptyCodex();
+    saveCodex(this.codex);
+    return this.codex;
+  }
+
   // ── 状态初始化 ─────────────────────────────────────────
 
-  createState(seed = randomSeed()) {
+  createState(seed = randomSeed(), build = null) {
     this.rng = new Rng(seed);
     const areas = {};
     for (const id of AREA_ORDER) {
@@ -150,6 +174,20 @@ export class Game {
         unlocked: !def.unlock,
       };
     }
+    const attrs = build && build.attrs ? { ...ALICE.attrs, ...build.attrs } : { ...ALICE.attrs };
+    const equipment = build && build.equipment
+      ? {
+          weapon: build.equipment.weapon || null,
+          outfit: build.equipment.outfit || null,
+          trinkets: Array.isArray(build.equipment.trinkets) ? build.equipment.trinkets.slice(0, 5) : [],
+        }
+      : deepClone(ALICE.equipment);
+    const inventory = build && Array.isArray(build.inventory)
+      ? build.inventory
+          .filter((entry) => entry && entry.id)
+          .map((entry) => ({ id: entry.id, uses: entry.uses || ITEMS[entry.id]?.maxUses || 1 }))
+      : deepClone(ALICE.inventory);
+    const talents = build && Array.isArray(build.talents) ? [...new Set(build.talents)] : [...ALICE.talents];
     const state = {
       seed,
       level: 1,
@@ -159,10 +197,10 @@ export class Game {
       san: ALICE.san,
       baseMaxHp: ALICE.baseMaxHp,
       baseMaxSan: ALICE.baseMaxSan,
-      attrs: { ...ALICE.attrs },
-      equipment: deepClone(ALICE.equipment),
-      inventory: deepClone(ALICE.inventory),
-      talents: [...ALICE.talents],
+      attrs,
+      equipment,
+      inventory,
+      talents,
       cards: [],
       buffs: [],
       clues: [],
@@ -180,8 +218,8 @@ export class Game {
     return state;
   }
 
-  newGame() {
-    this.state = this.createState();
+  newGame(build = null) {
+    this.state = this.createState(randomSeed(), build);
     this.page = 0;
     this.event = null;
     this.outcome = null;
@@ -189,13 +227,21 @@ export class Game {
     this.modals = [];
     this.safe = null;
     this.ending = null;
+    this.testFight = null;
+    this.testResult = null;
     // 初始装备与专长也算「已获得」，从第一局开始就进图鉴。
-    this.unlockCodex('weapons', this.state.equipment.weapon);
-    this.unlockCodex('outfits', this.state.equipment.outfit);
+    if (this.state.equipment.weapon) this.unlockCodex('weapons', this.state.equipment.weapon);
+    if (this.state.equipment.outfit) this.unlockCodex('outfits', this.state.equipment.outfit);
     for (const trinket of this.state.equipment.trinkets) this.unlockCodex('trinkets', trinket);
     for (const entry of this.state.inventory) this.unlockCodex('items', entry.id);
     for (const talent of this.state.talents) this.unlockCodex('talents', talent);
-    this.setScreen('prologue');
+    if (build && build.skipPrologue) {
+      this.setScreen('map');
+      this.logEvent('event', '爱丽丝推开铁门，走进圣艾格尼丝的校门。');
+    } else {
+      this.setScreen('prologue');
+    }
+    audio.sfx('door');
   }
 
   backToTitle() {
@@ -278,6 +324,7 @@ export class Game {
     s.hp = clamp(s.hp + delta, 0, this.maxHp);
     const diff = s.hp - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `HP ${diff > 0 ? '+' : ''}${diff}（${s.hp} / ${this.maxHp}）`);
+    if (diff > 0) audio.sfx('heal');
     if (s.hp <= 0) this.onDeath();
   }
 
@@ -356,6 +403,7 @@ export class Game {
         if (buff.check || buff.hit || buff.dmg) s.buffs.push(buff);
       }
       this.modals.push({ type: 'card', card });
+      audio.sfx('card');
     }
     if (guard) this.emit();
   }
@@ -375,6 +423,7 @@ export class Game {
   addCoins(amount) {
     this.state.coins += amount;
     if (amount) this.logEvent('coin', `硬币 ${amount > 0 ? '+' : ''}${amount}（${this.state.coins}）`);
+    if (amount > 0) audio.sfx('coin');
   }
 
   /** 是否已经持有某件装备 / 关键物品（消耗品不算，允许多次补充）。 */
@@ -435,6 +484,7 @@ export class Game {
     if (this.state.clues.some((c) => c.id === clue.id)) return false;
     this.state.clues.push({ ...clue });
     this.logEvent('clue', `线索「${clue.title}」`);
+    audio.sfx('clue');
     // 看清了一件事，恐惧就退后一点。
     this.changeSan(1);
     return true;
@@ -456,6 +506,7 @@ export class Game {
     const pool = TALENT_LIST.filter((t) => !owned.has(t.id));
     const options = this.rng.sample(pool.length >= 3 ? pool : TALENT_LIST, 3);
     this.modals.push({ type: 'levelup', step: 'talent', options });
+    audio.sfx('levelup');
   }
 
   pickTalent(talentId) {
@@ -1030,15 +1081,61 @@ export class Game {
     this.setScreen('combat');
   }
 
+  /** 图鉴 / 设置里的战斗测试：不推进剧情，结束后完整还原角色状态。 */
+  startTestFight(enemyId) {
+    if (this.combat) return;
+    if (!this.state) this.newGame({ skipPrologue: true });
+    this.testResult = null;
+    this.testFight = {
+      enemyId,
+      snapshot: deepClone(this.state),
+      returnScreen: this.screen === 'testresult' ? 'map' : this.screen,
+    };
+    this.state.hp = this.maxHp;
+    this.state.san = this.maxSan;
+    this.state.buffs = [];
+    this.startCombat(enemyId, { test: true });
+  }
+
+  finishTestFight(combat) {
+    const info = this.testFight || {};
+    const log = this.state.log;
+    const logSeq = this.state.logSeq;
+    const result = {
+      enemyId: combat.enemy.id,
+      enemyName: combat.enemy.name,
+      win: Boolean(combat.victory),
+      rounds: combat.round,
+      dealt: combat.damageDealt,
+      taken: combat.damageTaken,
+      totalHp: combat.enemy.maxHp,
+    };
+    if (info.snapshot) {
+      this.state = info.snapshot;
+      this.state.log = log;
+      this.state.logSeq = logSeq;
+    }
+    this.testFight = null;
+    this.testResult = result;
+    this.combat = null;
+    this.combatContext = null;
+    this.setScreen('testresult');
+  }
+
+  endTestFight() {
+    this.testResult = null;
+    this.setScreen('map');
+  }
+
   combatAction(index) {
     if (!this.combat || this.combat.finished) return;
     this.combat.removeAction(index);
     this.emit();
   }
 
-  combatAdd(actionId) {
+  combatAdd(actionId, weaponId = null) {
     if (!this.combat || this.combat.finished) return;
-    this.combat.addAction(actionId);
+    this.combat.addAction(actionId, weaponId);
     this.emit();
   }
 
@@ -1063,6 +1160,11 @@ export class Game {
   finishCombat() {
     const combat = this.combat;
     if (!combat || !combat.finished) return;
+
+    if (this.testFight) {
+      this.finishTestFight(combat);
+      return;
+    }
 
     if (!combat.victory) {
       this.combat = null;

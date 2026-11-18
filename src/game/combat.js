@@ -12,6 +12,7 @@ import { getEquip } from '../data/equipment.js';
 import { getEnemy } from '../data/enemies.js';
 import { getSkill } from '../data/skills.js';
 import { getAttr, getWeapon, attrDamageBonus, attrTimeFactor } from './stats.js';
+import { audio } from '../audio/index.js';
 
 export { attrDamageBonus, attrTimeFactor };
 
@@ -30,6 +31,8 @@ export class Combat {
     this.finished = false;
     this.result = null; // 'win' | 'lose'
     this.enemyTurnIndex = 0;
+    this.damageDealt = 0;
+    this.damageTaken = 0;
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
   }
 
@@ -75,7 +78,11 @@ export class Combat {
   }
 
   get timeFactor() {
-    return attrTimeFactor(this.attrValue) * (1 - this.game.mods().timeBonus / 100);
+    return this.timeFactorFor(this.weapon.attr);
+  }
+
+  timeFactorFor(attrKey) {
+    return attrTimeFactor(getAttr(this.state, attrKey)) * (1 - this.game.mods().timeBonus / 100);
   }
 
   get timeLeft() {
@@ -85,7 +92,7 @@ export class Combat {
   costOf(skillId) {
     const skill = getSkill(skillId);
     const base = skill.cost || skill.time || this.weapon.speed || 50;
-    const factor = skill.fixedCost ? 1 : this.timeFactor;
+    const factor = skill.fixedCost ? 1 : this.timeFactorFor(skill.attr || this.weapon.attr);
     return Math.max(5, Math.round((base * factor) / 5) * 5);
   }
 
@@ -126,19 +133,48 @@ export class Combat {
     };
   }
 
-  /** 当前武器可用的技能（含普通攻击与通用的「准备动作」） */
+  /** 背包里可以作为「切手技」目标的其它武器。 */
+  get switchTargets() {
+    const currentId = this.weapon.id;
+    const seen = new Set([currentId]);
+    const targets = [];
+    for (const entry of this.state.inventory) {
+      const def = getEquip(entry.id);
+      if (!def || def.type !== 'weapon') continue;
+      if (seen.has(def.id)) continue;
+      seen.add(def.id);
+      targets.push({ id: def.id, name: def.name, damage: def.damage, acc: def.acc, speed: def.speed });
+    }
+    return targets;
+  }
+
+  get canSwitch() {
+    return this.switchTargets.length > 0 && !this.queue.some((action) => action.skillId === 'switchWeapon');
+  }
+
+  /** 当前武器可用的技能（含普通攻击、通用「准备动作」与特殊行动「切手技」） */
   get actions() {
     const weapon = this.weapon;
-    const ids = [weapon.basic, ...(weapon.skills || []), 'aim'];
+    const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon'];
+    const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
     return [...new Set(ids)].map((id) => {
       const skill = getSkill(id);
       const breakdown = this.breakdownOf(skill);
+      const isSwitch = id === 'switchWeapon';
       return {
         ...skill,
         cost: this.costOf(id),
         damage: breakdown.total,
         breakdown,
-        affordable: this.costOf(id) <= this.timeLeft,
+        switchTargets: isSwitch ? this.switchTargets : undefined,
+        disabledReason: isSwitch
+          ? !this.switchTargets.length
+            ? '背包里没有别的武器'
+            : hasSwitch
+              ? '本回合已经安排过切手技'
+              : null
+          : null,
+        affordable: this.costOf(id) <= this.timeLeft && !(isSwitch && (!this.switchTargets.length || hasSwitch)),
       };
     });
   }
@@ -151,10 +187,19 @@ export class Combat {
     this.log.push({ kind, text });
   }
 
-  addAction(skillId) {
+  addAction(skillId, weaponId = null) {
     const skill = getSkill(skillId);
     const cost = this.costOf(skillId);
     if (cost > this.timeLeft) return false;
+
+    const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
+    if (hasSwitch) return false; // 切手技只能是最后一个
+    if (skillId === 'switchWeapon') {
+      const target = this.switchTargets.find((entry) => entry.id === weaponId);
+      if (!target) return false;
+      this.queue.push({ skillId, cost, name: skill.name, weaponId: target.id, weaponName: target.name });
+      return true;
+    }
     this.queue.push({ skillId, cost, name: skill.name });
     return true;
   }
@@ -188,13 +233,18 @@ export class Combat {
     for (const action of actions) {
       if (this.finished) break;
       const skill = getSkill(action.skillId);
-      this.playerAct(skill, action.cost);
+      this.playerAct(skill, action.cost, action);
     }
 
     if (!this.finished) this.enemyAct();
   }
 
-  playerAct(skill, cost) {
+  playerAct(skill, cost, action = null) {
+    if (skill.kind === 'switch') {
+      this.performSwitch(action && action.weaponId);
+      return;
+    }
+
     if (skill.sureHit) {
       this.sureHit = true;
       this.push('player', `爱丽丝深吸一口气，摆好架势——下一次攻击必定命中。`);
@@ -212,12 +262,18 @@ export class Combat {
       return;
     }
 
+    this.resolveAttack(skill);
+  }
+
+  /** 用当前武器打出一次攻击（普通技能与切手技共用）。 */
+  resolveAttack(skill) {
     const { hit, chance, consumed } = this.rollHit();
     const name = skill.name;
 
     if (!hit) {
       if (consumed) this.buffs.hitBonus = 0;
       this.push('miss', `${name}落空了（命中 ${chance}%）。`);
+      audio.sfx('miss');
       return;
     }
     if (consumed) this.buffs.hitBonus = 0;
@@ -243,11 +299,32 @@ export class Combat {
       this.enemyHp = Math.max(0, this.enemyHp - dmg);
       total += dmg;
     });
+    this.damageDealt += total;
 
     const weakText = weakTotal ? `，弱点加成 +${weakTotal}` : '';
     this.push('player', `${name}命中（${chance}%），造成 ${total} 点伤害${hits.length > 1 ? `（${hits.length} 段）` : ''}${weakText}。`);
     if (this.game.log) this.game.logEvent('combat', `${name} → ${this.enemy.name} ${total} 伤害${weakText}`);
+    audio.sfx(weak ? 'weak' : 'hit');
     if (this.enemyHp <= 0) this.win();
+  }
+
+  /** 切手技：把目标武器换上，并立刻用它普通攻击一次。 */
+  performSwitch(weaponId) {
+    const target = this.switchTargets.find((entry) => entry.id === weaponId);
+    if (!target) {
+      this.push('system', '爱丽丝摸向背包，却没有找到想换的那件武器。');
+      return;
+    }
+    this.game.equipItem(weaponId);
+    if (this.weapon.id !== target.id) {
+      this.push('system', '换手失败了——手里的东西一时解不开。');
+      return;
+    }
+    audio.sfx('switch');
+    this.push('player', `爱丽丝把武器往包里一塞，反手抽出${target.name}。`);
+    const basic = getSkill(this.weapon.basic);
+    this.push('player', `借着换手的势头，${this.weapon.name}已经挥了出去。`);
+    this.resolveAttack(basic);
   }
 
   enemyAct() {
@@ -261,14 +338,18 @@ export class Combat {
     if (kind === 'hp') {
       const dmg = Math.max(0, value - this.game.mods().dmgTaken);
       this.game.changeHp(-dmg);
+      this.damageTaken += dmg;
       this.push('enemy', `${this.enemy.name}扑了上来——HP -${dmg}。`);
       if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → HP -${dmg}`);
+      audio.sfx('hurt');
       if (this.game.dead) return this.lose();
     } else {
       const dmg = Math.max(0, value - this.game.mods().dmgTaken);
       this.game.changeSan(-dmg);
+      this.damageTaken += dmg;
       this.push('enemy', `${this.enemy.name}发出一种不属于人的声音——SAN -${dmg}。`);
       if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → SAN -${dmg}`);
+      audio.sfx('hurt');
       if (this.game.dead) return this.lose();
     }
     if (attack.text) this.push('enemy', attack.text);
@@ -290,12 +371,14 @@ export class Combat {
     this.finished = true;
     this.result = 'win';
     this.push('system', `${this.enemy.name}倒下了。`);
+    audio.sfx('victory');
   }
 
   lose() {
     this.finished = true;
     this.result = 'lose';
     this.push('system', '爱丽丝的视野暗了下去。');
+    audio.sfx('defeat');
   }
 
   get victory() {

@@ -1,0 +1,241 @@
+// 通用音频控制器：消费 src/data/audio.js 的事件表。
+// - BGM：双通道交叉淡入淡出，按优先级抢占。
+// - SFX：优先音源文件，没有文件时用 WebAudio 合成；限制并发与优先级。
+// 浏览器自动播放策略：首次 pointerdown / keydown 后解锁。
+
+import { AUDIO_EVENTS, SFX_EVENTS } from '../data/audio.js';
+
+const TICK = 50;
+
+export class AudioController {
+  constructor() {
+    this.enabled = typeof window !== 'undefined' && typeof Audio !== 'undefined';
+    this.unlocked = false;
+    this.currentId = null;
+    this.current = null;
+    this.fadingOut = null;
+    this.pendingId = null;
+    this.ctx = null;
+    this.getSettings = () => ({});
+    this.sfxPlaying = new Map();
+    this.lastSfxAt = 0;
+    this.lastSyncId = null;
+  }
+
+  configure(getSettings) {
+    if (typeof getSettings === 'function') this.getSettings = getSettings;
+    this.applyVolumes();
+  }
+
+  settings() {
+    return this.getSettings() || {};
+  }
+
+  attachUnlock() {
+    if (!this.enabled || this.unlocked) return;
+    const unlock = () => {
+      if (this.unlocked) return;
+      this.unlocked = true;
+      const ctx = this.ensureContext();
+      if (ctx && typeof ctx.resume === 'function') ctx.resume().catch(() => {});
+      const id = this.pendingId || this.currentId;
+      this.pendingId = null;
+      if (id) {
+        this.currentId = null;
+        this.stopCurrent(0);
+        this.lastSyncId = id;
+        this.playEvent(id, { force: true });
+      }
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+  }
+
+  ensureContext() {
+    if (!this.enabled || this.ctx) return this.ctx;
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return null;
+    try {
+      this.ctx = new Ctor();
+    } catch {
+      this.ctx = null;
+    }
+    return this.ctx;
+  }
+
+  get bgmFactor() {
+    const settings = this.settings();
+    if (settings.muted) return 0;
+    const value = settings.bgmVolume == null ? 60 : Number(settings.bgmVolume);
+    return Math.max(0, Math.min(1, value / 100));
+  }
+
+  get sfxFactor() {
+    const settings = this.settings();
+    if (settings.muted) return 0;
+    const value = settings.sfxVolume == null ? 70 : Number(settings.sfxVolume);
+    return Math.max(0, Math.min(1, value / 100));
+  }
+
+  applyVolumes() {
+    if (!this.enabled) return;
+    if (this.current) this.current.volume = this.targetVolume(this.current.__def);
+    if (this.fadingOut) this.fadingOut.volume = Math.max(0, this.fadingOut.volume);
+  }
+
+  targetVolume(def) {
+    return Math.max(0, Math.min(1, (def.volume == null ? 0.5 : def.volume) * this.bgmFactor));
+  }
+
+  /** 切到某个 BGM 事件；低优先级不会打断高优先级，除非 force。 */
+  playEvent(eventId, { force = false } = {}) {
+    if (!this.enabled || !eventId) return;
+    const def = AUDIO_EVENTS[eventId];
+    if (!def || !def.src) return;
+    if (eventId === this.currentId) {
+      this.applyVolumes();
+      return;
+    }
+    if (!force && this.currentId) {
+      const current = AUDIO_EVENTS[this.currentId];
+      if (current && current.priority > def.priority) return;
+    }
+    if (!this.unlocked) {
+      this.pendingId = eventId;
+      this.currentId = eventId;
+      return;
+    }
+    this.crossfade(eventId, def, force);
+  }
+
+  crossfade(eventId, def, force) {
+    const old = this.current;
+    if (old) {
+      this.fadingOut = old;
+      this.fade(old, 0, def.fadeOut || 800, () => {
+        try {
+          old.pause();
+        } catch {
+          /* noop */
+        }
+        if (this.fadingOut === old) this.fadingOut = null;
+      });
+    }
+
+    const element = new Audio(def.src);
+    element.loop = def.loop !== false;
+    element.preload = 'auto';
+    element.volume = 0;
+    element.__def = def;
+    this.current = element;
+    this.currentId = eventId;
+    const promise = element.play();
+    if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+    this.fade(element, this.targetVolume(def), def.fadeIn || 1200);
+    if (force) element.currentTime = 0;
+  }
+
+  fade(element, to, duration, done) {
+    if (!this.enabled) return;
+    const from = element.volume;
+    const start = Date.now();
+    const span = Math.max(1, duration);
+    const timer = setInterval(() => {
+      if (this.current !== element && this.fadingOut !== element) {
+        clearInterval(timer);
+        return;
+      }
+      const t = Math.min(1, (Date.now() - start) / span);
+      element.volume = Math.max(0, Math.min(1, from + (to - from) * t));
+      if (t >= 1) {
+        clearInterval(timer);
+        if (done) done();
+      }
+    }, TICK);
+  }
+
+  stopCurrent(fade = 0) {
+    const element = this.current;
+    this.current = null;
+    this.currentId = null;
+    if (!element) return;
+    if (!fade) {
+      try {
+        element.pause();
+      } catch {
+        /* noop */
+      }
+      return;
+    }
+    this.fadingOut = element;
+    this.fade(element, 0, fade, () => {
+      try {
+        element.pause();
+      } catch {
+        /* noop */
+      }
+    });
+  }
+
+  /** 界面渲染后调用：只在「界面/战斗对象」变化时切换 BGM，避免每次重渲染重置音乐。 */
+  sync(game, eventId) {
+    if (!this.enabled || !eventId) return;
+    if (eventId === this.lastSyncId) {
+      this.applyVolumes();
+      return;
+    }
+    this.lastSyncId = eventId;
+    this.playEvent(eventId, { force: true });
+  }
+
+  /** 音效。同 id 并发受 maxConcurrent 限制；不同 id 之间看优先级。 */
+  sfx(id) {
+    if (!this.enabled || !this.unlocked || !id) return;
+    const def = SFX_EVENTS[id];
+    if (!def) return;
+    const factor = this.sfxFactor;
+    if (factor <= 0) return;
+    const now = Date.now();
+    if (now - this.lastSfxAt < 18) return;
+    this.lastSfxAt = now;
+
+    const playing = this.sfxPlaying.get(id) || 0;
+    if (playing >= (def.maxConcurrent || 2)) return;
+    this.sfxPlaying.set(id, playing + 1);
+    const release = () => this.sfxPlaying.set(id, Math.max(0, (this.sfxPlaying.get(id) || 1) - 1));
+
+    if (def.src) {
+      const element = new Audio(def.src);
+      element.volume = Math.max(0, Math.min(1, (def.volume == null ? 0.6 : def.volume) * factor));
+      const promise = element.play();
+      if (promise && typeof promise.catch === 'function') promise.catch(() => {});
+      element.addEventListener('ended', release, { once: true });
+      setTimeout(release, 4000);
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx || factor <= 0) {
+      release();
+      return;
+    }
+    const synth = def.synth || {};
+    const start = ctx.currentTime;
+    const dur = synth.dur || 0.12;
+    const oscillator = ctx.createOscillator();
+    const gain = ctx.createGain();
+    oscillator.type = synth.type || 'sine';
+    oscillator.frequency.setValueAtTime(synth.freq || 440, start);
+    if (synth.to) oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, synth.to), start + dur);
+    const peak = Math.max(0.0001, (synth.gain == null ? 0.12 : synth.gain) * factor);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    oscillator.connect(gain);
+    gain.connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start + dur + 0.02);
+    oscillator.addEventListener('ended', release, { once: true });
+    setTimeout(release, (dur + 0.3) * 1000);
+  }
+}

@@ -45,6 +45,14 @@ function exerciseUi(app) {
     report.modals.add(game.modals[0].type);
     resolveModals(game);
   }
+  app.openBuild();
+  report.ui.add('build');
+  app.closePanel();
+  app.ui.build = null;
+  app.render();
+  game.addItem('pipe');
+  game.startTestFight('crawler');
+  report.ui.add('testfight');
 }
 
 function resolveModals(game) {
@@ -163,6 +171,15 @@ function playOnce(index) {
         break;
       case 'combat':
         solveCombat(game);
+        break;
+      case 'testresult':
+        report.screens.add('testresult');
+        if (game.testResult) {
+          report.ui.add('testresult');
+          game.endTestFight();
+        } else {
+          game.endTestFight();
+        }
         break;
       case 'safe': {
         const stock = game.safe ? game.safe.stock : [];

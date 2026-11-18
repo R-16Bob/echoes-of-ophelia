@@ -105,7 +105,7 @@ export function combatScreen(game, app) {
               h(
                 'div',
                 { class: 'arena__body' },
-                finished ? finishBody(game, combat) : actionBody(game, combat),
+                finished ? finishBody(game, combat) : actionBody(game, combat, app),
               ),
             ),
           ),
@@ -176,7 +176,7 @@ function logKind(kind) {
   return 'sys';
 }
 
-function actionBody(game, combat) {
+function actionBody(game, combat, app) {
   const actions = combat.actions;
   const items = combat.inventoryActions;
   return [
@@ -227,9 +227,18 @@ function actionBody(game, combat) {
         h(
           'button',
           {
-            class: 'skill',
+            class: `skill ${action.kind === 'switch' ? 'skill--switch' : ''}`,
             disabled: !action.affordable,
-            onclick: () => game.combatAdd(action.id),
+            title: action.disabledReason || '',
+            onclick: () => {
+              if (action.kind === 'switch') {
+                if (!action.affordable) return;
+                app.ui.switchPicker = true;
+                app.render();
+                return;
+              }
+              game.combatAdd(action.id);
+            },
           },
           h(
             'div',
@@ -242,19 +251,62 @@ function actionBody(game, combat) {
             'div',
             {
               class: 'skill__meta',
-              title: `武器 ${action.breakdown.weaponBase} + 属性 ${action.breakdown.attr} + 装备 ${action.breakdown.gear} + 弱点 ${action.breakdown.weak}`,
+              title: action.kind === 'switch'
+                ? '切换武器，并用新武器普通攻击一次'
+                : `武器 ${action.breakdown.weaponBase} + 属性 ${action.breakdown.attr} + 装备 ${action.breakdown.gear} + 弱点 ${action.breakdown.weak}`,
             },
-            action.sureHit
-              ? '下一次攻击必定命中'
-              : action.kind === 'buff'
-                ? `命中 +${action.hitBonus || 0}% · 可叠加`
-                : `伤害 ${action.damage}`,
-            action.kind === 'buff' ? '' : `（${action.breakdown.weaponBase}+${action.breakdown.attr}+${action.breakdown.gear}${action.breakdown.weak ? `+${action.breakdown.weak}` : ''}）`,
+            action.kind === 'switch'
+              ? action.disabledReason || '切换武器并立即普攻 · 最后行动'
+              : action.sureHit
+                ? '下一次攻击必定命中'
+                : action.kind === 'buff'
+                  ? `命中 +${action.hitBonus || 0}% · 可叠加`
+                  : `伤害 ${action.damage}`,
+            action.kind === 'switch' || action.kind === 'buff'
+              ? ''
+              : `（${action.breakdown.weaponBase}+${action.breakdown.attr}+${action.breakdown.gear}${action.breakdown.weak ? `+${action.breakdown.weak}` : ''}）`,
             action.execute ? ` · 处决 <${Math.round(action.execute.threshold * 100)}%` : '',
           ),
         ),
       ),
     ),
+    app.ui.switchPicker
+      ? h(
+          'div',
+          { class: 'switch-picker' },
+          h('div', { class: 'switch-picker__title' }, '切手技 · 换哪一件？'),
+          h(
+            'div',
+            { class: 'switch-picker__row' },
+            ...combat.switchTargets.map((target) =>
+              h(
+                'button',
+                {
+                  class: 'btn btn--quiet btn--small',
+                  onclick: () => {
+                    app.ui.switchPicker = false;
+                    game.combatAdd('switchWeapon', target.id);
+                  },
+                },
+                target.name,
+                h('span', { class: 'faint' }, `${target.damage} 伤害 · ${Math.round(target.acc * 100)}%`),
+              ),
+            ),
+            h(
+              'button',
+              {
+                class: 'btn btn--quiet btn--small',
+                onclick: () => {
+                  app.ui.switchPicker = false;
+                  app.render();
+                },
+              },
+              '取消',
+            ),
+          ),
+          h('div', { class: 'switch-picker__note' }, '切手技只能放在本回合最后；执行后会立刻用新武器普攻一次。'),
+        )
+      : null,
     h(
       'div',
       {},
@@ -298,7 +350,7 @@ function actionBody(game, combat) {
             h(
               'button',
               { class: 'queue__chip', onclick: () => game.combatAction(index) },
-              action.name,
+              action.weaponName ? `${action.name} → ${action.weaponName}` : action.name,
               h('b', {}, `${action.cost}t`),
               '✕',
             ),

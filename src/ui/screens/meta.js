@@ -10,7 +10,7 @@ export function titleScreen(game, app) {
   return h(
     'div',
     { class: 'screen title' },
-    h('div', { class: 'title__bg' }, h('img', { src: 'assets/images/title_bg.svg', alt: '' })),
+    h('div', { class: 'title__bg' }, h('img', { src: 'assets/images/title_bg.png', alt: '' })),
     h(
       'div',
       { class: 'title__left' },
@@ -25,6 +25,12 @@ export function titleScreen(game, app) {
           { class: 'btn btn--primary btn--block', onclick: () => game.newGame() },
           h('span', {}, '推 开 铁 门'),
           h('span', { class: 'faint' }, 'NEW GAME'),
+        ),
+        h(
+          'button',
+          { class: 'btn btn--block', onclick: () => app.openBuild() },
+          h('span', {}, '角 色 设 定'),
+          h('span', { class: 'faint' }, 'TEST BUILD'),
         ),
         h(
           'button',
@@ -54,7 +60,7 @@ export function titleScreen(game, app) {
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.7'),
+        h('span', {}, 'DEMO 0.8'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),

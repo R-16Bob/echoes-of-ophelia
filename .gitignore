@@ -9,6 +9,9 @@ node_modules/
 # 开发用截图：体积较大，不入库
 shots/
 
+# 图片生成的候选素材，不入库
+dsh-image-gen/
+
 # 系统与编辑器
 .DS_Store
 Thumbs.db

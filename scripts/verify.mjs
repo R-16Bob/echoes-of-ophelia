@@ -214,6 +214,59 @@ app.setCodexTab('weapons');
 ok('图鉴分类可切换', app.ui.codexTab === 'weapons' && app.ui.panel === 'codex');
 app.closePanel();
 
+const buildGame = new Game();
+buildGame.newGame({
+  attrs: { str: 9, dex: 3, per: 7, knw: 6, chr: 8, luk: 6 },
+  talents: ['focused'],
+  equipment: { weapon: 'scissors', outfit: 'coat', trinkets: ['charm'] },
+  inventory: [{ id: 'bandage', uses: 1 }],
+  skipPrologue: true,
+});
+ok('角色设定覆盖属性', buildGame.attr('str') === 9 && buildGame.attr('dex') === 3);
+ok('角色设定覆盖专长', buildGame.state.talents.includes('focused') && !buildGame.state.talents.includes('courage'));
+ok('角色设定覆盖装备与道具', buildGame.state.equipment.weapon === 'scissors' && buildGame.state.inventory.some((e) => e.id === 'bandage'));
+ok('跳过序章直接进入地图', buildGame.screen === 'map');
+
+const codexGame = new Game();
+codexGame.newGame();
+codexGame.unlockAllCodex();
+ok('解锁全部图鉴', codexGame.codexCount('enemies') === 5 && codexGame.codexCount('weapons') === 4);
+codexGame.resetCodex();
+ok('重置图鉴为未解锁', codexGame.codexCount('enemies') === 0 && codexGame.codexCount('weapons') === 0);
+
+const { bgmEventFor } = await import('../src/data/audio.js');
+ok('战斗 BGM 按敌人分流', bgmEventFor({ screen: 'combat', combat: { enemy: { id: 'chorus' } } }) === 'bossFinal');
+ok('普通战斗 BGM', bgmEventFor({ screen: 'combat', combat: { enemy: { id: 'crawler' } } }) === 'battle');
+ok('标题 BGM', bgmEventFor({ screen: 'title' }) === 'title');
+const { AUDIO_EVENTS } = await import('../src/data/audio.js');
+const { existsSync } = await import('node:fs');
+ok(
+  '音频事件表指向真实文件',
+  Object.values(AUDIO_EVENTS).every((event) => existsSync(new URL(`../${event.src}`, import.meta.url))),
+);
+
+const testGame = new Game();
+testGame.newGame({ skipPrologue: true });
+testGame.addItem('pipe');
+const beforeWeapon = testGame.state.equipment.weapon;
+const beforeHp = testGame.state.hp;
+const beforeItems = testGame.state.inventory.length;
+testGame.startTestFight('crawler');
+ok('测试战斗进入战斗画面', testGame.screen === 'combat' && Boolean(testGame.testFight));
+const testCombat = testGame.combat;
+ok('切手技目标包含背包武器', testCombat.switchTargets.some((target) => target.id === 'pipe'));
+ok('切手技可安排', testCombat.addAction('switchWeapon', 'pipe') === true);
+ok('切手技后不能再安排行动', testCombat.addAction('swing') === false);
+testCombat.execute();
+ok('切手技切换了武器', testGame.state.equipment.weapon === 'pipe');
+testCombat.finished = true;
+testCombat.result = 'win';
+testGame.finishCombat();
+ok('测试战斗进入结算页', testGame.screen === 'testresult' && testGame.testResult && testGame.testResult.win === true);
+ok('测试战斗还原角色状态', testGame.state.hp === beforeHp && testGame.state.equipment.weapon === beforeWeapon && testGame.state.inventory.length === beforeItems);
+testGame.endTestFight();
+ok('退出测试战斗回地图', testGame.screen === 'map');
+
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

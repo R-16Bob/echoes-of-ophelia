@@ -463,7 +463,7 @@ function slotRow(slot, id, game) {
   );
 }
 
-function codexEntryCard(game, categoryId, def) {
+function codexEntryCard(game, app, categoryId, def) {
   const unlocked = game.codexHas(categoryId, def.id);
   if (!unlocked) {
     return h(
@@ -518,6 +518,24 @@ function codexEntryCard(game, categoryId, def) {
     ),
     tags.filter(Boolean).length ? h('div', { class: 'tag-row' }, tags.filter(Boolean).map((tag) => h('span', { class: 'tag' }, tag))) : null,
     desc ? h('div', { class: 'codex-entry__desc' }, desc) : null,
+    categoryId === 'enemies' && game.state
+      ? h(
+          'div',
+          { class: 'codex-entry__actions' },
+          h(
+            'button',
+            {
+              class: 'btn btn--small btn--quiet',
+              title: '不推进剧情，用当前角色状态打一场；结束后状态完整还原。',
+              onclick: () => {
+                app.closePanel();
+                game.startTestFight(def.id);
+              },
+            },
+            '再 战',
+          ),
+        )
+      : null,
   );
 }
 
@@ -566,7 +584,7 @@ export function codexPanel(game, app) {
       h('span', {}, `${active.name} · 已记录 ${unlocked} / ${entries.length}`),
       h('span', { class: 'faint' }, active.hint),
     ),
-    h('div', { class: 'codex__grid' }, entries.map((entry) => codexEntryCard(game, active.id, entry))),
+    h('div', { class: 'codex__grid' }, entries.map((entry) => codexEntryCard(game, app, active.id, entry))),
   );
   return modalPanel('图鉴', body, closeFoot(app));
 }
@@ -596,9 +614,81 @@ export function settingsPanel(game, app) {
         h('span', { class: 'toggle__label' }, game.settings.showRolls ? '开' : '关'),
       ),
     ),
+    audioRow(game, '背景音乐', 'bgmVolume'),
+    audioRow(game, '音效', 'sfxVolume'),
+    h(
+      'div',
+      { class: 'settings__row' },
+      h(
+        'div',
+        { class: 'settings__text' },
+        h('b', {}, '全部静音'),
+        h('p', { class: 'list__desc' }, '保留画面与日志，只关掉音乐和音效。'),
+      ),
+      h(
+        'button',
+        {
+          class: `toggle ${game.settings.muted ? 'toggle--on' : ''}`.trim(),
+          role: 'switch',
+          'aria-checked': String(Boolean(game.settings.muted)),
+          onclick: () => game.toggleSetting('muted'),
+        },
+        h('span', { class: 'toggle__dot' }),
+        h('span', { class: 'toggle__label' }, game.settings.muted ? '开' : '关'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'settings__section' },
+      h('b', {}, '图鉴 · 测试'),
+      h('p', { class: 'list__desc' }, '只影响本机的图鉴记录，不改变当前这一局。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--quiet',
+            onclick: () => {
+              game.unlockAllCodex();
+              game.notify('图鉴已全部解锁。');
+            },
+          },
+          '解锁全部图鉴',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--danger',
+            onclick: () => {
+              game.resetCodex();
+              game.notify('图鉴已重置为全部未解锁。');
+            },
+          },
+          '重置图鉴',
+        ),
+      ),
+    ),
     h('p', { class: 'faint', style: { marginTop: '14px', fontSize: '11.5px' } }, '设置会保存在本机浏览器里，下次打开仍然有效。'),
   );
   return modalPanel('设置', body, closeFoot(app));
+}
+
+function audioRow(game, label, key) {
+  return h(
+    'div',
+    { class: 'settings__row' },
+    h('div', { class: 'settings__text' }, h('b', {}, label), h('p', { class: 'list__desc' }, `${game.settings[key] == null ? 60 : game.settings[key]} / 100`)),
+    h('input', {
+      class: 'settings__range',
+      type: 'range',
+      min: '0',
+      max: '100',
+      step: '5',
+      value: String(game.settings[key] == null ? 60 : game.settings[key]),
+      onchange: (event) => game.setSetting(key, Number(event.target.value)),
+    }),
+  );
 }
 
 function skillCard(skill, weapon, { universal = false } = {}) {

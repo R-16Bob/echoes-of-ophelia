@@ -21,6 +21,9 @@ export const PREVIEW_VIEWS = [
   'card',
   'settings',
   'log',
+  'build',
+  'testcombat',
+  'testresult',
 ];
 
 export function applyPreview(app) {
@@ -34,6 +37,10 @@ export function applyPreview(app) {
     document.body.classList.add('show-tips');
   }
   if (view === 'title') return true;
+  if (view === 'build') {
+    app.openBuild();
+    return true;
+  }
 
   game.newGame();
 
@@ -73,6 +80,25 @@ export function applyPreview(app) {
         combat.addAction(combat.actions[1] ? combat.actions[1].id : combat.actions[0].id);
         combat.addAction(combat.actions[0].id);
       }
+      break;
+    }
+    case 'testcombat': {
+      game.addItem('pipe');
+      game.startTestFight(params.get('enemy') || 'crawler');
+      app.ui.switchPicker = true;
+      break;
+    }
+    case 'testresult': {
+      game.startTestFight(params.get('enemy') || 'matron');
+      const duel = game.combat;
+      if (duel) {
+        duel.round = 4;
+        duel.damageDealt = 39;
+        duel.damageTaken = 14;
+        duel.finished = true;
+        duel.result = 'win';
+      }
+      game.finishCombat();
       break;
     }
     case 'safe':

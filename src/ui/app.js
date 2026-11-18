@@ -9,8 +9,12 @@ import { combatScreen } from './screens/combat.js';
 import { safeScreen } from './screens/safe.js';
 import { gameOverScreen, endingScreen } from './screens/end.js';
 import { panelFor } from './screens/panel.js';
+import { buildScreen } from './screens/build.js';
+import { testResultScreen } from './screens/test.js';
 import { modalsOverlay } from './modals.js';
 import { logDrawer, logToggle, showLog } from './log.js';
+import { audio } from '../audio/index.js';
+import { bgmEventFor } from '../data/audio.js';
 
 const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'clues', 'settings']);
 
@@ -18,9 +22,26 @@ export class App {
   constructor(root) {
     this.root = root;
     this.game = new Game();
-    this.ui = { panel: null, selectedArea: null, therapy: false, codexTab: 'enemies' };
+    this.ui = { panel: null, selectedArea: null, therapy: false, codexTab: 'enemies', switchPicker: false };
     this.logOpen = false;
     this.game.subscribe(() => this.render());
+    this.audio = audio;
+    this.audio.configure(() => this.game.settings);
+    this.audio.attachUnlock();
+    this.root.addEventListener('click', (event) => {
+      const target = event.target;
+      if (target && target.closest && target.closest('button')) this.audio.sfx('ui');
+    });
+    this.render();
+  }
+
+  openBuild() {
+    this.ui.panel = 'build';
+    this.render();
+  }
+
+  toggleSwitchPicker() {
+    this.ui.switchPicker = !this.ui.switchPicker;
     this.render();
   }
 
@@ -73,6 +94,8 @@ export class App {
         return gameOverScreen(game, this);
       case 'ending':
         return endingScreen(game, this);
+      case 'testresult':
+        return testResultScreen(game, this);
       default:
         return titleScreen(game, this);
     }
@@ -81,8 +104,14 @@ export class App {
   render() {
     const game = this.game;
     if (game.screen !== 'safe') this.ui.therapy = false;
+    if (game.screen !== 'combat') this.ui.switchPicker = false;
     clear(this.root);
 
+    if (this.ui.panel === 'build') {
+      this.root.append(buildScreen(game, this));
+      this.audio.sync(game, 'title');
+      return;
+    }
     if (this.ui.panel === 'rules') {
       this.root.append(rulesScreen(game, this));
       return;
@@ -93,6 +122,7 @@ export class App {
     }
 
     this.root.append(this.baseScreen());
+    this.audio.sync(game, bgmEventFor(game));
 
     if (showLog(game)) {
       this.root.append(logToggle(game, this));

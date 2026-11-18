@@ -342,6 +342,26 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 都是纯数据表，照抄现有条目的字段即可：
 `equipment.js`（武器需带 `basic` + `skills`，技能在 `skills.js`）、`enemies.js`、`talents.js`、`cards.js`。
 
+### 加 / 换 BGM
+
+1. 把音频放进 `assets/audio/bgm/`；
+2. 在 `src/data/audio.js` 的 `AUDIO_EVENTS` 里加事件，填 `src / volume / fadeIn / fadeOut / priority`；
+3. 让它被触发：改 `bgmEventFor(game)`（按 screen / 敌人分流），或在 `App.render` 里 `audio.sync(game, '事件id')`。
+
+控制器不认具体曲名，只消费表：换曲、叠优先级、改淡入淡出时长都只改表。音效同理走 `SFX_EVENTS`（WebAudio 合成参数），加一条即可。
+
+### 加一个特殊行动
+
+1. 在 `skills.js` 里写技能数据（`kind` 决定结算分支：`buff` / `switch` / 默认攻击；`fixedCost` 表示不吃时间系数，`requiresLast` 表示只能排在本回合最后）；
+2. 攻击类会自动走 `Combat.resolveAttack`，辅助类在 `playerAct` 里加一个分支；
+3. 通用技能放 `UNIVERSAL_SKILLS`，武器专属放该武器的 `skills` 数组。
+
+### 用测试工具调平衡
+
+- 标题「角色设定」：改属性 / 专长 / 初始装备 / 道具，勾「跳过序章」直接进地图；
+- 图鉴 → 敌人 → 「再 战」：用当前状态打一场，不推进剧情、不结算奖励，结束后完整还原并给出回合数 / 造成伤害 / 受到伤害；
+- 设置 → 「解锁全部图鉴 / 重置图鉴」只影响本机图鉴记录。
+
 ### 调难度
 
 - 敌人 HP / POW / pattern 在 `enemies.js`；
@@ -353,8 +373,8 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 
 ## 8. 已知取舍
 
-- **没有音频**：DEMO 阶段先留空，避免占位音效破坏气氛。
-- **没有存档**：一周目 30–45 分钟，先不做；状态已按可序列化设计。玩家的显示偏好（`showRolls`）单独存在 localStorage 的 `alice.settings.v1`。
+- **音频只有表驱动的一层**：BGM 交叉淡入淡出、音效合成、音量与静音都走 `AudioController`；没有做区域环境音分层、低 SAN 心跳、动态混音——这些都能在事件表上继续加。
+- **没有存档**：一周目 30–45 分钟，先不做；状态已按可序列化设计。玩家的显示偏好与音量（`alice.settings.v1`）、图鉴（`alice.codex.v1`）单独存在 localStorage。
 - **天台未开放**：数据与解锁条件已就位（旧校徽钥匙），事件待写。
 - **战斗没有敌方技能组**：目前是固定的 HP/SAN 循环 pattern，够用且好调。
-- **插图是占位 SVG**：统一冷色剪影，方便之后整批替换。
+- **美术半正式**：标题、爱丽丝、奥菲莉亚已换成正式图，其余插图仍是占位 SVG，方便之后整批替换。
