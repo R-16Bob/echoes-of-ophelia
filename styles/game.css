@@ -776,6 +776,10 @@
 
 /* ---------- v0.8 测试 / 切手技 ---------- */
 .codex-entry__actions { margin-top: 10px; display: flex; justify-content: flex-end; }
+.tasks__empty { padding: 36px 18px; text-align: center; }
+.tasks__empty b { display: block; font-family: var(--serif); font-size: 18px; color: var(--text); margin-bottom: 10px; }
+.tasks__empty .list__desc { max-width: 380px; margin: 0 auto 6px; }
+.tasks__mark { font-size: 26px; color: var(--mint); margin-bottom: 12px; }
 .settings__section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .settings__range { width: 168px; accent-color: var(--mint); }
 .skill--switch { border-color: rgba(143, 224, 182, 0.35); }

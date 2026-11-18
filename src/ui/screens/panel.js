@@ -12,6 +12,7 @@ import { CODEX_CATEGORIES, getCodexCategory } from '../../data/codex.js';
 export function panelFor(game, app, id) {
   if (id === 'settings') return settingsPanel(game, app);
   if (id === 'codex') return codexPanel(game, app);
+  if (id === 'tasks') return tasksPanel(game, app);
   if (!game.state) return null;
   if (id === 'character') return characterPanel(game, app);
   if (id === 'inventory') return inventoryPanel(game, app);
@@ -526,6 +527,7 @@ function codexEntryCard(game, app, categoryId, def) {
             'button',
             {
               class: 'btn btn--small btn--quiet',
+              dataset: { sfx: 'confirm' },
               title: '不推进剧情，用当前角色状态打一场；结束后状态完整还原。',
               onclick: () => {
                 app.closePanel();
@@ -589,6 +591,22 @@ export function codexPanel(game, app) {
   return modalPanel('图鉴', body, closeFoot(app));
 }
 
+export function tasksPanel(game, app) {
+  const body = h(
+    'div',
+    { class: 'tasks' },
+    h(
+      'div',
+      { class: 'tasks__empty' },
+      h('div', { class: 'tasks__mark' }, '◇'),
+      h('b', {}, '任务系统尚未开放'),
+      h('p', { class: 'list__desc' }, '这里之后会放区域目标、委托和支线提示。'),
+      h('p', { class: 'list__desc' }, '图鉴与收集记录只在标题菜单里查看；对局中不再打开图鉴。'),
+    ),
+  );
+  return modalPanel('任务', body, closeFoot(app));
+}
+
 export function settingsPanel(game, app) {
   const body = h(
     'div',
@@ -608,6 +626,7 @@ export function settingsPanel(game, app) {
           class: `toggle ${game.settings.showRolls ? 'toggle--on' : ''}`.trim(),
           role: 'switch',
           'aria-checked': String(Boolean(game.settings.showRolls)),
+          dataset: { sfx: 'settings' },
           onclick: () => game.toggleSetting('showRolls'),
         },
         h('span', { class: 'toggle__dot' }),
@@ -631,6 +650,7 @@ export function settingsPanel(game, app) {
           class: `toggle ${game.settings.muted ? 'toggle--on' : ''}`.trim(),
           role: 'switch',
           'aria-checked': String(Boolean(game.settings.muted)),
+          dataset: { sfx: 'settings' },
           onclick: () => game.toggleSetting('muted'),
         },
         h('span', { class: 'toggle__dot' }),
@@ -682,6 +702,7 @@ function audioRow(game, label, key) {
     h('input', {
       class: 'settings__range',
       type: 'range',
+      dataset: { sfx: 'settings' },
       min: '0',
       max: '100',
       step: '5',

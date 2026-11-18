@@ -16,6 +16,7 @@ export const PREVIEW_VIEWS = [
   'inventory',
   'skills',
   'codex',
+  'tasks',
   'clues',
   'levelup',
   'card',
@@ -118,6 +119,7 @@ export function applyPreview(app) {
     case 'inventory':
     case 'skills':
     case 'codex':
+    case 'tasks':
     case 'clues':
       if (view === 'character') {
         game.state.cards.push({ id: 'hallucination', kind: 'madness' });
@@ -142,8 +144,13 @@ export function applyPreview(app) {
         game.unlockCodex('madness', 'hallucination');
         game.unlockCodex('virtue', 'warmth');
       }
-      if (view === 'codex') app.ui.codexTab = params.get('tab') || 'enemies';
-      app.openPanel(view);
+      if (view === 'codex') {
+        app.ui.codexTab = params.get('tab') || 'enemies';
+        app.ui.panel = 'codex';
+        app.render();
+      } else {
+        app.openPanel(view);
+      }
       break;
     case 'settings':
       game.settings.showRolls = params.get('rolls') !== '0';

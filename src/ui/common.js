@@ -118,7 +118,7 @@ export function rail(game, app) {
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('character') }, '角色卡'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('inventory') }, '背包'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('skills') }, '技能'),
-      h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('codex') }, '图鉴'),
+      h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('tasks') }, '任务'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('clues') }, '线索'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('settings') }, '设置'),
     ),

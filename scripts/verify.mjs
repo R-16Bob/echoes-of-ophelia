@@ -224,6 +224,10 @@ const collectText = (node, out = []) => {
 };
 ok('标题界面（无对局）也能看到再战按钮', collectText(appRoot).some((text) => text.includes('再 战')));
 app.closePanel();
+app.game.newGame({ skipPrologue: true });
+app.openPanel('codex');
+ok('对局中的图鉴入口改为任务占位', app.ui.panel === 'tasks');
+app.closePanel();
 
 const buildGame = new Game();
 buildGame.newGame({
@@ -254,6 +258,13 @@ const { existsSync } = await import('node:fs');
 ok(
   '音频事件表指向真实文件',
   Object.values(AUDIO_EVENTS).every((event) => existsSync(new URL(`../${event.src}`, import.meta.url))),
+);
+const { SFX_EVENTS } = await import('../src/data/audio.js');
+ok(
+  '音效文件表指向真实文件',
+  Object.values(SFX_EVENTS)
+    .filter((event) => event.src)
+    .every((event) => existsSync(new URL(`../${event.src}`, import.meta.url))),
 );
 
 const testGame = new Game();

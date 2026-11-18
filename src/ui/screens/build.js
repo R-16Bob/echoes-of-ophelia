@@ -219,6 +219,7 @@ export function buildScreen(game, app) {
         'button',
         {
           class: 'btn btn--primary',
+          dataset: { sfx: 'confirm' },
           onclick: () => {
             const config = draft;
             app.ui.panel = null;
@@ -233,6 +234,7 @@ export function buildScreen(game, app) {
         'button',
         {
           class: 'btn btn--quiet',
+          dataset: { sfx: 'menu' },
           onclick: () => {
             app.ui.build = createBuildDraft();
             app.render();
@@ -244,6 +246,7 @@ export function buildScreen(game, app) {
         'button',
         {
           class: 'btn btn--quiet',
+          dataset: { sfx: 'menu' },
           onclick: () => {
             app.ui.panel = null;
             app.ui.build = null;

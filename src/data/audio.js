@@ -20,11 +20,19 @@ export const AUDIO_EVENTS = {
   },
   explore: {
     label: '探索',
-    src: 'assets/audio/bgm/maou_bgm_piano21.mp3',
-    volume: 0.34,
-    fadeIn: 2600,
-    fadeOut: 1400,
+    src: 'assets/audio/bgm/maou_game_dangeon09.mp3',
+    volume: 0.36,
+    fadeIn: 1800,
+    fadeOut: 1200,
     priority: 20,
+  },
+  eerie: {
+    label: '诡异场景 / 事件',
+    src: 'assets/audio/bgm/maou_game_dangeon20.mp3',
+    volume: 0.34,
+    fadeIn: 2000,
+    fadeOut: 1200,
+    priority: 21,
   },
   safe: {
     label: '安全屋',
@@ -94,20 +102,93 @@ export const SFX_DIR = 'assets/audio/se/';
 export const SFX_EXTENSIONS = ['mp3', 'ogg', 'wav'];
 
 export const SFX_EVENTS = {
-  ui: { label: '界面', synth: { type: 'triangle', freq: 540, to: 460, dur: 0.045, gain: 0.05 }, priority: 1, maxConcurrent: 2 },
-  hit: { label: '命中', synth: { type: 'square', freq: 190, to: 70, dur: 0.11, gain: 0.16 }, priority: 5, maxConcurrent: 3 },
-  weak: { label: '弱点', synth: { type: 'sawtooth', freq: 320, to: 110, dur: 0.16, gain: 0.15 }, priority: 6, maxConcurrent: 3 },
+  menu: {
+    label: '菜单确认',
+    src: 'assets/audio/se/maou_se_sound15.mp3',
+    volume: 0.4, priority: 2, maxConcurrent: 2,
+    synth: { type: 'triangle', freq: 540, to: 460, dur: 0.045, gain: 0.05 },
+  },
+  confirm: {
+    label: '重要确认',
+    src: 'assets/audio/se/maou_se_system17.mp3',
+    volume: 0.45, priority: 3, maxConcurrent: 2,
+    synth: { type: 'square', freq: 420, to: 620, dur: 0.1, gain: 0.08 },
+  },
+  settings: {
+    label: '设置反馈',
+    src: 'assets/audio/se/maou_se_system40.mp3',
+    volume: 0.35, priority: 2, maxConcurrent: 2,
+    synth: { type: 'sine', freq: 660, to: 520, dur: 0.08, gain: 0.06 },
+  },
+  ui: { label: '界面（旧）', synth: { type: 'triangle', freq: 540, to: 460, dur: 0.045, gain: 0.05 }, priority: 1, maxConcurrent: 2 },
+  hit: {
+    label: '命中',
+    src: 'assets/audio/se/maou_se_battle12.mp3',
+    volume: 0.5, priority: 5, maxConcurrent: 3,
+    synth: { type: 'square', freq: 190, to: 70, dur: 0.11, gain: 0.16 },
+  },
+  weak: {
+    label: '弱点',
+    src: 'assets/audio/se/maou_se_battle17.mp3',
+    volume: 0.5, priority: 6, maxConcurrent: 3,
+    synth: { type: 'sawtooth', freq: 320, to: 110, dur: 0.16, gain: 0.15 },
+  },
   miss: { label: '落空', synth: { type: 'sine', freq: 260, to: 150, dur: 0.16, gain: 0.09 }, priority: 4, maxConcurrent: 2 },
-  hurt: { label: '受伤', synth: { type: 'square', freq: 110, to: 55, dur: 0.22, gain: 0.18 }, priority: 7, maxConcurrent: 2 },
+  hurt: {
+    label: '受伤',
+    src: 'assets/audio/se/maou_se_battle14.mp3',
+    volume: 0.5, priority: 7, maxConcurrent: 2,
+    synth: { type: 'square', freq: 110, to: 55, dur: 0.22, gain: 0.18 },
+  },
   heal: { label: '回复', synth: { type: 'sine', freq: 420, to: 680, dur: 0.3, gain: 0.1 }, priority: 4, maxConcurrent: 2 },
-  switch: { label: '切手', synth: { type: 'triangle', freq: 600, to: 900, dur: 0.1, gain: 0.1 }, priority: 5, maxConcurrent: 2 },
-  card: { label: '抽卡', synth: { type: 'sine', freq: 220, to: 440, dur: 0.5, gain: 0.12 }, priority: 8, maxConcurrent: 1 },
-  levelup: { label: '升级', synth: { type: 'triangle', freq: 330, to: 660, dur: 0.55, gain: 0.14 }, priority: 8, maxConcurrent: 1 },
-  victory: { label: '胜利', synth: { type: 'triangle', freq: 392, to: 784, dur: 0.6, gain: 0.14 }, priority: 9, maxConcurrent: 1 },
-  defeat: { label: '失败', synth: { type: 'sawtooth', freq: 220, to: 80, dur: 0.8, gain: 0.14 }, priority: 9, maxConcurrent: 1 },
-  coin: { label: '硬币', synth: { type: 'square', freq: 880, to: 660, dur: 0.08, gain: 0.08 }, priority: 3, maxConcurrent: 2 },
-  clue: { label: '线索', synth: { type: 'sine', freq: 480, to: 720, dur: 0.35, gain: 0.1 }, priority: 6, maxConcurrent: 1 },
-  door: { label: '推门', synth: { type: 'sine', freq: 120, to: 60, dur: 0.6, gain: 0.12 }, priority: 4, maxConcurrent: 1 },
+  switch: {
+    label: '切手',
+    src: 'assets/audio/se/maou_se_sound23.mp3',
+    volume: 0.4, priority: 5, maxConcurrent: 2,
+    synth: { type: 'triangle', freq: 600, to: 900, dur: 0.1, gain: 0.1 },
+  },
+  card: {
+    label: '抽卡',
+    src: 'assets/audio/se/maou_se_jingle08.mp3',
+    volume: 0.42, priority: 8, maxConcurrent: 1,
+    synth: { type: 'sine', freq: 220, to: 440, dur: 0.5, gain: 0.12 },
+  },
+  levelup: {
+    label: '升级',
+    src: 'assets/audio/se/maou_se_chime04.mp3',
+    volume: 0.35, priority: 8, maxConcurrent: 1,
+    synth: { type: 'triangle', freq: 330, to: 660, dur: 0.55, gain: 0.14 },
+  },
+  victory: {
+    label: '胜利',
+    src: 'assets/audio/se/maou_se_chime04.mp3',
+    volume: 0.4, priority: 9, maxConcurrent: 1,
+    synth: { type: 'triangle', freq: 392, to: 784, dur: 0.6, gain: 0.14 },
+  },
+  defeat: {
+    label: '失败',
+    src: 'assets/audio/se/maou_se_effect07.mp3',
+    volume: 0.42, priority: 9, maxConcurrent: 1,
+    synth: { type: 'sawtooth', freq: 220, to: 80, dur: 0.8, gain: 0.14 },
+  },
+  coin: {
+    label: '硬币',
+    src: 'assets/audio/se/maou_se_onepoint07.mp3',
+    volume: 0.38, priority: 3, maxConcurrent: 2,
+    synth: { type: 'square', freq: 880, to: 660, dur: 0.08, gain: 0.08 },
+  },
+  clue: {
+    label: '线索',
+    src: 'assets/audio/se/maou_se_onepoint02.mp3',
+    volume: 0.4, priority: 6, maxConcurrent: 1,
+    synth: { type: 'sine', freq: 480, to: 720, dur: 0.35, gain: 0.1 },
+  },
+  door: {
+    label: '推门',
+    src: 'assets/audio/se/maou_se_sound23.mp3',
+    volume: 0.42, priority: 4, maxConcurrent: 1,
+    synth: { type: 'sine', freq: 120, to: 60, dur: 0.6, gain: 0.12 },
+  },
 };
 
 /** 当前界面 → BGM 事件。战斗 BGM 由敌人决定。 */
@@ -136,8 +217,10 @@ export function bgmEventFor(game) {
       return 'title';
     case 'map':
     case 'explore':
-    case 'event':
     case 'outcome':
+      return 'explore';
+    case 'event':
+      return 'eerie';
     default:
       return 'explore';
   }

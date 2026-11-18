@@ -13,12 +13,13 @@ export class AudioController {
     this.unlocked = false;
     this.currentId = null;
     this.current = null;
-    this.fadingOut = null;
     this.pendingId = null;
     this.ctx = null;
     this.getSettings = () => ({});
     this.sfxPlaying = new Map();
     this.sfxCache = new Map();
+    this.fading = new Set();
+    this.fadeTimers = new Map();
     this.lastSfxAt = 0;
     this.lastSyncId = null;
   }
@@ -81,7 +82,6 @@ export class AudioController {
   applyVolumes() {
     if (!this.enabled) return;
     if (this.current) this.current.volume = this.targetVolume(this.current.__def);
-    if (this.fadingOut) this.fadingOut.volume = Math.max(0, this.fadingOut.volume);
   }
 
   targetVolume(def) {
@@ -112,14 +112,13 @@ export class AudioController {
   crossfade(eventId, def, force) {
     const old = this.current;
     if (old) {
-      this.fadingOut = old;
+      this.fading.add(old);
       this.fade(old, 0, def.fadeOut || 800, () => {
         try {
           old.pause();
         } catch {
           /* noop */
         }
-        if (this.fadingOut === old) this.fadingOut = null;
       });
     }
 
@@ -138,21 +137,28 @@ export class AudioController {
 
   fade(element, to, duration, done) {
     if (!this.enabled) return;
+    const previous = this.fadeTimers.get(element);
+    if (previous) clearInterval(previous);
+    this.fading.add(element);
     const from = element.volume;
     const start = Date.now();
     const span = Math.max(1, duration);
     const timer = setInterval(() => {
-      if (this.current !== element && this.fadingOut !== element) {
+      if (!this.fading.has(element) && this.current !== element) {
         clearInterval(timer);
+        this.fadeTimers.delete(element);
         return;
       }
       const t = Math.min(1, (Date.now() - start) / span);
       element.volume = Math.max(0, Math.min(1, from + (to - from) * t));
       if (t >= 1) {
         clearInterval(timer);
+        this.fadeTimers.delete(element);
+        this.fading.delete(element);
         if (done) done();
       }
     }, TICK);
+    this.fadeTimers.set(element, timer);
   }
 
   stopCurrent(fade = 0) {
@@ -161,6 +167,10 @@ export class AudioController {
     this.currentId = null;
     if (!element) return;
     if (!fade) {
+      const timer = this.fadeTimers.get(element);
+      if (timer) clearInterval(timer);
+      this.fadeTimers.delete(element);
+      this.fading.delete(element);
       try {
         element.pause();
       } catch {
@@ -168,7 +178,6 @@ export class AudioController {
       }
       return;
     }
-    this.fadingOut = element;
     this.fade(element, 0, fade, () => {
       try {
         element.pause();

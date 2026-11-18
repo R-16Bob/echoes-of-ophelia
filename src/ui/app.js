@@ -16,7 +16,7 @@ import { logDrawer, logToggle, showLog } from './log.js';
 import { audio } from '../audio/index.js';
 import { bgmEventFor } from '../data/audio.js';
 
-const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'clues', 'settings']);
+const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'tasks', 'clues', 'settings']);
 
 export class App {
   constructor(root) {
@@ -30,7 +30,9 @@ export class App {
     this.audio.attachUnlock();
     this.root.addEventListener('click', (event) => {
       const target = event.target;
-      if (target && target.closest && target.closest('button')) this.audio.sfx('ui');
+      const button = target && target.closest ? target.closest('button') : null;
+      const sfxId = button && button.dataset ? button.dataset.sfx : null;
+      if (sfxId) this.audio.sfx(sfxId);
     });
     this.render();
   }
@@ -56,7 +58,7 @@ export class App {
   }
 
   openPanel(panelId) {
-    this.ui.panel = panelId;
+    this.ui.panel = panelId === 'codex' && this.game.state ? 'tasks' : panelId;
     this.render();
   }
 
