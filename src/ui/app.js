@@ -16,13 +16,24 @@ import { logDrawer, logToggle, showLog } from './log.js';
 import { audio } from '../audio/index.js';
 import { bgmEventFor } from '../data/audio.js';
 
-const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'tasks', 'clues', 'settings']);
+const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'tasks', 'clues', 'settings', 'saves']);
 
 export class App {
   constructor(root) {
     this.root = root;
     this.game = new Game();
-    this.ui = { panel: null, selectedArea: null, therapy: false, codexTab: 'enemies', switchPicker: false };
+    this.ui = {
+      panel: null,
+      selectedArea: null,
+      therapy: false,
+      codexTab: 'enemies',
+      switchPicker: false,
+      saveMode: 'save',
+      saveFlash: '',
+      confirmSaveSlot: null,
+      confirmDeleteSlot: null,
+      titleConfirm: false,
+    };
     this.logOpen = false;
     this.game.subscribe(() => this.render());
     this.audio = audio;
@@ -33,6 +44,8 @@ export class App {
       const button = target && target.closest ? target.closest('button') : null;
       const sfxId = button && button.dataset ? button.dataset.sfx : null;
       if (sfxId) this.audio.sfx(sfxId);
+      const opener = target && target.closest ? target.closest('[data-open-panel]') : null;
+      if (opener) this.openPanel(opener.dataset.openPanel);
     });
     this.render();
   }
@@ -64,6 +77,44 @@ export class App {
 
   closePanel() {
     this.ui.panel = null;
+    this.ui.titleConfirm = false;
+    this.render();
+  }
+
+  // ── 存档 ─────────────────────────────────────────────
+
+  openSaves(mode = 'save') {
+    this.ui.panel = 'saves';
+    this.ui.saveMode = mode === 'load' ? 'load' : 'save';
+    this.ui.saveFlash = '';
+    this.ui.confirmSaveSlot = null;
+    this.ui.confirmDeleteSlot = null;
+    this.ui.titleConfirm = false;
+    this.render();
+  }
+
+  saveSlot(slot) {
+    const ok = this.game.saveGame(slot);
+    this.ui.saveFlash = ok ? `已保存到存档位 ${slot}。` : this.game.notice;
+    this.ui.confirmSaveSlot = null;
+    this.render();
+  }
+
+  loadSlot(slot) {
+    const ok = this.game.loadGame(slot);
+    if (ok) {
+      this.ui.saveFlash = '';
+      this.closePanel();
+      return;
+    }
+    this.ui.saveFlash = this.game.notice;
+    this.render();
+  }
+
+  deleteSlot(slot) {
+    const ok = this.game.deleteSave(slot);
+    this.ui.saveFlash = ok ? `已删除存档位 ${slot}。` : '这个位置没有存档。';
+    this.ui.confirmDeleteSlot = null;
     this.render();
   }
 

@@ -17,6 +17,7 @@ import { Combat } from './combat.js';
 import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
 import { audio } from '../audio/index.js';
+import { SAVE_VERSION, SAVE_SLOTS, readSaves, writeSaves } from './save.js';
 
 const SETTINGS_KEY = 'alice.settings.v1';
 const DEFAULT_SETTINGS = { showRolls: true, bgmVolume: 60, sfxVolume: 70, muted: false };
@@ -89,6 +90,7 @@ export class Game {
     this.lastCombat = null;
     this.settings = loadSettings();
     this.codex = loadCodex();
+    this.sessionStartedAt = Date.now();
   }
 
   // ── 订阅 ──────────────────────────────────────────────
@@ -220,6 +222,8 @@ export class Game {
 
   newGame(build = null) {
     this.state = this.createState(randomSeed(), build);
+    this.state.playSeconds = 0;
+    this.sessionStartedAt = Date.now();
     this.page = 0;
     this.event = null;
     this.outcome = null;
@@ -249,6 +253,125 @@ export class Game {
     this.combat = null;
     this.modals = [];
     this.setScreen('title');
+  }
+
+  // ── 存档 ──────────────────────────────────────────────
+
+  playSeconds() {
+    if (!this.state) return 0;
+    const base = this.state.playSeconds || 0;
+    return base + Math.max(0, Math.floor((Date.now() - this.sessionStartedAt) / 1000));
+  }
+
+  canSave() {
+    if (!this.state) return false;
+    if (this.testFight) return false;
+    if (this.modals.length > 0) return false;
+    return !['combat', 'testresult', 'gameover', 'ending'].includes(this.screen);
+  }
+
+  getSaves() {
+    const saves = readSaves();
+    const list = [];
+    for (let slot = 1; slot <= SAVE_SLOTS; slot += 1) {
+      const entry = saves[slot];
+      list.push({
+        slot,
+        empty: !entry,
+        level: entry ? entry.level : 0,
+        areaName: entry ? entry.areaName : '',
+        progress: entry ? entry.progress : 0,
+        savedAt: entry ? entry.savedAt : 0,
+        playSeconds: entry ? entry.playSeconds : 0,
+        screen: entry ? entry.screen : '',
+      });
+    }
+    return list;
+  }
+
+  latestSave() {
+    const filled = this.getSaves().filter((slot) => !slot.empty);
+    if (filled.length === 0) return null;
+    return filled.sort((a, b) => b.savedAt - a.savedAt)[0];
+  }
+
+  saveGame(slot) {
+    if (!this.canSave()) {
+      this.notice = this.state
+        ? '战斗中、浮层未处理或本局已结束时无法存档。'
+        : '还没有可以保存的游戏。';
+      this.emit();
+      return false;
+    }
+    const state = this.state;
+    const area = state.currentArea ? getArea(state.currentArea) : null;
+    const runtime = state.currentArea ? state.areas[state.currentArea] : null;
+    state.playSeconds = this.playSeconds();
+    this.sessionStartedAt = Date.now();
+    const entry = {
+      version: SAVE_VERSION,
+      savedAt: Date.now(),
+      playSeconds: state.playSeconds,
+      level: state.level,
+      areaName: area ? area.name : '校园',
+      progress: runtime ? runtime.progress : 0,
+      screen: this.screen,
+      rng: this.rng.save(),
+      state: deepClone(state),
+      event: this.event ? deepClone(this.event) : null,
+      safe: this.safe ? deepClone(this.safe) : null,
+    };
+    const saves = readSaves();
+    saves[slot] = entry;
+    if (!writeSaves(saves)) {
+      this.notice = '写入存档失败（浏览器可能禁用了本地存储）。';
+      this.emit();
+      return false;
+    }
+    this.notice = `已保存到存档位 ${slot}。`;
+    this.emit();
+    return true;
+  }
+
+  loadGame(slot) {
+    const saves = readSaves();
+    const entry = saves[slot];
+    if (!entry || entry.version !== SAVE_VERSION || !entry.state) {
+      this.notice = '这个存档位是空的，或者存档版本不兼容。';
+      this.emit();
+      return false;
+    }
+    const screen = ['map', 'explore', 'event', 'outcome', 'safe'].includes(entry.screen)
+      ? entry.screen
+      : 'map';
+    this.state = deepClone(entry.state);
+    this.state.playSeconds = entry.playSeconds || 0;
+    this.sessionStartedAt = Date.now();
+    this.rng = new Rng(entry.rng || randomSeed());
+    this.event = entry.event ? deepClone(entry.event) : null;
+    this.outcome = this.event ? this.event.outcome || null : null;
+    this.combat = null;
+    this.modals = [];
+    this.safe = entry.safe ? deepClone(entry.safe) : null;
+    this.ending = null;
+    this.testFight = null;
+    this.testResult = null;
+    if ((screen === 'event' && !this.event) || (screen === 'safe' && !this.safe)) {
+      this.setScreen('map');
+    } else {
+      this.setScreen(screen);
+    }
+    audio.sfx('door');
+    return true;
+  }
+
+  deleteSave(slot) {
+    const saves = readSaves();
+    if (!saves[slot]) return false;
+    saves[slot] = null;
+    writeSaves(saves);
+    this.emit();
+    return true;
   }
 
   advancePrologue() {

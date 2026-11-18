@@ -8,9 +8,11 @@ import { getSkill, UNIVERSAL_SKILLS } from '../../data/skills.js';
 import { getTalent } from '../../data/talents.js';
 import { getCard } from '../../data/cards.js';
 import { CODEX_CATEGORIES, getCodexCategory } from '../../data/codex.js';
+import { formatSaveTime, formatPlayTime } from '../../game/save.js';
 
 export function panelFor(game, app, id) {
   if (id === 'settings') return settingsPanel(game, app);
+  if (id === 'saves') return savePanel(game, app);
   if (id === 'codex') return codexPanel(game, app);
   if (id === 'tasks') return tasksPanel(game, app);
   if (!game.state) return null;
@@ -607,6 +609,115 @@ export function tasksPanel(game, app) {
   return modalPanel('任务', body, closeFoot(app));
 }
 
+export function savePanel(game, app) {
+  const mode = app.ui.saveMode === 'load' ? 'load' : 'save';
+  const slots = game.getSaves();
+  const flash = app.ui.saveFlash;
+  const slotCard = (slot) => {
+    const empty = slot.empty;
+    const confirmSave = app.ui.confirmSaveSlot === slot.slot;
+    const confirmDelete = app.ui.confirmDeleteSlot === slot.slot;
+    const actions = [];
+    if (mode === 'save') {
+      actions.push(
+        h(
+          'button',
+          {
+            class: `btn btn--small ${empty ? 'btn--primary' : 'btn--quiet'}`,
+            dataset: { sfx: 'confirm' },
+            onclick: () => {
+              if (!empty && !confirmSave) {
+                app.ui.confirmSaveSlot = slot.slot;
+                app.render();
+                return;
+              }
+              app.saveSlot(slot.slot);
+            },
+          },
+          empty ? '保存到此位' : confirmSave ? '确认覆盖？' : '覆盖存档',
+        ),
+      );
+    } else {
+      actions.push(
+        h(
+          'button',
+          {
+            class: `btn btn--small ${empty ? 'btn--quiet' : 'btn--primary'}`,
+            disabled: empty,
+            dataset: { sfx: empty ? null : 'confirm' },
+            onclick: () => {
+              if (!empty) app.loadSlot(slot.slot);
+            },
+          },
+          '读取',
+        ),
+      );
+    }
+    if (!empty) {
+      actions.push(
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--quiet',
+            dataset: { sfx: 'menu' },
+            onclick: () => {
+              if (!confirmDelete) {
+                app.ui.confirmDeleteSlot = slot.slot;
+                app.render();
+                return;
+              }
+              app.deleteSlot(slot.slot);
+            },
+          },
+          confirmDelete ? '确认删除？' : '删除',
+        ),
+      );
+    }
+    return h(
+      'article',
+      { class: `save-slot ${empty ? 'save-slot--empty' : ''}`.trim() },
+      h(
+        'div',
+        { class: 'save-slot__head' },
+        h('div', { class: 'save-slot__name' }, `存档位 ${slot.slot}`),
+        h(
+          'div',
+          { class: 'save-slot__meta' },
+          empty ? '空' : `LV.${slot.level} · ${slot.areaName} · ${slot.progress}%`,
+        ),
+      ),
+      empty
+        ? h('p', { class: 'save-slot__desc' }, mode === 'save' ? '还没有写入任何进度。' : '这个位置还没有存档。')
+        : h(
+            'div',
+            { class: 'save-slot__rows' },
+            h('div', {}, h('span', {}, '记录时间'), h('b', {}, formatSaveTime(slot.savedAt))),
+            h('div', {}, h('span', {}, '游玩时长'), h('b', {}, formatPlayTime(slot.playSeconds))),
+            h('div', {}, h('span', {}, '当前区域'), h('b', {}, slot.areaName || '校园')),
+            h('div', {}, h('span', {}, '探索度'), h('b', {}, `${slot.progress}%`)),
+          ),
+      h('div', { class: 'save-slot__actions' }, actions),
+    );
+  };
+  return modalPanel(
+    mode === 'load' ? '读取存档' : '存档',
+    h(
+      'div',
+      { class: 'saves' },
+      h(
+        'p',
+        { class: 'list__desc' },
+        mode === 'load'
+          ? '读取会覆盖当前进度。存档包含角色状态、探索度与当前事件；战斗与临时浮层不会写入。'
+          : '选择一个位置写入当前进度。战斗、结局与结算画面不能存档。',
+      ),
+      flash ? h('div', { class: 'save-flash' }, flash) : null,
+      h('div', { class: 'saves__list' }, slots.map(slotCard)),
+    ),
+    closeFoot(app),
+  );
+}
+
 export function settingsPanel(game, app) {
   const body = h(
     'div',
@@ -688,6 +799,75 @@ export function settingsPanel(game, app) {
           '重置图鉴',
         ),
       ),
+    ),
+    h(
+      'div',
+      { class: 'settings__section' },
+      h('b', {}, '存档与进度'),
+      h('p', { class: 'list__desc' }, '存档记录角色状态、探索度与当前事件；战斗和临时浮层不会写入。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        game.state
+          ? h(
+              'button',
+              { class: 'btn btn--small btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.openSaves('save') },
+              '存档',
+            )
+          : null,
+        h(
+          'button',
+          { class: 'btn btn--small btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.openSaves('load') },
+          '读取存档',
+        ),
+      ),
+      app.ui.titleConfirm
+        ? h(
+            'div',
+            { class: 'settings__confirm' },
+            h('p', { class: 'list__desc' }, '返回标题会放弃当前这一局的未保存进度，确定吗？'),
+            h(
+              'div',
+              { class: 'rest-row' },
+              h(
+                'button',
+                {
+                  class: 'btn btn--small btn--danger',
+                  dataset: { sfx: 'confirm' },
+                  onclick: () => {
+                    app.ui.titleConfirm = false;
+                    app.closePanel();
+                    game.backToTitle();
+                  },
+                },
+                '确认返回',
+              ),
+              h(
+                'button',
+                {
+                  class: 'btn btn--small btn--quiet',
+                  dataset: { sfx: 'menu' },
+                  onclick: () => {
+                    app.ui.titleConfirm = false;
+                    app.render();
+                  },
+                },
+                '取消',
+              ),
+            ),
+          )
+        : h(
+            'button',
+            {
+              class: 'btn btn--small btn--quiet settings__titleback',
+              dataset: { sfx: 'menu' },
+              onclick: () => {
+                app.ui.titleConfirm = true;
+                app.render();
+              },
+            },
+            '返回标题画面',
+          ),
     ),
     h('p', { class: 'faint', style: { marginTop: '14px', fontSize: '11.5px' } }, '设置会保存在本机浏览器里，下次打开仍然有效。'),
   );

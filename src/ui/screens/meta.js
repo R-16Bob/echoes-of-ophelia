@@ -7,6 +7,7 @@ import { ALICE } from '../../data/character.js';
 import { TALENTS } from '../../data/talents.js';
 
 export function titleScreen(game, app) {
+  const latest = game.latestSave();
   return h(
     'div',
     { class: 'screen title' },
@@ -25,6 +26,19 @@ export function titleScreen(game, app) {
           { class: 'btn btn--primary btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.newGame() },
           h('span', {}, '推 开 铁 门'),
           h('span', { class: 'faint' }, 'NEW GAME'),
+        ),
+        h(
+          'button',
+          {
+            class: `btn btn--block ${latest ? '' : 'btn--disabled'}`.trim(),
+            disabled: !latest,
+            dataset: { sfx: latest ? 'confirm' : 'menu' },
+            onclick: () => {
+              if (latest) game.loadGame(latest.slot);
+            },
+          },
+          h('span', {}, '继 续 游 戏'),
+          h('span', { class: 'faint' }, latest ? `存档位 ${latest.slot} · ${latest.areaName}` : 'NO SAVE'),
         ),
         h(
           'button',
@@ -60,7 +74,7 @@ export function titleScreen(game, app) {
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.9'),
+        h('span', {}, 'DEMO 0.10'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),

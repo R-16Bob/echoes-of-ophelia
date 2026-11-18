@@ -32,6 +32,12 @@ function exerciseUi(app) {
     }
     app.closePanel();
   }
+  app.openSaves('save');
+  report.ui.add('panel:saves');
+  app.saveSlot(3);
+  app.deleteSlot(3);
+  app.openSaves('load');
+  app.closePanel();
   app.toggleLog();
   report.ui.add('log');
   app.toggleLog();

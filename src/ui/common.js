@@ -76,13 +76,28 @@ export function hud(game) {
         label: `理智 SAN · 侵蚀 ${mark.value}/${mark.max}`,
         pips: mark,
       }),
-      bar('xp', state.xp, 100, { label: `经验 · LV.${state.level}` }),
+      h(
+        'div',
+        { class: 'hud__xpgroup' },
+        bar('xp', state.xp, 100, { label: `经验 · LV.${state.level}` }),
+        h('div', { class: 'hud__coins', title: '硬币' }, String(state.coins)),
+      ),
     ),
     h(
       'div',
       { class: 'hud__right' },
-      h('div', { class: 'hud__coins' }, String(state.coins)),
-      h('div', { class: 'hud__lvl' }, `LV.${state.level}`),
+      h(
+        'button',
+        {
+          class: 'icon-btn hud__gear',
+          title: '设置',
+          'aria-label': '设置',
+          dataset: { sfx: 'menu' },
+          'data-open-panel': 'settings',
+          html:
+            '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="12" cy="12" r="3.1"/><circle cx="12" cy="12" r="7.2"/><path d="M12 1.9v2.9M12 19.2v2.9M1.9 12h2.9M19.2 12h2.9M4.9 4.9l2 2M17.1 17.1l2 2M19.1 4.9l-2 2M6.9 17.1l-2 2"/></svg>',
+        },
+      ),
     ),
   );
 }
@@ -120,7 +135,7 @@ export function rail(game, app) {
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('skills') }, '技能'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('tasks') }, '任务'),
       h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('clues') }, '线索'),
-      h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('settings') }, '设置'),
+      h('button', { class: 'btn btn--quiet', onclick: () => app.openSaves('save') }, '存档'),
     ),
   );
 }

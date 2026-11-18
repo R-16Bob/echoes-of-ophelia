@@ -21,6 +21,7 @@ export const PREVIEW_VIEWS = [
   'levelup',
   'card',
   'settings',
+  'saves',
   'log',
   'build',
   'testcombat',
@@ -154,7 +155,22 @@ export function applyPreview(app) {
       break;
     case 'settings':
       game.settings.showRolls = params.get('rolls') !== '0';
+      if (params.get('confirm') === '1') app.ui.titleConfirm = true;
       app.openPanel('settings');
+      break;
+    case 'saves':
+      game.state.level = 3;
+      game.state.xp = 42;
+      game.state.currentArea = 'hall';
+      game.state.areas.hall.progress = 62;
+      game.saveGame(1);
+      game.state.level = 2;
+      game.state.currentArea = 'gate';
+      game.state.areas.gate.progress = 28;
+      game.saveGame(2);
+      app.ui.panel = 'saves';
+      app.ui.saveMode = params.get('mode') === 'load' ? 'load' : 'save';
+      app.render();
       break;
     case 'levelup':
       game.addXp(100);

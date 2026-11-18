@@ -699,7 +699,7 @@
 }
 @media (max-width: 560px) {
   .hud__bars { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .hud__bars .hud__bar:last-child { grid-column: span 2; }
+  .hud__bars .hud__xpgroup { grid-column: span 2; }
   .title__left { gap: 18px; }
   .title__menu { width: 100%; }
 }
@@ -833,3 +833,29 @@
 }
 @media (max-width: 860px) { .build__grid { grid-template-columns: minmax(0, 1fr); } .build__attrs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .build { padding: 18px 14px 32px; } .build__attrs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .settings__range { width: 120px; } }
+
+/* ── v0.9.1：存档与齿轮设置 ── */
+.saves { display: flex; flex-direction: column; gap: 12px; }
+.saves__list { display: grid; gap: 10px; }
+.save-slot {
+  display: grid; grid-template-columns: 1fr auto; gap: 10px 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.012);
+}
+.save-slot--empty { border-style: dashed; background: transparent; }
+.save-slot__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.save-slot__name { font-family: var(--serif); font-size: 16px; letter-spacing: 0.08em; color: var(--bone); }
+.save-slot__meta { font-size: 10.5px; letter-spacing: 0.14em; color: var(--text-faint); }
+.save-slot__desc { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-faint); }
+.save-slot__rows { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; }
+.save-slot__rows div { display: flex; justify-content: space-between; gap: 12px; font-size: 11.5px; color: var(--text-faint); }
+.save-slot__rows b { font-weight: 500; color: var(--text-dim); font-family: var(--mono); }
+.save-slot__actions { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
+.save-flash { padding: 8px 10px; border-left: 2px solid var(--mint); background: rgba(143, 224, 182, 0.06); font-size: 12px; color: var(--text-dim); }
+.settings__confirm { margin-top: 12px; padding: 10px 12px; border-left: 2px solid var(--blood); background: rgba(178, 58, 66, 0.05); }
+.settings__confirm .rest-row { margin-top: 8px; }
+.settings__titleback { margin-top: 10px; }
+@media (max-width: 620px) {
+  .save-slot__rows { grid-template-columns: minmax(0, 1fr); }
+  .saves { gap: 8px; }
+}

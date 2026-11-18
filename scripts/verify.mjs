@@ -291,6 +291,41 @@ ok('测试战斗还原角色状态', testGame.state.hp === beforeHp && testGame.
 testGame.endTestFight();
 ok('退出测试战斗回地图', testGame.screen === 'map');
 
+// ── 存档 ──────────────────────────────────────────────
+const saveGame = new Game();
+saveGame.newGame({ skipPrologue: true });
+saveGame.state.hp = 9;
+saveGame.state.coins = 33;
+saveGame.enterArea('gate');
+saveGame.state.areas.gate.progress = 37;
+ok('存档写入成功', saveGame.saveGame(1) === true);
+const saveMeta = saveGame.getSaves()[0];
+ok(
+  '存档记录等级/区域/探索度',
+  saveMeta.empty === false && saveMeta.level === saveGame.state.level && saveMeta.areaName === '校门·前庭' && saveMeta.progress === 37,
+);
+saveGame.state.hp = 1;
+saveGame.state.coins = 0;
+saveGame.state.areas.gate.progress = 99;
+ok('读档恢复角色状态与探索度', saveGame.loadGame(1) === true && saveGame.state.hp === 9 && saveGame.state.coins === 33 && saveGame.state.areas.gate.progress === 37);
+ok('最近存档指向存档位 1', saveGame.latestSave() && saveGame.latestSave().slot === 1);
+saveGame.openEvent('gate_scratch');
+ok('存档可以记录当前事件', saveGame.saveGame(2) === true);
+saveGame.loadGame(2);
+ok('读档回到当前事件', saveGame.screen === 'event' && saveGame.event && saveGame.event.event.id === 'gate_scratch');
+const combatSave = new Game();
+combatSave.newGame({ skipPrologue: true });
+combatSave.startCombat('crawler');
+ok('战斗中不能存档', combatSave.canSave() === false && combatSave.saveGame(3) === false);
+const safeSave = new Game();
+safeSave.newGame({ skipPrologue: true });
+safeSave.enterArea('gate');
+safeSave.enterSafeRoom(50);
+ok('安全屋可以存档', safeSave.saveGame(3) === true);
+safeSave.loadGame(3);
+ok('读档回到安全屋', safeSave.screen === 'safe' && safeSave.safe && safeSave.safe.at === 50);
+ok('删除存档', saveGame.deleteSave(1) === true && saveGame.getSaves()[0].empty === true);
+
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

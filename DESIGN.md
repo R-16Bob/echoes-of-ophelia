@@ -358,6 +358,15 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 2. 攻击类会自动走 `Combat.resolveAttack`，辅助类在 `playerAct` 里加一个分支；
 3. 通用技能放 `UNIVERSAL_SKILLS`，武器专属放该武器的 `skills` 数组。
 
+### 存档
+
+- 键：`alice.saves.v1`，三个手动档位（1–3），每档是完整 JSON。
+- 字段：`version / savedAt / playSeconds / level / areaName / progress / screen / rng / state / event / safe`。
+- 允许保存的画面：`map / explore / event / outcome / safe`；`combat / testresult / ending / gameover` 禁止存档。
+- 读档时把 `state` 深拷贝回去，恢复 RNG、当前事件与安全屋，清空战斗、浮层和测试战斗；若事件或安全屋数据缺失则退回地图。
+- 不入档：设置（单独 `alice.settings.v1`）、图鉴（`alice.codex.v1`）、战斗内状态、升级/抽卡浮层。
+- 游玩时长 = `state.playSeconds` + 本次会话经过时间；保存时结算一次。
+
 ### 用测试工具调平衡
 
 - 标题「角色设定」：改属性 / 专长 / 初始装备 / 道具，勾「跳过序章」直接进地图；
@@ -376,7 +385,7 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 ## 8. 已知取舍
 
 - **音频只有表驱动的一层**：BGM 交叉淡入淡出、音效合成、音量与静音都走 `AudioController`；没有做区域环境音分层、低 SAN 心跳、动态混音——这些都能在事件表上继续加。
-- **没有存档**：一周目 30–45 分钟，先不做；状态已按可序列化设计。玩家的显示偏好与音量（`alice.settings.v1`）、图鉴（`alice.codex.v1`）单独存在 localStorage。
+- **存档只有手动档**：三个 `localStorage` 档位，没有自动存档/云同步；一周目 30–45 分钟，手动档足够，状态本身已可序列化。玩家的显示偏好与音量（`alice.settings.v1`）、图鉴（`alice.codex.v1`）单独存在 localStorage。
 - **天台未开放**：数据与解锁条件已就位（旧校徽钥匙），事件待写。
 - **战斗没有敌方技能组**：目前是固定的 HP/SAN 循环 pattern，够用且好调。
 - **美术半正式**：标题、爱丽丝、奥菲莉亚已换成正式图，其余插图仍是占位 SVG，方便之后整批替换。
