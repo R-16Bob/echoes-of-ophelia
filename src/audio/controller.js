@@ -3,7 +3,7 @@
 // - SFX：优先音源文件，没有文件时用 WebAudio 合成；限制并发与优先级。
 // 浏览器自动播放策略：首次 pointerdown / keydown 后解锁。
 
-import { AUDIO_EVENTS, SFX_EVENTS } from '../data/audio.js';
+import { AUDIO_EVENTS, SFX_EVENTS, SFX_DIR, SFX_EXTENSIONS } from '../data/audio.js';
 
 const TICK = 50;
 
@@ -18,6 +18,7 @@ export class AudioController {
     this.ctx = null;
     this.getSettings = () => ({});
     this.sfxPlaying = new Map();
+    this.sfxCache = new Map();
     this.lastSfxAt = 0;
     this.lastSyncId = null;
   }
@@ -204,16 +205,65 @@ export class AudioController {
     this.sfxPlaying.set(id, playing + 1);
     const release = () => this.sfxPlaying.set(id, Math.max(0, (this.sfxPlaying.get(id) || 1) - 1));
 
-    if (def.src) {
-      const element = new Audio(def.src);
-      element.volume = Math.max(0, Math.min(1, (def.volume == null ? 0.6 : def.volume) * factor));
-      const promise = element.play();
-      if (promise && typeof promise.catch === 'function') promise.catch(() => {});
-      element.addEventListener('ended', release, { once: true });
-      setTimeout(release, 4000);
+    const cached = this.sfxCache.get(id);
+    if (cached) {
+      this.playBuffer(cached, def, factor, release);
       return;
     }
+    if (!this.sfxCache.has(id)) this.loadSfxBuffer(id, def).catch(() => {});
+    this.playSynth(def, factor, release);
+  }
 
+  sfxCandidates(id, def) {
+    if (def.src) return [def.src];
+    return SFX_EXTENSIONS.map((ext) => `${SFX_DIR}${id}.${ext}`);
+  }
+
+  /** 首次播放时探测 assets/audio/se/<id>.*；找不到就缓存 null，之后一直用合成音。 */
+  async loadSfxBuffer(id, def) {
+    if (this.sfxCache.has(id)) return this.sfxCache.get(id);
+    const ctx = this.ensureContext();
+    if (!ctx || typeof fetch !== 'function') {
+      this.sfxCache.set(id, null);
+      return null;
+    }
+    for (const src of this.sfxCandidates(id, def)) {
+      try {
+        const response = await fetch(src);
+        if (!response.ok) continue;
+        const data = await response.arrayBuffer();
+        const buffer = await new Promise((resolve, reject) => {
+          const maybe = ctx.decodeAudioData(data, resolve, reject);
+          if (maybe && typeof maybe.then === 'function') maybe.then(resolve, reject);
+        });
+        this.sfxCache.set(id, buffer);
+        return buffer;
+      } catch {
+        /* 试下一个扩展名 */
+      }
+    }
+    this.sfxCache.set(id, null);
+    return null;
+  }
+
+  playBuffer(buffer, def, factor, release) {
+    const ctx = this.ensureContext();
+    if (!ctx) {
+      release();
+      return;
+    }
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const gain = ctx.createGain();
+    gain.gain.value = Math.max(0, Math.min(1, (def.volume == null ? 0.6 : def.volume) * factor));
+    source.connect(gain);
+    gain.connect(ctx.destination);
+    source.addEventListener('ended', release, { once: true });
+    setTimeout(release, (buffer.duration + 0.3) * 1000);
+    source.start();
+  }
+
+  playSynth(def, factor, release) {
     const ctx = this.ensureContext();
     if (!ctx || factor <= 0) {
       release();

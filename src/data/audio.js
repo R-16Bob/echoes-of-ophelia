@@ -84,7 +84,15 @@ export const AUDIO_EVENTS = {
   },
 };
 
-/** 音效表：有 src 就播音源；没有就用 WebAudio 合成。 */
+/**
+ * 音效表。
+ * 放文件：`assets/audio/se/<id>.mp3|ogg|wav`（例如 hit.mp3 / card.ogg），控制器会自动探测并优先播放；
+ * 想用别的路径或文件名，就给它加 `src: 'assets/audio/se/xxx.mp3'`。
+ * 没找到文件时回落到下面的 synth 合成，所以可以一首一首慢慢替换。
+ */
+export const SFX_DIR = 'assets/audio/se/';
+export const SFX_EXTENSIONS = ['mp3', 'ogg', 'wav'];
+
 export const SFX_EVENTS = {
   ui: { label: '界面', synth: { type: 'triangle', freq: 540, to: 460, dur: 0.045, gain: 0.05 }, priority: 1, maxConcurrent: 2 },
   hit: { label: '命中', synth: { type: 'square', freq: 190, to: 70, dur: 0.11, gain: 0.16 }, priority: 5, maxConcurrent: 3 },

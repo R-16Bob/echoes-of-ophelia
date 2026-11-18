@@ -518,7 +518,7 @@ function codexEntryCard(game, app, categoryId, def) {
     ),
     tags.filter(Boolean).length ? h('div', { class: 'tag-row' }, tags.filter(Boolean).map((tag) => h('span', { class: 'tag' }, tag))) : null,
     desc ? h('div', { class: 'codex-entry__desc' }, desc) : null,
-    categoryId === 'enemies' && game.state
+    categoryId === 'enemies'
       ? h(
           'div',
           { class: 'codex-entry__actions' },

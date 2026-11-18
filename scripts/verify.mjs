@@ -213,6 +213,17 @@ ok('标题界面也能打开图鉴', app.ui.panel === 'codex');
 app.setCodexTab('weapons');
 ok('图鉴分类可切换', app.ui.codexTab === 'weapons' && app.ui.panel === 'codex');
 app.closePanel();
+app.game.unlockCodex('enemies', 'crawler');
+app.setCodexTab('enemies');
+app.openPanel('codex');
+const collectText = (node, out = []) => {
+  const kids = node.childNodes || [];
+  if (!kids.length && node.textContent) out.push(String(node.textContent));
+  kids.forEach((kid) => collectText(kid, out));
+  return out;
+};
+ok('标题界面（无对局）也能看到再战按钮', collectText(appRoot).some((text) => text.includes('再 战')));
+app.closePanel();
 
 const buildGame = new Game();
 buildGame.newGame({
