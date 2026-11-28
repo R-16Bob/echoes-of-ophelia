@@ -6,7 +6,39 @@
 .pips--yearning .pip { border-color: rgba(143, 224, 182, 0.4); }
 .pips--yearning .pip--on { background: #a9e3cd; box-shadow: 0 0 6px rgba(143, 224, 182, 0.55); }
 .bar--progress .bar__fill { background: linear-gradient(90deg, #5f8f7a, var(--mint)); }
-.rail__face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+.rail__face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; position: relative; z-index: 1; }
+.rail__name span { font-size: 9.5px; letter-spacing: 0.14em; white-space: nowrap; flex: 0 0 auto; }
+.rail__portrait--duo {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 11, 0) 45%, rgba(5, 8, 11, 0.92) 100%),
+    radial-gradient(ellipse at 60% 18%, #d99a63 0%, #a86f5a 28%, #4c3b4a 58%, #171c24 100%);
+}
+.rail__portrait--solo {
+  background:
+    linear-gradient(180deg, rgba(5, 8, 11, 0) 45%, rgba(5, 8, 11, 0.92) 100%),
+    radial-gradient(ellipse at 60% 18%, #8a9299 0%, #5c646c 32%, #343b42 62%, #14181d 100%);
+}
+
+.milestone .scene-art { margin: 12px 0 4px; }
+.milestone .scene-title { font-size: 30px; }
+.milestone .choices { margin-top: 14px; }
+.milestone .choice--fixed { border-color: rgba(143, 224, 182, 0.35); background: rgba(143, 224, 182, 0.04); }
+.milestone .choice__hint { display: block; margin-top: 3px; }
+.milestone .choice__label { display: block; }
+
+/* 稳态崩解线 */
+.bar--steady { position: relative; }
+.bar__break {
+  position: absolute; top: -1px; bottom: -1px; width: 1px;
+  background: rgba(255, 255, 255, 0.7);
+}
+.bar__break::after {
+  content: 'BREAK';
+  position: absolute; top: -12px; left: 0; transform: translateX(-50%);
+  font-family: var(--mono); font-size: 8px; letter-spacing: 0.1em;
+  color: var(--gold); white-space: nowrap;
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.8);
+}
 
 /* ── 对话 ─────────────────────────────────── */
 .dlg {

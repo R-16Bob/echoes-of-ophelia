@@ -26,8 +26,11 @@ export const DUO_EVENTS = {
       },
       {
         label: '把铃放回去，别弄响它',
-        effects: { san: 1 },
-        text: '你把铜铃放回原处。奥菲莉亚看了你一眼，没说话。',
+        effects: {
+          san: 1,
+          clue: { id: 'm_gate', task: 'main', title: '铁门上的刻痕', text: '西馆铁门内侧有一排身高刻痕，最后一道旁边写着「O + A」。' },
+        },
+        text: '你把铜铃放回原处。转身时看见铁门内侧有一排浅浅的刻痕，最后一道旁边写着「O + A」。',
       },
     ],
   },

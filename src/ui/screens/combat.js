@@ -84,8 +84,16 @@ export function combatScreen(game, app) {
                 ),
                 h(
                   'div',
-                  { class: 'bar bar--hp' },
+                  { class: `bar bar--hp ${prologueMode ? 'bar--steady' : ''}`.trim() },
                   h('div', { class: 'bar__fill', style: { width: `${(combat.enemyHp / enemy.maxHp) * 100}%` } }),
+                  prologueMode && combat.breakThreshold > 0
+                    ? h('div', {
+                        class: 'bar__break',
+                        style: { left: `${combat.breakThreshold * 100}%` },
+                        title: `稳态崩解线：${Math.round(combat.breakThreshold * 100)}%`,
+                      })
+                    : null,
+                  prologueMode && combat.broken ? h('span', { class: 'enemy__broken' }, 'BREAK') : null,
                 ),
               ),
             ),
@@ -261,14 +269,14 @@ function actionBody(game, combat, app) {
             action.kind === 'switch'
               ? action.disabledReason || '切换武器并立即普攻 · 最后行动'
               : action.kind === 'special'
-                ? `${ATTR_NAME[action.attr] || action.attr} 检定 · 成功可安抚`
+                ? `${ATTR_NAME[action.attr] || action.attr} 检定 · 成功可安抚 · 消耗全部时间`
                 : action.kind === 'finish'
-                  ? '处决 · 无视剩余时间'
+                  ? '处决 · 消耗全部时间'
                   : action.sureHit
                     ? '下一次攻击必定命中'
                     : action.kind === 'buff'
                       ? `命中 +${action.hitBonus || 0}% · 可叠加`
-                      : `伤害 ${action.damage}`,
+                      : `伤害 ${action.damage}${action.damageType ? ` · ${DAMAGE_TYPES[action.damageType]?.name || ''}` : ''}`,
             action.kind === 'switch' || action.kind === 'buff' || action.kind === 'special' || action.kind === 'finish'
               ? ''
               : `（${action.breakdown.weaponBase}+${action.breakdown.attr}+${action.breakdown.gear}${action.breakdown.weak ? `+${action.breakdown.weak}` : ''}）`,

@@ -1,7 +1,7 @@
 // 数值汇总：把装备、专长、疯狂/美德卡的修正合并成一份 mods。
 // 所有读取派生数值的地方都应该走这里，避免各处重复计算。
 
-import { getEquip, ITEMS, THERMOS_WEAPON } from '../data/equipment.js';
+import { getEquip, ITEMS } from '../data/equipment.js';
 import { getTalent } from '../data/talents.js';
 import { getCard } from '../data/cards.js';
 
@@ -20,7 +20,7 @@ export const ATTR_NAME = Object.fromEntries(ATTRS.map((a) => [a.key, a.name]));
 const MOD_KEYS = [
   'maxHp', 'maxSan', 'dmgBonus', 'hitBonus', 'dmgTaken', 'checkBonus',
   'healBonus', 'timeBonus', 'xpMult', 'sanOnKill', 'sanOnHeal',
-  'sanPerRound', 'coinBonus',
+  'sanPerRound', 'sanRegen', 'coinBonus',
 ];
 
 export function emptyMods() {
@@ -92,13 +92,8 @@ export function getAllAttrs(state) {
 
 export function getWeapon(state) {
   const id = state.equipment.weapon;
-  if (!id) return getEquip('fists');
-  if (id === 'thermos') {
-    const entry = getInventoryEntry(state, 'thermos');
-    const uses = entry ? entry.uses : 0;
-    return { ...THERMOS_WEAPON, damage: 1 + uses, uses };
-  }
-  return getEquip(id);
+  if (!id || id === 'thermos') return getEquip('fists');
+  return getEquip(id) || getEquip('fists');
 }
 
 /** 检定时使用的属性总值（含 checkBonus） */

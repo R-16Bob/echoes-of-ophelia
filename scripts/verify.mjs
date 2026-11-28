@@ -55,12 +55,8 @@ ok('保温杯用一次只减一次', beforeUses === 3 && afterUses === 2, `${bef
 ok('保温杯回 2 HP', s.hp === 7, `hp=${s.hp}`);
 
 game.equipItem('thermos');
-ok('保温杯可装备为武器', s.equipment.weapon === 'thermos');
-ok('保温杯装备后仍在背包', s.inventory.some((e) => e.id === 'thermos'));
-ok('保温杯武器伤害 = 1 + 剩余次数', game.weapon().damage === 3, `damage=${game.weapon().damage}`);
-game.unequip('weapon');
-ok('卸下保温杯后空手', game.weapon().id === 'fists');
-ok('卸下不产生重复保温杯', s.inventory.filter((e) => e.id === 'thermos').length === 1);
+ok('保温杯不能装备为武器', s.equipment.weapon !== 'thermos');
+ok('保温杯仍在背包且只有一件', s.inventory.filter((e) => e.id === 'thermos').length === 1);
 
 // 7) 探索节点：50 / 90 两次安全屋
 ok('0% 下一个节点 50 安全屋', nextStop(0, []).at === 50 && nextStop(0, []).kind === 'safe');
@@ -199,12 +195,12 @@ game.startCombat('doll');
 ok('遭遇敌人后进入图鉴', game.codexHas('enemies', 'doll'));
 game.combat = null;
 const codexWeaponCount = game.codexCount('weapons');
-game.unlockCodex('weapons', 'baton');
+game.unlockCodex('weapons', 'baseball_bat');
 ok('解锁装备后图鉴计数增加', game.codexCount('weapons') === codexWeaponCount + 1, `${codexWeaponCount} -> ${game.codexCount('weapons')}`);
 game.newGame();
-ok('图鉴跨周目保留', game.codexHas('weapons', 'baton') && game.codexHas('enemies', 'doll'));
+ok('图鉴跨周目保留', game.codexHas('weapons', 'baseball_bat') && game.codexHas('enemies', 'doll'));
 const reopened = new Game();
-ok('图鉴写入本地存储并在新实例读取', reopened.codexHas('weapons', 'baton') && reopened.codexHas('enemies', 'doll'));
+ok('图鉴写入本地存储并在新实例读取', reopened.codexHas('weapons', 'baseball_bat') && reopened.codexHas('enemies', 'doll'));
 const { App } = await import('../src/ui/app.js');
 const appRoot = document.createElement('div');
 const app = new App(appRoot);
@@ -245,7 +241,7 @@ ok('跳过序章直接进入地图', buildGame.screen === 'map');
 const codexGame = new Game();
 codexGame.newGame();
 codexGame.unlockAllCodex();
-ok('解锁全部图鉴', codexGame.codexCount('enemies') === 5 && codexGame.codexCount('weapons') === 4);
+ok('解锁全部图鉴', codexGame.codexCount('enemies') === 5 && codexGame.codexCount('weapons') === 5);
 codexGame.resetCodex();
 ok('重置图鉴为未解锁', codexGame.codexCount('enemies') === 0 && codexGame.codexCount('weapons') === 0);
 
@@ -345,10 +341,12 @@ const pro = new Game();
 pro.startPrologue();
 ok('序章以对话开场', pro.mode === 'prologue' && pro.screen === 'pro-dialogue');
 ok('序章初始空手、心为满值', pro.state.equipment.weapon === 'fists' && pro.state.san === pro.maxSan);
+ok('序章初始没有专长与饰品', pro.state.talents.length === 0 && pro.state.equipment.trinkets.length === 0);
+ok('序章初始携带奥菲莉亚的鼓励', pro.state.cards.some((c) => c.id === 'encouragement'));
 pro.prologue.skipDialogue();
 ok('序章开场后进入地图', pro.screen === 'pro-map');
-ok('序章开场获得主线线索', pro.state.pro.tasks.main.clues.includes('m_gate'));
-ok('序章任务进度可读', pro.prologue.taskProgress('main') === 1);
+ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0);
+ok('序章任务进度可读', pro.prologue.taskProgress('main') === 0);
 pro.prologue.explore();
 ok('序章可以抽事件', pro.screen === 'pro-event' && Boolean(pro.prologue.event()));
 pro.prologue.choose(0);
@@ -386,7 +384,8 @@ for (let step = 0; step < 200; step += 1) {
   else if (flow.screen === 'pro-map') {
     flow.state.pro.progress = Math.min(100, flow.state.pro.progress + 12);
     flow.prologue.explore();
-  } else if (flow.screen === 'pro-event') flow.prologue.choose(0);
+  } else if (flow.screen === 'pro-milestone') flow.prologue.enterMilestone();
+  else if (flow.screen === 'pro-event') flow.prologue.choose(0);
   else if (flow.screen === 'pro-outcome') flow.prologue.continueOutcome();
   else if (flow.screen === 'pro-cards') flow.prologue.chooseCard(flow.state.pro.cardChoices[0]);
   else if (flow.screen === 'pro-shop') flow.prologue.leaveShop();
@@ -396,7 +395,7 @@ for (let step = 0; step < 200; step += 1) {
   } else break;
 }
 ok('序章可以完整通关', flow.screen === 'pro-ending' && flow.state.pro.progress === 100);
-ok('序章会自动获得球棒', flow.state.equipment.weapon === 'baton');
+ok('序章会自动获得球棒', flow.state.equipment.weapon === 'baseball_bat');
 ok('序章会记录支线线索', flow.prologue.taskProgress('club') > 0);
 
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);

@@ -1,6 +1,7 @@
 // 序章残响：抽 2 选 1。
 // 侵蚀：永久保留，效果强，但一定带一个代价。
-// 觉醒：临时 3 个回合，之后自动消失。
+// 觉醒：持续到下一场战斗结束；不在探索中消耗。
+// 「奥菲莉亚的鼓励」是序章开局自带的特殊觉醒，两人分开时消失。
 
 export const EROSION_CARDS = {
   afterimage: {
@@ -60,6 +61,17 @@ export const EROSION_CARDS = {
 };
 
 export const AWAKENING_CARDS = {
+  encouragement: {
+    id: 'encouragement',
+    kind: 'awakening',
+    name: '奥菲莉亚的鼓励',
+    en: 'HER ENCOURAGEMENT',
+    text: '她说「别怕，我在」。这句话比想象中更管用，至少在这个下午是这样。',
+    mods: { sanRegen: 1 },
+    effectText: '每回合回复 1 心 · 两人分开时失去',
+    rounds: 999,
+    permanentDuo: true,
+  },
   warmth: {
     id: 'warmth',
     kind: 'awakening',
@@ -67,8 +79,8 @@ export const AWAKENING_CARDS = {
     en: 'RESIDUAL WARMTH',
     text: '掌心里还留着她的温度。你把手贴在胸口，让它多待一会儿。',
     mods: { sanOnHeal: 1, dmgTaken: -1 },
-    effectText: '治疗 +1 · 受伤 -1（3 回合）',
-    rounds: 3,
+    effectText: '治疗 +1 · 受伤 -1（至下一场战斗）',
+    battles: 1,
   },
   focus: {
     id: 'focus',
@@ -77,8 +89,8 @@ export const AWAKENING_CARDS = {
     en: 'FOCUS',
     text: '呼吸慢下来。走廊里所有的声音退到很远的地方，只剩下球棒挥出去的那一条线。',
     mods: { hitBonus: 15 },
-    effectText: '命中 +15%（3 回合）',
-    rounds: 3,
+    effectText: '命中 +15%（至下一场战斗）',
+    battles: 1,
   },
   resolve: {
     id: 'resolve',
@@ -87,8 +99,8 @@ export const AWAKENING_CARDS = {
     en: 'RESOLVE',
     text: '你不能停在这里。她还在等你。',
     mods: { dmgBonus: 3 },
-    effectText: '伤害 +3（3 回合）',
-    rounds: 3,
+    effectText: '伤害 +3（至下一场战斗）',
+    battles: 1,
   },
   intuition: {
     id: 'intuition',
@@ -97,8 +109,8 @@ export const AWAKENING_CARDS = {
     en: 'INTUITION',
     text: '有些事不用想。身体比脑子更早知道该往哪里走。',
     mods: { checkBonus: 2 },
-    effectText: '检定 +2（3 回合）',
-    rounds: 3,
+    effectText: '检定 +2（至下一场战斗）',
+    battles: 1,
   },
   lightness: {
     id: 'lightness',
@@ -107,8 +119,8 @@ export const AWAKENING_CARDS = {
     en: 'LIGHTNESS',
     text: '你忽然觉得，跑起来也没有那么难。',
     mods: { timeBonus: 20 },
-    effectText: '行动耗时 -20%（3 回合）',
-    rounds: 3,
+    effectText: '行动耗时 -20%（至下一场战斗）',
+    battles: 1,
   },
   clear: {
     id: 'clear',
@@ -117,8 +129,8 @@ export const AWAKENING_CARDS = {
     en: 'CLEAR HEAD',
     text: '有一瞬间，你看清了自己在害怕什么。也看清了它没有那么大。',
     mods: { maxSan: 3, hitBonus: 5 },
-    effectText: '心上限 +3 · 命中 +5%（3 回合）',
-    rounds: 3,
+    effectText: '心上限 +3 · 命中 +5%（至下一场战斗）',
+    battles: 1,
   },
 };
 
@@ -136,7 +148,9 @@ export function makeCardInstance(id) {
     kind: def.kind,
     name: def.name,
     mods: def.mods,
-    rounds: def.kind === 'awakening' ? def.rounds || 3 : null,
+    rounds: def.kind === 'awakening' ? def.rounds || null : null,
+    battles: def.kind === 'awakening' ? def.battles ?? null : null,
+    permanentDuo: Boolean(def.permanentDuo),
     text: def.text,
     effectText: def.effectText,
   };

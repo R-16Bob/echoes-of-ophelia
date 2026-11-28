@@ -414,6 +414,16 @@
 
 .enemy { display: grid; grid-template-columns: 260px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line-2); }
 .enemy__art { position: relative; overflow: hidden; }
+.bar--steady { position: relative; overflow: visible; }
+.bar__break {
+  position: absolute; top: -3px; bottom: -3px; width: 2px;
+  background: var(--gold); box-shadow: 0 0 6px rgba(214, 178, 96, 0.6);
+}
+.enemy__broken {
+  position: absolute; right: 8px; top: -20px;
+  padding: 1px 7px; font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.24em;
+  color: #0a0e12; background: var(--gold); font-weight: 600;
+}
 .enemy__art .art { width: 100%; aspect-ratio: auto; height: 100%; border: 0; border-right: 1px solid var(--line-2); min-height: 180px; }
 .enemy__info { padding: 16px 18px; display: flex; flex-direction: column; gap: 9px; justify-content: center; }
 .enemy__name { font-family: var(--serif); font-size: 22px; letter-spacing: 0.14em; color: var(--bone); }

@@ -94,6 +94,7 @@ export class Combat {
   }
 
   costOf(skillId) {
+    if (skillId === 'finish' || skillId === 'pet') return Math.max(5, this.timeLeft);
     const skill = this.skillFor(skillId);
     const base = skill.cost || skill.time || this.weapon.speed || 50;
     const factor = skill.fixedCost ? 1 : this.timeFactorFor(skill.attr || this.weapon.attr);
@@ -145,13 +146,33 @@ export class Combat {
       };
     }
     if (id === 'pet' && this.enemy.special) {
-      return { ...this.enemy.special, kind: 'special', fixedCost: true };
+      return { ...this.enemy.special, kind: 'special', fixedCost: true, cost: Math.max(5, this.timeLeft) };
+    }
+    if (id === 'cup_swing') {
+      return { ...getSkill('cup_swing'), flatDamage: this.thermosDamage };
     }
     return getSkill(id);
   }
 
+  get thermosUses() {
+    const entry = this.state.inventory.find((e) => e.id === 'thermos');
+    return entry ? entry.uses : 0;
+  }
+
+  /** 抡杯：水越满越重。空杯 1、喝过 2、满杯 3。 */
+  get thermosDamage() {
+    const uses = this.thermosUses;
+    if (uses >= 3) return 3;
+    if (uses >= 1) return 2;
+    return 1;
+  }
+
   /** 技能伤害拆解，给战斗界面显示。 */
   breakdownOf(skill) {
+    if (skill.flatDamage) {
+      const weak = this.weaknessBonus ? 1 : 0;
+      return { weaponBase: skill.flatDamage, attr: 0, gear: 0, weak, total: skill.flatDamage + weak };
+    }
     let weaponBase;
     if (skill.fromWeapon) weaponBase = (this.weapon.damage || 1) * (skill.multiplier || 1);
     else if (skill.hits) weaponBase = skill.hits.reduce((a, b) => a + b, 0);
@@ -191,6 +212,7 @@ export class Combat {
   get actions() {
     const weapon = this.weapon;
     const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon'];
+    if (this.thermosUses > 0) ids.push('cup_swing');
     if (this.canPet) ids.push('pet');
     if (this.canExecute) ids.push('finish');
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
@@ -203,9 +225,10 @@ export class Combat {
       const isFinish = id === 'finish';
       return {
         ...skill,
-        cost: isFinish ? Math.max(5, this.timeLeft) : this.costOf(id),
+        cost: isFinish || isPet ? Math.max(5, this.timeLeft) : this.costOf(id),
         damage: breakdown.total,
         breakdown,
+        damageType: skill.damageType || (skill.flatDamage ? 'blunt' : weapon.damageType),
         switchTargets: isSwitch ? this.switchTargets : undefined,
         sureHit: Boolean(skill.sureHit),
         disabledReason: isSwitch
@@ -275,6 +298,12 @@ export class Combat {
   /** 执行排好的行动，然后敌人行动 */
   execute() {
     if (this.finished || this.queue.length === 0) return;
+    const regen = this.game.mods().sanRegen || 0;
+    if (regen > 0) {
+      const before = this.state.san;
+      this.game.changeSan(regen);
+      if (this.state.san > before) this.push('system', `奥菲莉亚的声音还在耳边——心 +${this.state.san - before}。`);
+    }
     const actions = this.queue.slice();
     this.queue = [];
 
@@ -379,14 +408,20 @@ export class Combat {
     }
     if (consumed) this.buffs.hitBonus = 0;
 
-    const baseHit = skill.fromWeapon ? (this.weapon.damage || 1) * (skill.multiplier || 1) : skill.damage || 0;
+    const baseHit = skill.flatDamage
+      ? skill.flatDamage
+      : skill.fromWeapon
+        ? (this.weapon.damage || 1) * (skill.multiplier || 1)
+        : skill.damage || 0;
     const hits = skill.hits || [baseHit];
     const weak = this.weaknessBonus;
     const bonusDmg = this.game.consumeBuff('dmg');
     let total = 0;
     let weakTotal = 0;
     hits.forEach((_, index) => {
-      let dmg = Math.max(1, hits[index] + attrDamageBonus(this.attrValue) + this.game.mods().dmgBonus);
+      let dmg = skill.flatDamage
+        ? hits[index]
+        : Math.max(1, hits[index] + attrDamageBonus(this.attrValue) + this.game.mods().dmgBonus);
       if (index === 0 && bonusDmg) dmg += bonusDmg;
       if (weak) {
         dmg += 1;
@@ -530,7 +565,6 @@ export class Combat {
     }
 
     this.round += 1;
-    if (this.game.mode === 'prologue' && this.game.prologue) this.game.prologue.tickCards();
     if (this.round > 12) {
       this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
     }

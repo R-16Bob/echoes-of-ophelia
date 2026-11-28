@@ -10,6 +10,7 @@ import { getPrologueEvent, DUO_EVENTS, ALONE_EVENTS } from '../data/prologue/eve
 import { getScene } from '../data/prologue/script.js';
 import {
   PROLOGUE_TASKS, STORY_CLUES, PROLOGUE_SHOP_STOCK, PROLOGUE_START,
+  PROLOGUE_MILESTONES,
 } from '../data/prologue/meta.js';
 import { getPrologueCard, makeCardInstance, EROSION_CARDS, AWAKENING_CARDS } from '../data/prologue/cards.js';
 import { getEquip, ITEMS } from '../data/equipment.js';
@@ -44,8 +45,8 @@ export class Prologue {
       trinkets: [...PROLOGUE_START.equipment.trinkets],
     };
     state.inventory = clone(PROLOGUE_START.inventory);
-    state.talents = ['courage'];
-    state.cards = [];
+    state.talents = [...(PROLOGUE_START.talents || [])];
+    state.cards = (PROLOGUE_START.cards || []).map((id) => makeCardInstance(id)).filter(Boolean);
     state.clues = [];
     state.attrs = { ...PROLOGUE_START.attrs };
     state.hp = PROLOGUE_START.hp;
@@ -102,6 +103,7 @@ export class Prologue {
       ending: 'pro-ending',
       gameover: 'pro-gameover',
       dialogue: 'pro-dialogue',
+      milestone: 'pro-milestone',
     }[phase] || 'pro-map';
   }
 
@@ -115,6 +117,23 @@ export class Prologue {
     this.p.bgm = scene.bgm || 'prologueExplore';
     this.grantStoryClue(id);
     this.game.setScreen('pro-dialogue');
+  }
+
+  openMilestone(sceneId) {
+    const data = PROLOGUE_MILESTONES[sceneId];
+    if (!data) return false;
+    this.p.milestone = { ...data, scene: sceneId };
+    this.p.phase = 'milestone';
+    this.game.setScreen('pro-milestone');
+    return true;
+  }
+
+  enterMilestone() {
+    const m = this.p && this.p.milestone;
+    if (!m) return;
+    const scene = m.scene;
+    this.p.milestone = null;
+    this.playScene(scene);
   }
 
   sceneLength(id) {
@@ -181,7 +200,7 @@ export class Prologue {
   }
 
   grantStoryClue(sceneId) {
-    const map = { a1_gate: 'a1', a2_infirmary: 'a2', b1_cat: 'b1', a4_alone: 'a4', d1_phantom: 'd1' };
+    const map = { a2_infirmary: 'a2', b1_cat: 'b1', a4_alone: 'a4', d1_phantom: 'd1' };
     const key = map[sceneId];
     if (!key) return;
     if (this.p.flags[`clue_${key}`]) return;
@@ -223,42 +242,42 @@ export class Prologue {
     if (p.duo && !p.flags.cat && p.progress >= 10) {
       p.flags.cat = true;
       p.progress = 10;
-      this.playScene('b1_cat');
+      this.openMilestone('b1_cat');
       return true;
     }
     if (p.duo && !p.flags.club && p.progress >= 20) {
       p.flags.club = true;
       p.progress = 20;
       this.p.tasks.club.unlocked = true;
-      this.playScene('c1_club');
+      this.openMilestone('c1_club');
       return true;
     }
     if (p.duo && !p.flags.a2 && p.progress >= 25) {
       p.flags.a2 = true;
       p.progress = 25;
-      this.playScene('a2_infirmary');
+      this.openMilestone('a2_infirmary');
       return true;
     }
     if (p.duo && !p.flags.doll && p.progress >= 32) {
       p.flags.doll = true;
       p.progress = 32;
-      this.playScene('b2_doll');
+      this.openMilestone('b2_doll');
       return true;
     }
     if (p.duo && !p.flags.attack && p.progress >= 50) {
       p.flags.attack = true;
       p.progress = 50;
-      this.playScene('a3_attack');
+      this.openMilestone('a3_attack');
       return true;
     }
     if (!p.duo && !p.flags.memory && p.progress >= 75) {
       p.flags.memory = true;
       p.progress = 75;
-      this.playScene('a5_memory');
+      this.openMilestone('a5_memory');
       return true;
     }
     if (!p.duo && p.progress >= 100) {
-      this.playScene('d1_phantom');
+      this.openMilestone('d1_phantom');
       return true;
     }
     return false;
@@ -268,7 +287,7 @@ export class Prologue {
     const p = this.p;
     if (!p || p.phase !== 'map') return;
     if (p.progress >= 100) {
-      this.playScene('d1_phantom');
+      this.openMilestone('d1_phantom');
       return;
     }
     const deckKey = p.duo ? 'duoDeck' : 'aloneDeck';
@@ -378,7 +397,6 @@ export class Prologue {
       this.offerCards();
       return;
     }
-    this.tickCards();
     this.toMap();
   }
 
@@ -399,7 +417,7 @@ export class Prologue {
   offerCards(forcedErosion = false) {
     const y = this.p.yearning;
     const erosion = Object.keys(EROSION_CARDS);
-    const awakening = Object.keys(AWAKENING_CARDS);
+    const awakening = Object.keys(AWAKENING_CARDS).filter((id) => !AWAKENING_CARDS[id].permanentDuo);
     const picks = [];
     const pool = forcedErosion ? erosion.slice() : [...erosion, ...awakening];
     let guard = 0;
@@ -424,7 +442,6 @@ export class Prologue {
     y.count = Math.max(0, y.count - 5);
     this.p.cardChoices = [];
     this.p.phase = 'map';
-    this.tickCards();
     if (y.count >= 5) {
       this.offerCards();
       return;
@@ -446,18 +463,31 @@ export class Prologue {
     this.game.logEvent('clue', `侵蚀「${card.name}」留在了身上。`);
   }
 
-  tickCards(rounds = 1) {
+  /** 战斗结束时结算觉醒：持续到「下一场战斗」，用掉一场就消失。 */
+  expireBattleCards() {
     const kept = [];
     for (const card of this.state.cards) {
-      if (card.kind === 'awakening') {
-        card.rounds -= rounds;
-        if (card.rounds > 0) kept.push(card);
-        else this.game.logEvent('system', `觉醒「${card.name}」消散了。`);
-      } else {
+      if (card.kind !== 'awakening' || card.permanentDuo) {
         kept.push(card);
+        continue;
       }
+      card.battles = (card.battles ?? 1) - 1;
+      if (card.battles > 0) kept.push(card);
+      else this.game.logEvent('system', `觉醒「${card.name}」消散了。`);
     }
     this.state.cards = kept;
+  }
+
+  dropEncouragement() {
+    const before = this.state.cards.length;
+    this.state.cards = this.state.cards.filter((card) => card.id !== 'encouragement');
+    if (this.state.cards.length < before) {
+      this.game.logEvent('system', '奥菲莉亚不在身边了，「奥菲莉亚的鼓励」消散。');
+    }
+  }
+
+  tickCards() {
+    // 保留旧接口给存档兼容；非战斗不再消耗觉醒。
   }
 
   // ── 线索 / 任务 ──────────────────────────────────────
@@ -523,10 +553,10 @@ export class Prologue {
   leaveShop() {
     const p = this.p;
     if (!p.flags.baton) {
-      const baton = p.shopStock.find((g) => g.id === 'baton');
-      if (baton && !baton.sold) {
-        baton.sold = true;
-        this.giveItem('baton');
+      const bat = p.shopStock.find((g) => g.id === 'baseball_bat');
+      if (bat && !bat.sold) {
+        bat.sold = true;
+        this.giveItem('baseball_bat');
         p.flags.baton = true;
       }
     }
@@ -560,7 +590,7 @@ export class Prologue {
     const id = combat.prologueId;
     const result = combat.result;
     this.game.combat = null;
-    this.tickCards();
+    this.expireBattleCards();
     if (result === 'lose') {
       this.p.phase = 'gameover';
       this.game.setScreen('pro-gameover');
@@ -583,6 +613,7 @@ export class Prologue {
       case 'firstwork':
         this.p.duo = false;
         this.p.progress = 50;
+        this.dropEncouragement();
         this.p.phase = 'map';
         this.game.autoSave('prologue');
         this.playScene('a3_after');

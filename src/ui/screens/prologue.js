@@ -65,7 +65,7 @@ export function prologueRail(game, app) {
     { class: 'rail' },
     h(
       'div',
-      { class: 'rail__portrait' },
+      { class: `rail__portrait ${pro.duo ? 'rail__portrait--duo' : 'rail__portrait--solo'}` },
       h('img', { class: 'rail__face', src: artOf('alice_ca'), alt: '爱丽丝' }),
       h('div', { class: 'rail__name' }, h('b', {}, '爱丽丝'), h('span', {}, pro.duo ? '双人' : '独自')),
       h('div', { class: 'rail__sub' }, `硬币 ${game.state.coins} · 线索 ${game.state.clues.length} · 残响 ${game.state.cards.length}`),
@@ -179,6 +179,53 @@ const ROOMS = [
   { id: 'infirmary', name: '保健室', en: 'INFIRMARY', at: 25, desc: '两张床、一台贩卖机。窗台上有一圈毛。' },
   { id: 'club', name: '手工社', en: 'CRAFT CLUB', at: 40, desc: '五把椅子、缝纫台、没做完的人偶。门缝里有红线。' },
 ];
+
+export function prologueMilestoneScreen(game, app) {
+  const pro = game.prologue;
+  const p = pro.p;
+  const m = p.milestone || { title: '某个时刻', en: 'STORY EVENT', text: [], label: '继续' };
+  return h(
+    'div',
+    { class: 'screen' },
+    prologueHud(game),
+    prologueStage(
+      game,
+      app,
+      h(
+        'div',
+        { class: 'stage__main' },
+        chapter('STORY EVENT · 西馆'),
+        h(
+          'div',
+          { class: 'panel scene-panel milestone' },
+          h(
+            'div',
+            { class: 'scene-head' },
+            h('div', { class: 'scene-title' }, h('small', {}, m.en || 'STORY EVENT'), m.title),
+            h('span', { class: 'tag tag--warn' }, '固定剧情'),
+          ),
+          h('div', { class: 'scene-art' }, art('event_default', { ratio: '21x9' }), h('div', { class: 'scene-art__label' }, m.en || '')),
+          prose(m.text || []),
+          h(
+            'div',
+            { class: 'choices' },
+            h(
+              'button',
+              { class: 'choice choice--fixed', dataset: { sfx: 'confirm' }, onclick: () => game.prologue.enterMilestone() },
+              h('span', { class: 'choice__idx' }, '◆'),
+              h(
+                'span',
+                { class: 'choice__main' },
+                h('span', { class: 'choice__label' }, m.label || '走进下一步'),
+                h('span', { class: 'choice__hint' }, '进入剧情'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 export function prologueMapScreen(game, app) {
   const pro = game.state.pro;
@@ -387,7 +434,7 @@ export function prologueCardsScreen(game, app) {
             dataset: { sfx: 'card' },
             onclick: () => game.prologue.chooseCard(card.id),
           },
-          h('div', { class: 'pcard__kind' }, card.kind === 'erosion' ? '侵蚀 · 会留下' : '觉醒 · 临时'),
+          h('div', { class: 'pcard__kind' }, card.kind === 'erosion' ? '侵蚀 · 会留下' : '觉醒 · 下一场战斗'),
           h('div', { class: 'pcard__name' }, card.name),
           h('div', { class: 'pcard__en' }, card.en || ''),
           h('div', { class: 'pcard__text' }, card.text),

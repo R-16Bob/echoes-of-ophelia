@@ -432,7 +432,7 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 | `src/data/prologue/script.js` | 场景、旁白/对话、BGM、下一节点 |
 | `src/data/prologue/events.js` | 双人 / 独自事件卡与 effects |
 | `src/data/prologue/enemies.js` | `breakThreshold` / `special` / `onBreak` / `regather` / `phase2` |
-| `src/data/prologue/cards.js` | 侵蚀卡（常驻）与觉醒卡（回合数） |
+| `src/data/prologue/cards.js` | 侵蚀卡（常驻）与觉醒卡（持续到下一场战斗） |
 | `src/data/prologue/meta.js` | 任务目标、剧情线索、贩卖机库存、初始配置 |
 
 事件 `effects` 支持 `hp / san / coins / candy / item / clue / task`；`task: 'club'` 会推进支线。
@@ -448,11 +448,20 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 
 ### 9.4 残响与任务
 
-- 每次事件结算积思念：受伤加红，否则蓝；满 5 点进入 `cards`，从「觉醒 / 侵蚀」两类中各抽一张二选一。觉醒卡持续 3 回合，事件与战斗回合都会递减。
-- 任务进度来自线索：`addClue()` 会同时写入对应任务；主线 5 条、支线 5 条，首次在保健室解锁支线。
+- 每次事件结算积思念：受伤加红，否则蓝；满 5 点进入 `cards`，从「觉醒 / 侵蚀」两类中各抽一张二选一。觉醒卡持续到**下一场战斗结束**，探索与普通事件不消耗；`permanentDuo` 的「奥菲莉亚的鼓励」只在双人态有效。
+- 任务进度来自线索：`addClue()` 会同时写入对应任务并按 id 去重；主线 10 条、支线 5 条，首次在保健室解锁支线。初始没有线索。
 
 ### 9.5 存档与调试
 
 - 存档版本升到 **2**，旧档自动作废；`buildSaveEntry()` 会写 `mode` 与 `state.pro.progress`，读档时 `Prologue.restore()` 恢复阶段与界面。
 - 序章允许存档的界面：`map / event / outcome / shop`；战斗、残局、ED 不允许。
-- `?dev=prologue-dialogue&line=N`、`prologue-map&progress=18`、`prologue-event`、`prologue-outcome`、`prologue-battle&enemy=cat`、`prologue-cards&erosion=1`、`prologue-shop`、`prologue-tasks`、`prologue-ending` 可直接检查各个界面。
+- `?dev=prologue-dialogue&line=N`、`prologue-map&progress=18`（`&alone=1` 独自态）、`prologue-milestone`、`prologue-event`、`prologue-outcome`、`prologue-battle&enemy=cat`、`prologue-cards&erosion=1`、`prologue-shop`、`prologue-tasks`、`prologue-ending` 可直接检查各个界面。
+
+### 9.6 v0.13 调整
+
+- 初始不再带专长与饰品；改为觉醒「奥菲莉亚的鼓励」（`sanRegen: 1`，`permanentDuo`，两人分开时由 `dropEncouragement()` 移除）。
+- 觉醒卡统一为「持续到下一场战斗」：`expireBattleCards()` 只在 `afterCombat()` 里扣减 `battles`，非战斗不消耗。
+- 球棒改为 `baseball_bat`（STR / 打击 / 伤害 5 / 55t），商店离开时赠送并装备；指挥棒只属于正篇合唱团掉落。
+- 稳态条显示 `breakThreshold` 线与 BREAK 标记；技能卡标注伤害类型；`抚摸` 与 `处决` 消耗全部剩余时间。
+- 保温杯不再可装备，改为战斗特殊行动 `cup_swing`：伤害由剩余次数决定（0 → 1，1–2 → 2，3 → 3），固定伤害不叠属性与装备。
+- 固定剧情不再直接切对话：`openMilestone()` 先进入 `pro-milestone` 事件卡，点固定选项后 `enterMilestone()` 才播放场景。

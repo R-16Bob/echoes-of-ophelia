@@ -193,7 +193,17 @@ export function characterPanel(game, app) {
               s.cards.map((entry) => {
                 const def = entry.name ? entry : getCard(entry.id);
                 if (!def) return null;
-                const kindLabel = entry.kind === 'madness' ? '疯狂' : entry.kind === 'erosion' ? '侵蚀' : entry.kind === 'awakening' ? `觉醒 ${entry.rounds ? `${entry.rounds}回合` : ''}` : '美德';
+                const kindLabel = entry.kind === 'madness'
+                  ? '疯狂'
+                  : entry.kind === 'erosion'
+                    ? '侵蚀'
+                    : entry.kind === 'awakening'
+                      ? entry.permanentDuo
+                        ? '觉醒 · 直到分开'
+                        : entry.battles
+                          ? '觉醒 · 下一场战斗'
+                          : `觉醒 ${entry.rounds ? `${entry.rounds}回合` : ''}`
+                      : '美德';
                 const kindClass = entry.kind === 'madness' || entry.kind === 'erosion' ? 'tag--warn' : 'tag--talent';
                 return h(
                   'div',
@@ -366,7 +376,6 @@ export function inventoryPanel(game, app) {
       items.length
         ? items.map(({ entry, def }) => {
             const isThermos = entry.id === 'thermos';
-            const equipped = isThermos && s.equipment.weapon === 'thermos';
             return h(
               'div',
               { class: 'list__row' },
@@ -378,7 +387,7 @@ export function inventoryPanel(game, app) {
                 h(
                   'div',
                   { class: 'list__desc' },
-                  isThermos ? `剩余 ${entry.uses} / ${def.maxUses} 次 · 当武器时伤害 ${1 + entry.uses}` : `剩余 ${entry.uses} 次`,
+                  isThermos ? `剩余 ${entry.uses} / ${def.maxUses} 次 · 战斗中可「抡杯」` : `剩余 ${entry.uses} 次`,
                 ),
               ),
               h(
@@ -389,17 +398,6 @@ export function inventoryPanel(game, app) {
                   { class: 'btn btn--small', onclick: () => game.useItem(entry.id) },
                   isThermos ? '喝一口' : '使用',
                 ),
-                isThermos
-                  ? h(
-                      'button',
-                      {
-                        class: `btn btn--small ${equipped ? 'btn--quiet' : 'btn--primary'}`,
-                        disabled: equipped,
-                        onclick: () => game.equipItem('thermos'),
-                      },
-                      equipped ? '已拿在手上' : '装备为武器',
-                    )
-                  : null,
               ),
             );
           })
@@ -933,7 +931,7 @@ function skillCard(skill, weapon, { universal = false } = {}) {
       'div',
       { class: 'tag-row' },
       h('span', { class: 'tag' }, skill.kind === 'buff' ? '辅助' : '攻击'),
-      damage ? h('span', { class: 'tag tag--warn' }, `伤害 ${damage}`) : null,
+      damage ? h('span', { class: 'tag tag--warn' }, `伤害 ${damage}${(DAMAGE_TYPES[skill.damageType || weapon.damageType] || {}).name ? ` · ${DAMAGE_TYPES[skill.damageType || weapon.damageType].name}` : ''}`) : null,
       skill.hitBonus ? h('span', { class: 'tag' }, `命中 +${skill.hitBonus}%`) : null,
       skill.sureHit ? h('span', { class: 'tag' }, '必定命中') : null,
       skill.execute ? h('span', { class: 'tag' }, `处决 <${Math.round(skill.execute.threshold * 100)}% +${skill.execute.bonus}`) : null,

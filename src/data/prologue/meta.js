@@ -4,13 +4,13 @@ export const PROLOGUE_TASKS = {
   main: {
     id: 'main',
     title: '两个人的回忆',
-    desc: '在离开西馆之前，找回你和奥菲莉亚留在这里的五段回忆。',
-    goal: 5,
+    desc: '在离开西馆之前，找回你和奥菲莉亚散落在这里的回忆。',
+    goal: 10,
   },
   club: {
     id: 'club',
     title: '手工社的成员们',
-    desc: '查清手工社的五名成员发生了什么。点名册、缝纫记录、借用记录……总会留下点什么。',
+    desc: '查清手工社的成员们发生了什么。点名册、缝纫记录、借用记录……总会留下点什么。',
     goal: 5,
   },
 };
@@ -57,8 +57,75 @@ export const STORY_CLUES = {
 export const PROLOGUE_SHOP_STOCK = [
   { id: 'candy', kind: 'goods', price: 3, label: '水果糖' },
   { id: 'bandage', kind: 'goods', price: 5, label: '干净绷带' },
-  { id: 'baton', kind: 'goods', price: 10, label: '奥菲莉亚的球棒' },
+  { id: 'baseball_bat', kind: 'goods', price: 10, label: '奥菲莉亚的球棒' },
 ];
+
+// 探索途中撞见的固定剧情：先给一张事件卡，再进对话。
+export const PROLOGUE_MILESTONES = {
+  b1_cat: {
+    title: '走廊里有一团灰',
+    en: 'SOMETHING IN THE HALL',
+    text: [
+      '走廊中间趴着一团灰。走近了才看清，那是一只猫。',
+      '它抬起头，眼睛在昏暗里亮了一下。尾巴尖一下一下地拍着地板。',
+    ],
+    label: '蹲下来看看',
+  },
+  c1_club: {
+    title: '门缝里的红线',
+    en: 'THE RED THREAD',
+    text: [
+      '手工社的门虚掩着，门缝里垂着一截红线。',
+      '奥菲莉亚把耳朵贴上去，又直起身：「里面没人。至少现在没有。」',
+    ],
+    label: '推门进去',
+  },
+  a2_infirmary: {
+    title: '保健室的门没锁',
+    en: 'THE INFIRMARY',
+    text: [
+      '走廊尽头是保健室。门没锁，门牌歪了一半。',
+      '奥菲莉亚伸手推门，回头看了你一眼：「进去歇一会儿吧。」',
+    ],
+    label: '跟进去',
+  },
+  b2_doll: {
+    title: '有人站在走廊里',
+    en: 'SOMETHING WAITING',
+    text: [
+      '走廊尽头站着一个人影。它没有脸，线头从袖口垂下来。',
+      '奥菲莉亚把球棒塞进你手里：「别客气。」',
+    ],
+    label: '握紧球棒',
+  },
+  a3_attack: {
+    title: '走廊那头的脚步',
+    en: 'FOOTSTEPS',
+    text: [
+      '有什么东西从背后追了上来。木板被踩得一连串响。',
+      '奥菲莉亚推了你一把：「跑。别回头。」',
+    ],
+    label: '往前跑',
+  },
+  a5_memory: {
+    title: '钢琴声',
+    en: 'THE PIANO',
+    text: [
+      '独自走了很久，你听见走廊那头有人在弹琴。',
+      '是那支歌。奥菲莉亚说，以后听到它，就当作她在叫你。',
+    ],
+    label: '走过去',
+  },
+  d1_phantom: {
+    title: '走廊尽头',
+    en: 'THE END OF THE HALL',
+    text: [
+      '走廊尽头站着一个人。',
+      '她没有再靠近，只是看着你。你认出那条红色的发带。',
+    ],
+    label: '走过去',
+  },
+};
 
 export const SHOP_INTRO =
   '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。奥菲莉亚从口袋里摸出几枚硬币：「挑一样吧。就当我请。」';
@@ -66,9 +133,11 @@ export const SHOP_INTRO =
 export const PROLOGUE_START = {
   coins: 20,
   hp: 15,
-  san: 25,
+  san: 20,
   attrs: { str: 5, dex: 7, per: 7, knw: 6, chr: 8, luk: 6 },
-  equipment: { weapon: 'fists', outfit: 'uniform', trinkets: ['hairband'] },
+  equipment: { weapon: 'fists', outfit: 'uniform', trinkets: [] },
+  talents: [],
+  cards: ['encouragement'],
   inventory: [
     { id: 'thermos', uses: 3 },
     { id: 'candy', uses: 1 },

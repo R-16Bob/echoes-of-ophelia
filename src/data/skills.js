@@ -67,6 +67,37 @@ export const SKILLS = {
     desc: '顺着伤口一路划开，三段伤害。',
   },
 
+  // —— 奥菲莉亚的球棒 ——
+  bat_swing: {
+    id: 'bat_swing',
+    name: '挥棒',
+    en: 'BAT SWING',
+    cost: 55,
+    kind: 'attack',
+    hits: [5],
+    desc: '把球棒抡圆。奥菲莉亚说过，挥的时候要看前面，不要看手。',
+  },
+  bat_smash: {
+    id: 'bat_smash',
+    name: '全力一击',
+    en: 'FULL SWING',
+    cost: 95,
+    kind: 'attack',
+    hits: [8],
+    execute: { threshold: 0.4, bonus: 3 },
+    desc: '把整个人的重量压上去。目标稳态低于 40% 时追加 3 点。',
+  },
+  cup_swing: {
+    id: 'cup_swing',
+    name: '抡杯',
+    en: 'FLASK SWING',
+    cost: 70,
+    kind: 'attack',
+    attr: 'str',
+    flatFromThermos: true,
+    desc: '把保温杯当锤子抡。水越满，砸得越重——喝完就只剩个铁壳。',
+  },
+
   // —— 断裂的拖把杆 ——
   bash: {
     id: 'bash',

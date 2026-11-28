@@ -1215,19 +1215,9 @@ export class Game {
     this.clearNotice();
     const s = this.state;
 
-    // 保温杯：既是消耗品也能当武器，装备时保留在背包里（还要拿来喝）。
+    // 保温杯只作为消耗品与战斗特殊行动，不能装备成武器。
     if (itemId === 'thermos') {
-      if (s.equipment.weapon === 'thermos') {
-        this.notify('保温杯已经拿在手上了。');
-        return;
-      }
-      const current = s.equipment.weapon;
-      if (current) s.inventory.push({ id: current, uses: 1 });
-      s.equipment.weapon = 'thermos';
-      this.clampVitals();
-      this.logEvent('item', '装备「爱丽丝的保温杯」');
-      this.notify('把保温杯握在了手里。喝掉的水会让它变轻。');
-      this.emit();
+      this.notify('保温杯不能当武器装备。战斗中可以用「抡杯」。');
       return;
     }
 

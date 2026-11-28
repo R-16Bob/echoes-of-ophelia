@@ -28,6 +28,7 @@ export const PREVIEW_VIEWS = [
   'testresult',
   'prologue-dialogue',
   'prologue-map',
+  'prologue-milestone',
   'prologue-event',
   'prologue-outcome',
   'prologue-battle',
@@ -243,11 +244,17 @@ function previewPrologue(app, view, params) {
   const p = game.state.pro;
 
   switch (view) {
+    case 'prologue-milestone':
+      p.flags.cat = false;
+      p.progress = 10;
+      pro.openMilestone('b1_cat');
+      break;
     case 'prologue-map':
       p.progress = Number(params.get('progress') || 18);
       p.flags.cat = true;
       p.flags.club = true;
       p.flags.a2 = true;
+      if (params.get('alone') === '1') p.duo = false;
       pro.toMap();
       break;
     case 'prologue-event':

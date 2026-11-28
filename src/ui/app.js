@@ -13,6 +13,7 @@ import { buildScreen } from './screens/build.js';
 import { testResultScreen } from './screens/test.js';
 import {
   prologueDialogueScreen,
+  prologueMilestoneScreen,
   prologueMapScreen,
   prologueEventScreen,
   prologueOutcomeScreen,
@@ -144,6 +145,8 @@ export class App {
         return prologueScreen(game, this);
       case 'pro-dialogue':
         return prologueDialogueScreen(game, this);
+      case 'pro-milestone':
+        return prologueMilestoneScreen(game, this);
       case 'pro-map':
         return prologueMapScreen(game, this);
       case 'pro-event':
