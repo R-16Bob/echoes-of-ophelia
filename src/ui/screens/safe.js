@@ -122,6 +122,44 @@ export function safeScreen(game, app) {
             safe.stock.map((goods) => shopRow(game, goods)),
           ),
         ),
+        game.sellableItems().length
+          ? h(
+              'div',
+              { class: 'panel' },
+              h(
+                'div',
+                { class: 'panel__head' },
+                h('span', {}, '可以卖的'),
+                h('span', { class: 'faint' }, '泛用商品 · 按四成价回收'),
+              ),
+              h(
+                'div',
+                { class: 'shop' },
+                game.sellableItems().map(({ entry, def, price }) =>
+                  h(
+                    'div',
+                    { class: 'shop__item' },
+                    h(
+                      'div',
+                      { class: 'shop__body' },
+                      h('div', { class: 'shop__name' }, `${def.name}${entry.uses > 1 ? ` ×${entry.uses}` : ''}`),
+                      h('div', { class: 'shop__desc faint' }, def.desc || ''),
+                    ),
+                    h(
+                      'div',
+                      { class: 'shop__price' },
+                      h('b', {}, `+${price} ◈`),
+                      h(
+                        'button',
+                        { class: 'btn btn--small', onclick: () => game.sellItem(entry.id) },
+                        '卖出',
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
       ),
     ),
   );

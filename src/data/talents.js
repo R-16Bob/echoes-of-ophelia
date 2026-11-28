@@ -56,15 +56,15 @@ export const TALENTS = {
     name: '拾荒者',
     tag: '成长',
     flavor: '废弃的校园里，什么都能派上用场。',
-    effectText: '获得的经验 +20%',
-    mods: { xpMult: 1.2 },
+    effectText: '每场战斗结束后，额外获得 1 枚硬币',
+    mods: { combatCoinBonus: 1 },
   },
   kindhands: {
     id: 'kindhands',
     name: '温柔的手',
     tag: '生存',
     flavor: '她替自己包扎的时候，动作轻得像在哄别人。',
-    effectText: '治疗量 +1，治疗时额外回复 1 SAN',
+    effectText: '治疗量 +1（仅 HP）',
     mods: { healBonus: 1 },
   },
   luckycoin: {

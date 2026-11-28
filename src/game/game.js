@@ -10,7 +10,7 @@ import { TALENT_LIST, getTalent } from '../data/talents.js';
 import { drawCard, getCard, CARDS_PER_THRESHOLD } from '../data/cards.js';
 
 import { ITEMS, DAMAGE_TYPES, getEquip, getThing, isConsumable } from '../data/equipment.js';
-import { rollStock, SHOP_GOODS } from '../data/shop.js';
+import { rollStock, SHOP_GOODS, isGenericSellable, sellPriceFor } from '../data/shop.js';
 import { rollCheck, checkTarget } from './checks.js';
 import { applyEffects } from './effects.js';
 import { Combat } from './combat.js';
@@ -1251,6 +1251,35 @@ export class Game {
     if (this.safe) this.safe.stock = this.safe.stock.filter((g) => g.id !== goodsId);
     this.notify(`买下了「${name}」。`);
     this.emit();
+  }
+
+  /** 当前背包里可以卖给商店的泛用商品。 */
+  sellableItems() {
+    return this.state.inventory
+      .filter((entry) => isGenericSellable(entry.id))
+      .map((entry) => {
+        const def = getThing(entry.id);
+        return def ? { entry, def, price: sellPriceFor(entry.id) } : null;
+      })
+      .filter(Boolean);
+  }
+
+  sellItem(itemId) {
+    this.clearNotice();
+    const entry = this.state.inventory.find((e) => e.id === itemId);
+    if (!entry || !isGenericSellable(itemId)) return false;
+    const def = getThing(itemId);
+    if (!def) return false;
+    const price = sellPriceFor(itemId);
+    entry.uses -= 1;
+    if (entry.uses <= 0) {
+      this.state.inventory = this.state.inventory.filter((e) => e !== entry);
+    }
+    this.addCoins(price);
+    this.logEvent('shop', `卖出「${def.name}」`);
+    this.notify(`卖掉了「${def.name}」。`);
+    this.emit();
+    return true;
   }
 
   // ── 装备 / 道具 ────────────────────────────────────────

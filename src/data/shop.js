@@ -48,6 +48,18 @@ export function compensationFor(id) {
   return Math.max(1, Math.round(meta.price * 0.4));
 }
 
+/**
+ * 可回收的泛用商品：只认安全屋货架会出现的货。
+ * 剧情道具、敌人掉落、专属装备与序章那根 0 元球棒都不在这一池里。
+ */
+export function isGenericSellable(id) {
+  return SHOP_GOODS.some((goods) => goods.kind === 'goods' && goods.id === id);
+}
+
+export function sellPriceFor(id) {
+  return isGenericSellable(id) ? compensationFor(id) : 0;
+}
+
 export const SHOP_GREETING =
   '「又见面了。」校工把提灯往桌上挪了挪。他戴着鸟嘴面具，声音闷在面具深处，听起来像旧收音机。' +
   '「货不多。这一带的东西都被搬得差不多了。」';

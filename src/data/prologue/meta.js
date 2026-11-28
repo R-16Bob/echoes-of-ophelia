@@ -55,9 +55,9 @@ export const STORY_CLUES = {
 };
 
 export const PROLOGUE_SHOP_STOCK = [
-  { id: 'candy', kind: 'goods', price: 3, label: '水果糖' },
-  { id: 'bandage', kind: 'goods', price: 5, label: '干净绷带' },
-  { id: 'baseball_bat', kind: 'goods', price: 10, label: '棒球棒' },
+  { id: 'candy', kind: 'goods', price: 2, label: '水果糖' },
+  { id: 'bandage', kind: 'goods', price: 3, label: '干净绷带' },
+  { id: 'baseball_bat', kind: 'goods', price: 0, label: '棒球棒' },
 ];
 
 // 探索途中撞见的固定剧情：先给一张事件卡，再进对话。
@@ -128,10 +128,10 @@ export const PROLOGUE_MILESTONES = {
 };
 
 export const SHOP_INTRO =
-  '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。奥菲莉亚从口袋里摸出几枚硬币：「挑一样吧。就当我请。」';
+  '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。奥菲莉亚从口袋里摸出几枚硬币：「挑吧。算我卖给你的——价钱我来定。」';
 
 export const PROLOGUE_START = {
-  coins: 20,
+  coins: 6,
   hp: 15,
   san: 20,
   attrs: { str: 5, dex: 6, per: 7, knw: 5, chr: 6, luk: 6 },

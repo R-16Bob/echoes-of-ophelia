@@ -21,7 +21,7 @@ export const ATTR_CAP = 10;
 const MOD_KEYS = [
   'maxHp', 'maxSan', 'dmgBonus', 'hitBonus', 'dmgTaken', 'checkBonus',
   'healBonus', 'timeBonus', 'xpMult', 'sanOnKill', 'sanOnHeal',
-  'sanPerRound', 'sanRegen', 'coinBonus', 'firstHitWard',
+  'sanPerRound', 'sanRegen', 'coinBonus', 'combatCoinBonus', 'firstHitWard',
 ];
 
 export function emptyMods() {

@@ -569,8 +569,45 @@ export class Prologue {
     this.state.coins -= stock.price;
     stock.sold = true;
     this.giveItem(goodsId);
+    if (goodsId === 'baseball_bat') this.p.flags.baton = true;
     this.game.logEvent('shop', `买入「${stock.label || goodsId}」`);
     this.game.setScreen('pro-shop');
+    return true;
+  }
+
+  refillThermos() {
+    const p = this.p;
+    if (p.flags.shopWater) return false;
+    const entry = this.state.inventory.find((e) => e.id === 'thermos');
+    if (!entry) {
+      this.game.notify('你没有带保温杯。');
+      return false;
+    }
+    if (entry.uses >= ITEMS.thermos.maxUses) {
+      this.game.notify('保温杯还是满的。');
+      return false;
+    }
+    entry.uses = ITEMS.thermos.maxUses;
+    p.flags.shopWater = true;
+    this.game.logEvent('item', '保温杯灌满了');
+    this.game.notify('饮水机响了两声。保温杯满了。');
+    this.game.emit();
+    return true;
+  }
+
+  restAtBed() {
+    const p = this.p;
+    if (p.flags.shopRest) return false;
+    if (this.state.hp >= this.game.maxHp && this.state.san >= this.game.maxSan) {
+      this.game.notify('现在还不累。');
+      return false;
+    }
+    p.flags.shopRest = true;
+    this.game.changeHp(3);
+    this.game.changeSan(3);
+    this.game.logEvent('heal', '在保健室的床上躺了一会儿');
+    this.game.notify('床单有消毒水的味道。你歇了一会儿。');
+    this.game.emit();
     return true;
   }
 
@@ -582,6 +619,7 @@ export class Prologue {
         bat.sold = true;
         this.giveItem('baseball_bat');
         p.flags.baton = true;
+        this.game.logEvent('shop', '奥菲莉亚把球棒塞给你：「算我卖给你的。」');
       }
     }
     p.shopDone = true;
@@ -628,8 +666,14 @@ export class Prologue {
       return;
     }
     let next = { type: 'map' };
-    const xp = (combat.enemy && combat.enemy.xp) || 0;
+    const meta = getPrologueEnemy(id);
+    const xp = (meta && meta.xp) || (combat.enemy && combat.enemy.xp) || 0;
     if (xp > 0) this.game.addXp(xp);
+    const baseCoins = (meta && meta.coins) || 0;
+    if (baseCoins > 0) {
+      const coins = baseCoins + this.game.mods().coinBonus + this.game.mods().combatCoinBonus;
+      this.game.addCoins(coins);
+    }
     switch (id) {
       case 'cat':
         this.giveItem('candy', 2);

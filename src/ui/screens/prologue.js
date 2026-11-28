@@ -8,6 +8,7 @@ import { artOf } from '../../data/art.js';
 import { ATTRS, ATTR_NAME } from '../../game/stats.js';
 import { getPrologueCard } from '../../data/prologue/cards.js';
 import { PROLOGUE_TASKS, TASK_LABELS } from '../../data/prologue/meta.js';
+import { ITEMS } from '../../data/equipment.js';
 
 const TASK_ORDER = ['main', 'club'];
 
@@ -455,6 +456,12 @@ export function prologueCardsScreen(game, app) {
 
 export function prologueShopScreen(game, app) {
   const pro = game.state.pro;
+  const thermos = game.state.inventory.find((entry) => entry.id === 'thermos');
+  const waterUsed = Boolean(pro.flags.shopWater);
+  const waterFull = !thermos || thermos.uses >= ITEMS.thermos.maxUses;
+  const restUsed = Boolean(pro.flags.shopRest);
+  const restFull = game.state.hp >= game.maxHp && game.state.san >= game.maxSan;
+  const sellables = game.sellableItems();
   return h(
     'div',
     { class: 'screen' },
@@ -470,7 +477,7 @@ export function prologueShopScreen(game, app) {
           'div',
           { class: 'panel' },
           h('div', { class: 'scene-head' }, h('div', { class: 'scene-title' }, h('small', {}, 'THE VENDING MACHINE'), '仅限校内')),
-          h('p', { class: 'prose' }, '奥菲莉亚把硬币一枚枚排在机器顶上。她说，只买这一次。'),
+          h('p', { class: 'prose' }, '奥菲莉亚把硬币一枚枚排在机器顶上，又用指尖把它们排整齐。「挑吧。算我卖给你的——价钱我来定。」'),
           h(
             'div',
             { class: 'shop' },
@@ -482,7 +489,7 @@ export function prologueShopScreen(game, app) {
                   'div',
                   { class: 'shop-row__main' },
                   h('b', {}, goods.label),
-                  h('span', { class: 'faint' }, goods.id === 'baseball_bat' ? '奥菲莉亚挑的。握把上缠着红胶布。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
+                  h('span', { class: 'faint' }, goods.id === 'baseball_bat' ? '奥菲莉亚挑的。握把上缠着红胶布。0 枚，算她卖给你的。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
                 ),
                 h(
                   'div',
@@ -502,7 +509,71 @@ export function prologueShopScreen(game, app) {
               ),
             ),
           ),
-          h('p', { class: 'faint' }, `硬币 ${game.state.coins}。离开时，奥菲莉亚会把球棒塞给你。`),
+          h('p', { class: 'faint' }, '保健室 · 免费，各一次'),
+          h(
+            'div',
+            { class: 'rest-row' },
+            h(
+              'button',
+              {
+                class: 'btn btn--quiet',
+                disabled: waterUsed || waterFull,
+                dataset: { sfx: 'confirm' },
+                onclick: () => game.prologue.refillThermos(),
+              },
+              waterUsed ? '已经接过了' : waterFull ? '保温杯是满的' : '在饮水机接水',
+              h('span', { class: 'faint' }, `　保温杯 ${thermos ? thermos.uses : 0} / ${ITEMS.thermos.maxUses}`),
+            ),
+            h(
+              'button',
+              {
+                class: 'btn btn--quiet',
+                disabled: restUsed || restFull,
+                dataset: { sfx: 'confirm' },
+                onclick: () => game.prologue.restAtBed(),
+              },
+              restUsed ? '已经休息过了' : restFull ? '现在还不累' : '在床上休息',
+              h('span', { class: 'faint' }, '　+3 HP / +3 心'),
+            ),
+          ),
+          sellables.length
+            ? h(
+                'div',
+                {},
+                h('p', { class: 'faint' }, '可以卖的东西 · 泛用商品，按四成价回收'),
+                h(
+                  'div',
+                  { class: 'shop' },
+                  sellables.map(({ entry, def, price }) =>
+                    h(
+                      'div',
+                      { class: 'shop-row' },
+                      h(
+                        'div',
+                        { class: 'shop-row__main' },
+                        h('b', {}, `${def.name}${entry.uses > 1 ? ` ×${entry.uses}` : ''}`),
+                        h('span', { class: 'faint' }, def.desc || ''),
+                      ),
+                      h(
+                        'div',
+                        { class: 'shop-row__side' },
+                        h('span', { class: 'shop-row__price' }, `+${price} ◈`),
+                        h(
+                          'button',
+                          {
+                            class: 'btn btn--quiet btn--small',
+                            dataset: { sfx: 'confirm' },
+                            onclick: () => game.sellItem(entry.id),
+                          },
+                          '卖出',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              )
+            : null,
+          h('p', { class: 'faint' }, `硬币 ${game.state.coins}。球棒是奥菲莉亚挑的，0 枚卖给你。`),
           h(
             'div',
             { class: 'rest-row' },

@@ -450,6 +450,81 @@ ok('所有敌人意图都有专属动作文本', prologueIntents.every((a) => ty
 ok('所有敌人意图都不写伤害数字', prologueIntents.every((a) => !/(HP|SAN|心)\s*[-−]\s*\d/.test(a.text)));
 ok('守夜与呼噜进入残响卡池', EROSION_CARDS.nightwatch?.name === '守夜' && AWAKENING_CARDS.purr?.name === '呼噜');
 
+// 商店 v2：价格、免费服务、硬币回收与战斗掉落
+const shop = new Game(9101);
+shop.startPrologue();
+shop.prologue.skipDialogue();
+const batGoods = shop.state.pro.shopStock.find((goods) => goods.id === 'baseball_bat');
+ok(
+  '序章商店价格与初始硬币',
+  shop.state.coins === 6 &&
+    shop.state.pro.shopStock.find((goods) => goods.id === 'candy').price === 2 &&
+    shop.state.pro.shopStock.find((goods) => goods.id === 'bandage').price === 3 &&
+    batGoods.price === 0,
+);
+shop.prologue.buy('baseball_bat');
+ok(
+  '0 元球棒不扣硬币并记下旗标',
+  shop.state.coins === 6 &&
+    shop.state.pro.flags.baton === true &&
+    shop.state.equipment.weapon === 'baseball_bat',
+);
+
+const svc = new Game(9102);
+svc.startPrologue();
+svc.prologue.skipDialogue();
+svc.state.hp = 10;
+svc.state.san = 15;
+svc.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+const svcThermos = svc.state.inventory.find((entry) => entry.id === 'thermos');
+svcThermos.uses = 1;
+ok('饮水机把保温杯补满', svc.prologue.refillThermos() === true && svcThermos.uses === 3);
+ok('接水每次商店只能一次', svc.prologue.refillThermos() === false && svcThermos.uses === 3);
+ok('床上休息回复 3 HP / 3 心', svc.prologue.restAtBed() === true && svc.state.hp === 13 && svc.state.san === 18);
+ok('休息每次商店只能一次', svc.prologue.restAtBed() === false && svc.state.hp === 13);
+
+const sell = new Game(9103);
+sell.startPrologue();
+sell.prologue.skipDialogue();
+sell.addItem('candy');
+sell.addItem('bell_collar');
+const sellCoinsBefore = sell.state.coins;
+ok('泛用商品可以卖出', sell.sellItem('candy') === true && sell.state.coins === sellCoinsBefore + 1);
+ok('专属饰品不进入回收池', sell.sellItem('bell_collar') === false && !sell.sellableItems().some(({ def }) => def.id === 'bell_collar'));
+
+const coinCat = new Game(9104);
+coinCat.startPrologue();
+coinCat.prologue.skipDialogue();
+coinCat.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+const coinCatBefore = coinCat.state.coins;
+coinCat.prologue.startBattle('cat');
+coinCat.combat.win();
+coinCat.finishCombat();
+ok('黑猫战斗给 2 枚硬币', coinCat.state.coins === coinCatBefore + 2);
+
+const scav = new Game(9105);
+scav.startPrologue();
+scav.prologue.skipDialogue();
+scav.state.talents.push('scavenger');
+scav.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+const scavBefore = scav.state.coins;
+scav.prologue.startBattle('cat');
+scav.combat.win();
+scav.finishCombat();
+ok('拾荒者每场战斗额外 1 枚硬币', scav.state.coins === scavBefore + 3);
+
+const kindhands = new Game(9106);
+kindhands.startPrologue();
+kindhands.prologue.skipDialogue();
+kindhands.state.talents.push('kindhands');
+kindhands.state.hp = 10;
+kindhands.state.san = 15;
+kindhands.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+const candyEntry = kindhands.state.inventory.find((entry) => entry.id === 'candy');
+candyEntry.uses = 1;
+kindhands.useItem('candy');
+ok('温柔的手只加成 HP，不额外回复心', kindhands.state.hp === 12 && kindhands.state.san === 17);
+
 const clean = new Game(4321);
 clean.startPrologue();
 clean.prologue.skipDialogue();
