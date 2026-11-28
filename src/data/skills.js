@@ -1,6 +1,7 @@
 // 战斗技能。
 // cost 为时间消耗（t），一回合共有 200t。
-// hits: 每一段攻击的基础伤害。execute 表示处决加成。
+// hits: 每一段攻击的基础伤害。execute 只是「敌人 HP 低时追加伤害」，不是处决；
+// 处决只认 Combat 的 finish 动作与黑猫崩解后的第二次抚摸。
 // kind: attack | buff
 
 export const SKILLS = {

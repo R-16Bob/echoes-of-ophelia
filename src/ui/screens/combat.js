@@ -14,6 +14,14 @@ export function combatScreen(game, app) {
   const enemy = combat.enemy;
   const finished = combat.finished;
   const basic = combat.actions[0] || null;
+  const mods = game.mods();
+  const intentValue = (attack) => {
+    if (attack.type === 'none') return '—';
+    const base = attack.dmg != null ? attack.dmg : attack.hp || attack.san || 0;
+    const specific = attack.type === 'hp' ? (mods.hpDmgTaken || 0) : (mods.sanDmgTaken || 0);
+    const loss = Math.max(0, base + (mods.dmgTaken || 0) + specific);
+    return `${attack.type === 'hp' ? 'HP' : 'SAN'} -${loss}`;
+  };
   return h(
     'div',
     { class: 'screen' },
@@ -64,10 +72,7 @@ export function combatScreen(game, app) {
                     'div',
                     { class: 'enemy__intent-now' },
                     '下一击：',
-                    h('b', { class: `intent intent--${combat.nextAttack.type}` },
-                      combat.nextAttack.type === 'none'
-                        ? '—'
-                        : `${combat.nextAttack.type === 'hp' ? 'HP' : 'SAN'} -${Math.max(0, combat.nextAttack.dmg - game.mods().dmgTaken)}`),
+                    h('b', { class: `intent intent--${combat.nextAttack.type}` }, intentValue(combat.nextAttack)),
                     h('span', { class: 'faint' }, `（第 ${combat.round} 回合）`),
                   ),
                   h(
@@ -77,7 +82,7 @@ export function combatScreen(game, app) {
                       h(
                         'span',
                         { class: `intent-chip ${attack.next ? 'intent-chip--next' : ''}`.trim() },
-                        `${attack.type === 'none' ? '—' : `${attack.type === 'hp' ? 'HP' : 'SAN'} -${attack.dmg}`}`,
+                        intentValue(attack),
                       ),
                     ),
                   ),
@@ -126,7 +131,12 @@ export function combatScreen(game, app) {
             h(
               'div',
               { class: 'panel' },
-              h('div', { class: 'panel__head' }, h('span', {}, '状态')),
+              h(
+                'div',
+                { class: 'panel__head' },
+                h('span', {}, '状态'),
+                h('button', { class: 'btn btn--quiet', onclick: () => app.openPanel('character') }, '角色卡'),
+              ),
               h(
                 'div',
                 { class: 'battle-bars' },

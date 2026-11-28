@@ -14,14 +14,18 @@ export function applyEffects(game, effects = {}) {
   const state = game.state;
 
   if (typeof effects.hp === 'number' && effects.hp !== 0) {
-    const real = effects.hp > 0 ? Math.round(effects.hp + game.mods().healBonus) : effects.hp;
+    const real = effects.hp > 0
+      ? Math.round(effects.hp + game.mods().healBonus)
+      : effects.hp + (game.mods().hpDmgTaken || 0);
     game.changeHp(real);
     chips.push({ kind: real > 0 ? 'hp-up' : 'hp-down', label: `HP ${real > 0 ? '+' : ''}${real}` });
     if (real > 0) lines.push(`体力恢复了 ${real} 点。`);
   }
 
   if (typeof effects.san === 'number' && effects.san !== 0) {
-    const real = effects.san > 0 ? Math.round(effects.san + game.mods().sanOnHeal) : effects.san;
+    const real = effects.san > 0
+      ? Math.round(effects.san + game.mods().sanOnHeal)
+      : effects.san + (game.mods().sanDmgTaken || 0);
     game.changeSan(real);
     chips.push({ kind: real > 0 ? 'san-up' : 'san-down', label: `SAN ${real > 0 ? '+' : ''}${real}` });
     if (real > 0) lines.push(`理智恢复了 ${real} 点。`);

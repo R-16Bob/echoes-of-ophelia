@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.8`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整）
+- 版本：`0.13.9`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -20,7 +20,7 @@ node server.mjs          # 或双击 start-game.bat
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 194/194
+npm run verify           # 规则断言，当前 206/206
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
 ```
@@ -270,7 +270,15 @@ a1_gate: {
   - 事件结算后：`continueOutcome()` 检查满 5，抽完回地图；
   - 战斗胜利后：`afterCombat()` 检查，抽完执行 `afterCards` 记录的后续剧情。
 - `offerCards()` 从侵蚀/觉醒混合池抽 2 张；红思念越多，越偏向侵蚀。
+  - 先排除 `state.cards` 里已持有的残响实例；觉醒到期被 `expireBattleCards()` 移除后，会重新回到池里。
+  - 双人态过滤 `permanentDuo` 与 `solo`（`warmth`/`resolve` 只在单人池）；`encouragement` 仍只在开局发放。
+  - 敌人专属：卡上标 `enemyId`（目前 `nightwatch`/`purr` → `cat`）。抽卡时传入当前敌人 id，有专属且未持有时优先从专属里抽；专属已持有则回大池。
+  - 池子被抽空时才退回全池（此时可能重复），正常流程不会走到。
+- **感知检定专用键**：`perCheckBonus` 只加 `PER` 检定；`perCheckHpCost` 在检定结束后扣 HP（过度警觉）。两者都在 `getCheckValue()` / `Prologue.choose()` / `Game.resolveChoice()` 里处理。
+- **伤害拆分**：`dmgTaken` 同时影响 HP/SAN；`hpDmgTaken` 只减 HP，`sanDmgTaken` 只减心（负值即减伤）。敌人攻击与主篇/序章事件伤害都吃对应键；`enemyAct()` 用 `value + dmgTaken + 专属键` 计算实际伤害。
+- 战斗状态面板有「角色卡」入口（`app.openPanel('character')`）；卡牌来源会标成「残响」，`modText()` 已补 `sanRegen/sanOnHeal/coinBonus/combatCoinBonus/xpOnExecute` 等常驻修正。
 - 侵蚀卡常驻；觉醒卡 `battles:1`，在 `afterCombat()` 的 `expireBattleCards()` 消耗；`permanentDuo` 的「鼓励」不消耗。
+- 带 `rounds` 的觉醒（`intuition` 三回合）由 `Combat.tickCardRounds()` 在每回合结束时递减，归零移除并写日志；抽卡界面按 `card.rounds` 显示「觉醒 · 三回合」。
 - **战斗中的觉醒卡立即生效**，因为 `Combat` 的 getter 每次都走 `game.mods()`。
 - `chooseCard()` 把 `count/red/blue` 清 0。
 
@@ -326,7 +334,9 @@ a1_gate: {
   - `regather` → 幻影：回满、进二阶段，第一次固定心 -5 + 强制侵蚀，这 5 点红会照常触发一次残响抽取（`execute()` 收尾检查）；第二次直接剧情结束；
   - `story` → 正常结束进剧情。
 - 崩解当回合敌人跳过行动（`skipTurn`），**下一回合恢复行动**；不要改回永久停手。
-- 处决：`finish`，目标 `6 + level + floor(attr/2) - POW`，消耗剩余全部时间。
+- 处决（finish）：`finish`，目标 `6 + level + floor(attr/2) - POW`，消耗剩余全部时间；判定成功直接 `win()`。
+- 处决只认两种：崩解后的 `finish`，以及黑猫崩解后的第二次抚摸。`skills.js` 的 `execute` 字段仍只是「敌人 HP 低于阈值时追加伤害」，**不是**处决，不要混用。
+- 处决经验：`Combat.awardExecuteXp()` 在 finish 成功与抚摸胜利前调用，持有专长「标本制作」（`xpOnExecute:5`）时 +5 经验并写日志。
 - 闪避：固有行动（不占技能栏），50t，每回合限一次；`dodgeChance = clamp(30 + (DEX-6)*4 + (LUK-6)*2 + (LV-POW)*3, 15, 75)`。成功时敌人本回合的攻击不造成伤害，但仍结算 `sanPerRound`；`enemyAct()` 开头消费 `dodged`。
 - 抚摸：`special`（黑猫 CHAR），目标 `attr + checkBonus - POW`；第一次崩解，第二次胜利。猫战后 `afterCombat()` 给 2 颗糖 + 饰品「铃铛项圈」（`bell_collar`，LUK +1 / 每场 12% 免除第一次伤害，`firstHitWard`）。
 - 抡杯：`cup_swing`，伤害 1/2/3（空/喝过/满），固定伤害，不吃属性/装备，耗时 75t。
@@ -432,7 +442,7 @@ a1_gate: {
 
 ### 验证覆盖
 
-`scripts/verify.mjs` 目前 194 项，关键分组：
+`scripts/verify.mjs` 目前 206 项，关键分组：
 
 - 序章开场：对话、空手、满心、无专长/饰品。
 - 跳过 A1 → 地图、任务 0/10、无初始主线线索。
@@ -440,7 +450,12 @@ a1_gate: {
 - 黑猫两段抚摸、崩解后下一回合恢复行动；首意图伸懒腰（none）不造成伤害。
 - 所有敌人意图文本不含伤害数字，`enemyAct()` 自动接 `——心 -N。`。
 - 黑猫掉落铃铛项圈；项圈提供 LUK +1 / 每场 12% 免除第一次伤害；第一次没触发也不会在后续补掷。
-- 「守夜」「呼噜」进入侵蚀/觉醒卡池。
+- 「守夜」「呼噜」（现名「共守空室」「余温未散」）进入侵蚀/觉醒卡池，并标 `enemyId:'cat'`。
+- 残响抽取排除已持有；猫的专属卡优先进入候选；`warmth`/`resolve` 标 `solo`，双人态不进池。
+- 掌心余烬只减心伤、皮糙肉厚只减 HP；过度警觉只加感知检定且每次感知检定后 HP -1。
+- 角色卡把残响来源标成「残响」；战斗状态面板可打开角色卡。
+- 处决经验：标本制作在 finish 与黑猫第二次抚摸时各 +5。
+- 三回合觉醒（直觉/先知微光）到期离场；残响卡面按 `rounds` 显示「觉醒 · 三回合」。
 - 战斗损失心 → 红思念按伤害量增加。
 - 探索检定成功 / 无检定获得线索 → +1 蓝思念；检定失败不加；成功+线索同场只算 1 点。
 - 战斗回合结束满 5 → 立刻抽残响 → 回同一场战斗。
@@ -590,4 +605,4 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 
 ---
 
-*最后更新：v0.13.8。下一任如果只改一件事：先补事件和美术，别再动结算公式。*
+*最后更新：v0.13.9。下一任如果只改一件事：先补事件和美术，别再动结算公式。*

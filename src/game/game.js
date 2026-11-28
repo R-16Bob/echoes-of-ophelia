@@ -15,7 +15,7 @@ import { rollCheck, checkTarget } from './checks.js';
 import { applyEffects } from './effects.js';
 import { Combat } from './combat.js';
 import { Prologue } from './prologue.js';
-import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME, ATTR_CAP } from './stats.js';
+import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, getPerCheckHpCost, ATTR_KEYS, ATTR_NAME, ATTR_CAP } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
 import { audio } from '../audio/index.js';
 import {
@@ -1005,6 +1005,13 @@ export class Game {
         check.success ? 'check' : 'fail',
         `检定 ${ATTR_NAME[choice.check.attr]} ${check.success ? '成功' : '失败'}（1d12=${check.die} / ≤${check.target}${bonus ? `，临时 +${bonus}` : ''}）`,
       );
+      if (check.attrKey === 'per') {
+        const cost = getPerCheckHpCost(this.state);
+        if (cost > 0) {
+          this.changeHp(-cost);
+          this.logEvent('damage', `过度警觉 → HP -${cost}`);
+        }
+      }
       branch = check.success ? choice.success : choice.fail;
       if (!branch) branch = check.success ? choice.success || { text: [] } : choice.fail;
     } else {

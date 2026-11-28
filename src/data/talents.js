@@ -67,6 +67,22 @@ export const TALENTS = {
     effectText: '治疗量 +1（仅 HP）',
     mods: { healBonus: 1 },
   },
+  thickhide: {
+    id: 'thickhide',
+    name: '皮糙肉厚',
+    tag: '生存',
+    flavor: '磕到桌角也只是青一块。她早就习惯了。',
+    effectText: '受到的 HP 伤害 -1',
+    mods: { hpDmgTaken: -1 },
+  },
+  specimen: {
+    id: 'specimen',
+    name: '标本制作',
+    tag: '成长',
+    flavor: '把还剩下的部分留下来。这样就不算全没了。',
+    effectText: '处决敌人时，额外获得 5 经验',
+    mods: { xpOnExecute: 5 },
+  },
   luckycoin: {
     id: 'luckycoin',
     name: '幸运硬币',

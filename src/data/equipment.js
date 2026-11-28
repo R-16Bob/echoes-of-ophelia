@@ -308,12 +308,21 @@ export function modText(mods, attrs = {}) {
   if (mods.dmgBonus) out.push(`伤害 ${mods.dmgBonus > 0 ? '+' : ''}${mods.dmgBonus}`);
   if (mods.hitBonus) out.push(`命中 ${mods.hitBonus > 0 ? '+' : ''}${mods.hitBonus}%`);
   if (mods.dmgTaken) out.push(`受到伤害 ${mods.dmgTaken > 0 ? '+' : ''}${mods.dmgTaken}`);
+  if (mods.hpDmgTaken) out.push(`受到的 HP 伤害 ${mods.hpDmgTaken > 0 ? '+' : ''}${mods.hpDmgTaken}`);
+  if (mods.sanDmgTaken) out.push(`受到的心伤 ${mods.sanDmgTaken > 0 ? '+' : ''}${mods.sanDmgTaken}`);
   if (mods.checkBonus) out.push(`检定 ${mods.checkBonus > 0 ? '+' : ''}${mods.checkBonus}`);
+  if (mods.perCheckBonus) out.push(`感知检定 ${mods.perCheckBonus > 0 ? '+' : ''}${mods.perCheckBonus}`);
+  if (mods.perCheckHpCost) out.push(`感知检定后 HP -${mods.perCheckHpCost}`);
   if (mods.firstHitWard) out.push(`每场战斗 ${mods.firstHitWard}% 免除第一次伤害`);
   if (mods.healBonus) out.push(`治疗量 ${mods.healBonus > 0 ? '+' : ''}${mods.healBonus}`);
   if (mods.timeBonus) out.push(`每回合时间 +${mods.timeBonus}t`);
   if (mods.xpMult && mods.xpMult !== 1) out.push(`经验 ×${mods.xpMult}`);
   if (mods.sanOnKill) out.push(`击退后回复 ${mods.sanOnKill} 心`);
   if (mods.sanPerRound) out.push(`每回合心 ${mods.sanPerRound > 0 ? '-' : '+'}${Math.abs(mods.sanPerRound)}`);
+  if (mods.sanRegen) out.push(`每回合回复 ${mods.sanRegen} 心`);
+  if (mods.sanOnHeal) out.push(`回复心时额外 +${mods.sanOnHeal}`);
+  if (mods.coinBonus) out.push(`硬币获得 +${mods.coinBonus}`);
+  if (mods.combatCoinBonus) out.push(`战斗硬币 +${mods.combatCoinBonus}`);
+  if (mods.xpOnExecute) out.push(`处决经验 +${mods.xpOnExecute}`);
   return out;
 }

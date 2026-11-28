@@ -65,7 +65,7 @@ export const DUO_EVENTS = {
     en: 'THE VENDING MACHINE',
     text: [
       '走廊尽头的自动贩卖机还亮着。货道里只剩一包水果糖。',
-      '奥菲莉亚把手伸进取物口，摸出两枚硬币。',
+      '奥菲莉亚把手伸进取物口，摸出两枚硬币。她把硬币塞回投币口。',
     ],
     choices: [
       {

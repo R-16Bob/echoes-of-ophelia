@@ -9,7 +9,8 @@ const { PROLOGUE_ENEMIES } = await import('../src/data/prologue/enemies.js');
 const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/cards.js');
 const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
-const { prologueHud } = await import('../src/ui/screens/prologue.js');
+const { getCheckValue, modSources } = await import('../src/game/stats.js');
+const { prologueHud, prologueCardsScreen } = await import('../src/ui/screens/prologue.js');
 
 const results = [];
 function ok(name, cond, detail = '') {
@@ -448,7 +449,116 @@ const prologueIntents = Object.values(PROLOGUE_ENEMIES).flatMap((enemy) => [
 ]);
 ok('所有敌人意图都有专属动作文本', prologueIntents.every((a) => typeof a.text === 'string' && a.text.length > 0));
 ok('所有敌人意图都不写伤害数字', prologueIntents.every((a) => !/(HP|SAN|心)\s*[-−]\s*\d/.test(a.text)));
-ok('守夜与呼噜进入残响卡池', EROSION_CARDS.nightwatch?.name === '守夜' && AWAKENING_CARDS.purr?.name === '呼噜');
+ok('猫的专属残响在卡池里', EROSION_CARDS.nightwatch?.name === '共守空室' && AWAKENING_CARDS.purr?.name === '余温未散');
+
+// 残响池：已持有排除、单人卡、敌人专属优先、伤害分键、处决经验、回合到期
+const dedupeGame = new Game(9210);
+dedupeGame.startPrologue();
+dedupeGame.prologue.skipDialogue();
+dedupeGame.state.cards.push({ id: 'nightwatch', kind: 'erosion', name: '共守空室', mods: EROSION_CARDS.nightwatch.mods });
+dedupeGame.prologue.offerCards(true, 'cat');
+ok('残响抽取排除已持有', !dedupeGame.state.pro.cardChoices.includes('nightwatch'), dedupeGame.state.pro.cardChoices.join(','));
+
+const exclusiveGame = new Game(9211);
+exclusiveGame.startPrologue();
+exclusiveGame.prologue.skipDialogue();
+for (const id of Object.keys(EROSION_CARDS)) {
+  exclusiveGame.state.cards.push({ id, kind: 'erosion', name: EROSION_CARDS[id].name, mods: EROSION_CARDS[id].mods });
+}
+for (const id of Object.keys(AWAKENING_CARDS)) {
+  if (id !== 'purr') exclusiveGame.state.cards.push({ id, kind: 'awakening', name: AWAKENING_CARDS[id].name, mods: AWAKENING_CARDS[id].mods });
+}
+exclusiveGame.prologue.offerCards(false, 'cat');
+ok('敌人专属残响优先进入候选', exclusiveGame.state.pro.cardChoices.includes('purr'), exclusiveGame.state.pro.cardChoices.join(','));
+ok('单人专属卡有标记', AWAKENING_CARDS.warmth?.solo === true && AWAKENING_CARDS.resolve?.solo === true);
+
+const sanCardGame = new Game(9212);
+sanCardGame.startPrologue();
+sanCardGame.prologue.skipDialogue();
+sanCardGame.state.cards.push({ id: 'warmth', kind: 'awakening', name: '掌心余烬', mods: AWAKENING_CARDS.warmth.mods, battles: 1 });
+sanCardGame.prologue.startBattle('cat');
+sanCardGame.combat.enemyTurnIndex = 1;
+const sanCardBefore = sanCardGame.state.san;
+sanCardGame.combat.addAction('aim');
+sanCardGame.combat.execute();
+ok('掌心余烬只减心伤（SAN 攻击被挡下）', sanCardGame.state.san === sanCardBefore);
+
+const hpCardGame = new Game(9213);
+hpCardGame.startPrologue();
+hpCardGame.prologue.skipDialogue();
+hpCardGame.state.talents.push('thickhide');
+hpCardGame.prologue.startBattle('cat');
+hpCardGame.combat.enemyTurnIndex = 2;
+const hpCardBefore = hpCardGame.state.hp;
+hpCardGame.combat.addAction('aim');
+hpCardGame.combat.execute();
+ok('皮糙肉厚只减 HP 伤害（HP 攻击被挡下）', hpCardGame.state.hp === hpCardBefore);
+
+const perGame = new Game(9214);
+perGame.startPrologue();
+perGame.prologue.skipDialogue();
+perGame.state.attrs.per = 6;
+perGame.state.attrs.knw = 6;
+perGame.state.cards.push({ id: 'vigilance', kind: 'erosion', name: '过度警觉', mods: EROSION_CARDS.vigilance.mods });
+ok(
+  '过度警觉只加感知检定',
+  getCheckValue(perGame.state, 'per') === 7 && getCheckValue(perGame.state, 'knw') === 6,
+);
+ok(
+  '角色卡把残响标成残响而不是疯狂',
+  modSources(perGame.state).some((source) => source.label === '过度警觉' && source.kind === '残响'),
+);
+
+const perCostGame = new Game(9217);
+perCostGame.startPrologue();
+perCostGame.prologue.skipDialogue();
+perCostGame.state.cards.push({ id: 'vigilance', kind: 'erosion', name: '过度警觉', mods: EROSION_CARDS.vigilance.mods });
+perCostGame.state.pro.eventId = 'vending';
+perCostGame.state.pro.phase = 'event';
+perCostGame.rng.d = () => 1;
+const perCostHp = perCostGame.state.hp;
+perCostGame.prologue.choose(1);
+ok(
+  '感知检定后扣 1 HP',
+  perCostGame.state.hp === perCostHp - 1 && perCostGame.state.pro.outcome.lines.some((line) => line.includes('过度警觉')),
+);
+
+const execGame = new Game(9215);
+execGame.startPrologue();
+execGame.prologue.skipDialogue();
+execGame.state.talents.push('specimen');
+execGame.prologue.startBattle('cat');
+const execXpBefore = execGame.state.xp;
+execGame.combat.awardExecuteXp();
+ok('标本制作：处决额外 +5 经验', execGame.state.xp === execXpBefore + 5, `${execXpBefore}→${execGame.state.xp}`);
+
+const petExecGame = new Game(9218);
+petExecGame.startPrologue();
+petExecGame.prologue.skipDialogue();
+petExecGame.state.talents.push('specimen');
+petExecGame.prologue.startBattle('cat');
+petExecGame.combat.broken = true;
+petExecGame.rng.d = () => 1;
+const petXpBefore = petExecGame.state.xp;
+petExecGame.combat.performSpecial({ name: '抚摸', attr: 'chr' });
+ok('黑猫第二次抚摸也吃处决经验', petExecGame.state.xp === petXpBefore + 5 && petExecGame.combat.finished);
+
+const roundsGame = new Game(9216);
+roundsGame.startPrologue();
+roundsGame.prologue.skipDialogue();
+roundsGame.state.cards.push({ id: 'intuition', kind: 'awakening', name: '先知微光', mods: AWAKENING_CARDS.intuition.mods, rounds: 3 });
+roundsGame.prologue.startBattle('cat');
+roundsGame.combat.tickCardRounds();
+roundsGame.combat.tickCardRounds();
+roundsGame.combat.tickCardRounds();
+ok('三回合觉醒到期后离场', !roundsGame.state.cards.some((card) => card.id === 'intuition'));
+
+const cardsUiGame = new Game(9219);
+cardsUiGame.startPrologue();
+cardsUiGame.prologue.skipDialogue();
+cardsUiGame.state.pro.cardChoices = ['intuition'];
+const cardsUiText = textOf(prologueCardsScreen(cardsUiGame, {})).replace(/\s+/g, ' ');
+ok('残响卡面按 rounds 标三回合', cardsUiText.includes('觉醒 · 三回合'));
 
 // 商店 v2：价格、免费服务、硬币回收与战斗掉落
 const shop = new Game(9101);

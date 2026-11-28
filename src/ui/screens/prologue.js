@@ -441,7 +441,7 @@ export function prologueCardsScreen(game, app) {
             dataset: { sfx: 'card' },
             onclick: () => game.prologue.chooseCard(card.id),
           },
-          h('div', { class: 'pcard__kind' }, card.kind === 'erosion' ? '侵蚀 · 会留下' : '觉醒 · 下一场战斗'),
+          h('div', { class: 'pcard__kind' }, card.kind === 'erosion' ? '侵蚀 · 会留下' : card.rounds ? '觉醒 · 三回合' : '觉醒 · 下一场战斗'),
           h('div', { class: 'pcard__name' }, card.name),
           h('div', { class: 'pcard__en' }, card.en || ''),
           h('div', { class: 'pcard__text' }, card.text),
@@ -489,7 +489,7 @@ export function prologueShopScreen(game, app) {
                   'div',
                   { class: 'shop-row__main' },
                   h('b', {}, goods.label),
-                  h('span', { class: 'faint' }, goods.id === 'baseball_bat' ? '奥菲莉亚挑的。握把上缠着红胶布。0 枚，算她卖给你的。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
+                  h('span', { class: 'faint' }, goods.id === 'baseball_bat' ? '奥菲莉亚挑的。握把上缠着红胶布。她买给你的，不用钱。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
                 ),
                 h(
                   'div',
@@ -573,7 +573,7 @@ export function prologueShopScreen(game, app) {
                 ),
               )
             : null,
-          h('p', { class: 'faint' }, `硬币 ${game.state.coins}。球棒是奥菲莉亚挑的，0 枚卖给你。`),
+          h('p', { class: 'faint' }, `硬币 ${game.state.coins}。球棒是奥菲莉亚挑的，她买给你的。`),
           h(
             'div',
             { class: 'rest-row' },

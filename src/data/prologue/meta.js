@@ -94,7 +94,7 @@ export const PROLOGUE_MILESTONES = {
     en: 'SOMETHING WAITING',
     text: [
       '走廊尽头站着一个人影。它没有脸，线头从袖口垂下来。',
-      '奥菲莉亚把球棒塞进你手里：「别客气。」',
+      '奥菲莉亚把球棒塞进你手里：「拿着。我买的。」',
     ],
     label: '握紧球棒',
   },

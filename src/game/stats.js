@@ -4,6 +4,7 @@
 import { getEquip, ITEMS } from '../data/equipment.js';
 import { getTalent } from '../data/talents.js';
 import { getCard } from '../data/cards.js';
+import { getPrologueCard } from '../data/prologue/cards.js';
 
 export const ATTRS = [
   { key: 'str', name: '力量', abbr: 'STR', desc: '推开、抬起、硬碰硬' },
@@ -22,6 +23,7 @@ const MOD_KEYS = [
   'maxHp', 'maxSan', 'dmgBonus', 'hitBonus', 'dmgTaken', 'checkBonus',
   'healBonus', 'timeBonus', 'xpMult', 'sanOnKill', 'sanOnHeal',
   'sanPerRound', 'sanRegen', 'coinBonus', 'combatCoinBonus', 'firstHitWard',
+  'sanDmgTaken', 'hpDmgTaken', 'perCheckBonus', 'perCheckHpCost', 'xpOnExecute',
 ];
 
 export function emptyMods() {
@@ -97,9 +99,15 @@ export function getWeapon(state) {
   return getEquip(id) || getEquip('fists');
 }
 
-/** 检定时使用的属性总值（含 checkBonus） */
+/** 检定时使用的属性总值（含全检定 checkBonus、感知专用 perCheckBonus） */
 export function getCheckValue(state, key) {
-  return getAttr(state, key) + collectMods(state).checkBonus;
+  const mods = collectMods(state);
+  return getAttr(state, key) + mods.checkBonus + (key === 'per' ? mods.perCheckBonus : 0);
+}
+
+/** 感知检定后的 HP 代价（过度警觉 B 版）。 */
+export function getPerCheckHpCost(state) {
+  return collectMods(state).perCheckHpCost || 0;
 }
 
 export function getInventoryEntry(state, itemId) {
@@ -162,8 +170,8 @@ export function modSources(state) {
     if (def && def.mods) list.push({ label: def.name, kind: '专长', mods: def.mods });
   }
   for (const entry of state.cards || []) {
-    const def = getCard(entry.id);
-    if (def && def.mods) list.push({ label: def.name, kind: '疯狂', mods: def.mods });
+    const def = getCard(entry.id) || getPrologueCard(entry.id);
+    if (def && def.mods) list.push({ label: def.name, kind: '残响', mods: def.mods });
   }
   return list;
 }

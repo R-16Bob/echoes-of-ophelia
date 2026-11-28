@@ -2,7 +2,7 @@
 // 复用 Game 的角色数值、检定、战斗与存档，但流程、事件、任务与界面都是独立的。
 
 import { Rng, randomSeed } from '../core/rng.js';
-import { getAttr } from './stats.js';
+import { getAttr, getPerCheckHpCost } from './stats.js';
 import { rollCheck, DIFFICULTY } from './checks.js';
 import { Combat } from './combat.js';
 import { getPrologueEnemy } from '../data/prologue/enemies.js';
@@ -330,6 +330,14 @@ export class Prologue {
     const effects = branch.effects || {};
     this.game.logEvent('choice', `选择「${choice.label}」`);
     const lines = this.applyEffects(effects);
+    if (check && check.attrKey === 'per') {
+      const cost = getPerCheckHpCost(this.state);
+      if (cost > 0) {
+        this.game.changeHp(-cost);
+        lines.push(`过度警觉：HP -${cost}`);
+        this.game.logEvent('damage', `过度警觉 → HP -${cost}`);
+      }
+    }
     // 探索里的正向思念：检定成功、或拿到线索时 +1 蓝；一次事件最多 1 点。
     if ((choice.check && ok) || effects.clue) {
       this.gainYearning('blue', 1);
@@ -351,12 +359,16 @@ export class Prologue {
   applyEffects(effects) {
     const lines = [];
     if (!effects) return lines;
+    const mods = this.game.mods();
     if (typeof effects.hp === 'number') {
-      this.game.changeHp(effects.hp);
-      lines.push(`HP ${effects.hp > 0 ? '+' : ''}${effects.hp}`);
+      const hp = effects.hp > 0 ? effects.hp : effects.hp + (mods.hpDmgTaken || 0);
+      this.game.changeHp(hp);
+      lines.push(`HP ${hp > 0 ? '+' : ''}${hp}`);
     }
     if (typeof effects.san === 'number') {
-      const san = effects.san < 0 ? Math.max(-3, effects.san) : effects.san;
+      const san = effects.san < 0
+        ? Math.max(-3, effects.san + (mods.sanDmgTaken || 0))
+        : effects.san;
       this.game.changeSan(san);
       lines.push(`心 ${san > 0 ? '+' : ''}${san}`);
     }
@@ -423,25 +435,69 @@ export class Prologue {
     if (!this.p || this.p.yearning.count < 5) return false;
     if (this.p.phase !== 'combat') return false;
     this.p.cardsResume = 'combat';
-    this.offerCards();
+    this.offerCards(false, this.game.combat?.enemy?.id || null);
     return true;
   }
 
-  offerCards(forcedErosion = false) {
+  /**
+   * 抽两张残响。已持有的不再进池；觉醒过期后会从 state.cards 移除，自然回池。
+   * 单人专属卡在双人态过滤；敌人专属卡在对应战斗里优先。
+   */
+  offerCards(forcedErosion = false, enemyId = null) {
     const y = this.p.yearning;
-    const erosion = Object.keys(EROSION_CARDS);
-    const awakening = Object.keys(AWAKENING_CARDS).filter((id) => !AWAKENING_CARDS[id].permanentDuo);
+    const duo = Boolean(this.p.duo);
+    const held = new Set(this.state.cards.map((card) => card.id));
+    const eligible = (id, def) => Boolean(def)
+      && !def.permanentDuo
+      && !(def.solo && duo)
+      && !held.has(id);
+    const erosion = Object.keys(EROSION_CARDS).filter((id) => eligible(id, EROSION_CARDS[id]));
+    const awakening = Object.keys(AWAKENING_CARDS).filter((id) => eligible(id, AWAKENING_CARDS[id]));
+    const exclusive = { erosion: [], awakening: [] };
+    if (enemyId) {
+      for (const id of erosion) {
+        if (EROSION_CARDS[id].enemyId === enemyId) exclusive.erosion.push(id);
+      }
+      for (const id of awakening) {
+        if (AWAKENING_CARDS[id].enemyId === enemyId) exclusive.awakening.push(id);
+      }
+    }
+
     const picks = [];
-    const pool = forcedErosion ? erosion.slice() : [...erosion, ...awakening];
     let guard = 0;
-    while (picks.length < 2 && guard < 40) {
+    while (picks.length < 2 && guard < 80) {
       guard += 1;
       const redBias = y.red / Math.max(1, y.red + y.blue);
-      const useErosion = forcedErosion || this.game.rng.chance(0.35 + redBias * 0.3);
-      const source = useErosion ? erosion : awakening;
-      const id = source[this.game.rng.int(0, source.length - 1)];
-      if (!picks.includes(id)) picks.push(id);
+      let useErosion = forcedErosion || this.game.rng.chance(0.35 + redBias * 0.3);
+      let color = useErosion ? 'erosion' : 'awakening';
+      let pool = exclusive[color].filter((id) => !picks.includes(id));
+      if (!pool.length) {
+        pool = (useErosion ? erosion : awakening).filter((id) => !picks.includes(id));
+      }
+      // 这一色抽空了，就换另一色；强制侵蚀不换。
+      if (!pool.length && !forcedErosion) {
+        useErosion = !useErosion;
+        color = useErosion ? 'erosion' : 'awakening';
+        pool = exclusive[color].filter((id) => !picks.includes(id));
+        if (!pool.length) {
+          pool = (useErosion ? erosion : awakening).filter((id) => !picks.includes(id));
+        }
+      }
+      if (!pool.length) break;
+      picks.push(pool[this.game.rng.int(0, pool.length - 1)]);
     }
+
+    // 全池都被拿过时不再硬锁流程：退回全池重抽（不含永久双人卡）。
+    if (!picks.length) {
+      const all = [...Object.keys(EROSION_CARDS), ...Object.keys(AWAKENING_CARDS)].filter((id) => {
+        const def = EROSION_CARDS[id] || AWAKENING_CARDS[id];
+        return !def.permanentDuo && !(def.solo && duo);
+      });
+      while (picks.length < 2 && all.length) {
+        picks.push(all.splice(this.game.rng.int(0, all.length - 1), 1)[0]);
+      }
+    }
+
     this.p.cardChoices = picks;
     this.p.phase = 'cards';
     this.game.setScreen('pro-cards');
@@ -478,7 +534,9 @@ export class Prologue {
 
   /** 战斗里强制获得的侵蚀（幻影每一阶段一次）。 */
   grantErosion() {
-    const ids = Object.keys(EROSION_CARDS);
+    const held = new Set(this.state.cards.map((card) => card.id));
+    const fresh = Object.keys(EROSION_CARDS).filter((cardId) => !held.has(cardId));
+    const ids = fresh.length ? fresh : Object.keys(EROSION_CARDS);
     const id = ids[this.game.rng.int(0, ids.length - 1)];
     const card = makeCardInstance(id);
     if (!card) return;
@@ -619,7 +677,7 @@ export class Prologue {
         bat.sold = true;
         this.giveItem('baseball_bat');
         p.flags.baton = true;
-        this.game.logEvent('shop', '奥菲莉亚把球棒塞给你：「算我卖给你的。」');
+        this.game.logEvent('shop', '奥菲莉亚把球棒塞给你：「我买的。你别管钱。」');
       }
     }
     p.shopDone = true;
@@ -705,7 +763,7 @@ export class Prologue {
     if (this.p.yearning.count >= 5) {
       this.p.cardsResume = null;
       this.p.afterCards = next;
-      this.offerCards();
+      this.offerCards(false, id);
       return;
     }
     this.runAfter(next);

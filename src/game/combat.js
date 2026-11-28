@@ -11,7 +11,7 @@
 import { getEquip } from '../data/equipment.js';
 import { getEnemy } from '../data/enemies.js';
 import { getSkill } from '../data/skills.js';
-import { getAttr, getWeapon, attrDamageBonus, attrTimeFactor } from './stats.js';
+import { getAttr, getWeapon, attrDamageBonus, attrTimeFactor, modSources } from './stats.js';
 import { audio } from '../audio/index.js';
 
 export { attrDamageBonus, attrTimeFactor };
@@ -339,9 +339,15 @@ export class Combat {
     if (this.finished || this.queue.length === 0) return;
     const regen = this.game.mods().sanRegen || 0;
     if (regen > 0) {
+      const sources = modSources(this.state)
+        .filter((source) => (source.mods.sanRegen || 0) > 0)
+        .map((source) => source.label);
       const before = this.state.san;
       this.game.changeSan(regen);
-      if (this.state.san > before) this.push('system', `呼吸慢下来——心 +${this.state.san - before}。`);
+      if (this.state.san > before) {
+        const label = sources.length === 1 ? `「${sources[0]}」让你缓过来` : '呼吸慢下来';
+        this.push('system', `${label}——心 +${this.state.san - before}。`);
+      }
     }
     const actions = this.queue.slice();
     this.queue = [];
@@ -418,6 +424,7 @@ export class Combat {
     }
     audio.sfx('weak');
     if (this.broken) {
+      this.awardExecuteXp();
       this.push('system', `${this.enemy.name}安静下来，自己走开了。`);
       this.win();
       return;
@@ -447,12 +454,21 @@ export class Combat {
     const die = this.game.rng.d(12);
     if (die <= target) {
       this.push('player', `爱丽丝把全身的重量压上去。1d12 = ${die} / 需要 ≤ ${target}。`);
+      this.awardExecuteXp();
       this.push('system', `${this.enemy.name}的稳态彻底散了。`);
       this.win();
       return;
     }
     this.push('miss', `处决落空了。1d12 = ${die} / 需要 ≤ ${target}。`);
     audio.sfx('miss');
+  }
+
+  /** 处决成立时，把「标本制作」一类的经验钩子结算掉。 */
+  awardExecuteXp() {
+    const xp = this.game.mods().xpOnExecute || 0;
+    if (xp <= 0) return;
+    this.game.addXp(xp);
+    this.push('system', `处决 · 经验 +${xp}`);
   }
 
   /** 用当前武器打出一次攻击（普通技能与切手技共用）。 */
@@ -625,6 +641,7 @@ export class Combat {
     const kind = attack.type || (attack.hp ? 'hp' : 'san');
     if (kind === 'none') {
       if (attack.text) this.push('enemy', attack.text);
+      this.tickCardRounds();
       this.round += 1;
       if (this.round > 12) {
         this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
@@ -648,8 +665,10 @@ export class Combat {
     }
 
     const value = attack.dmg != null ? attack.dmg : attack.hp || attack.san || 0;
-    const dmg = Math.max(0, value - this.game.mods().dmgTaken);
-    const ward = this.game.mods().firstHitWard || 0;
+    const mods = this.game.mods();
+    const specific = kind === 'hp' ? (mods.hpDmgTaken || 0) : (mods.sanDmgTaken || 0);
+    const dmg = Math.max(0, value + (mods.dmgTaken || 0) + specific);
+    const ward = mods.firstHitWard || 0;
     const firstHit = dmg > 0 && ward > 0 && !this.wardUsed;
     const warded = firstHit && this.game.rng.chance(ward / 100);
     if (firstHit) this.wardUsed = true;
@@ -691,7 +710,23 @@ export class Combat {
     if (lost > 0) this.push('enemy', `脑子里的声音没有停——心 -${lost}。`);
   }
 
+  /** 回合数到期的觉醒（如「先知微光」三回合）在这里退场。 */
+  tickCardRounds() {
+    const kept = [];
+    for (const card of this.state.cards || []) {
+      if (card.permanentDuo || !card.rounds) {
+        kept.push(card);
+        continue;
+      }
+      card.rounds -= 1;
+      if (card.rounds > 0) kept.push(card);
+      else this.game.logEvent('system', `觉醒「${card.name}」散去了。`);
+    }
+    this.state.cards = kept;
+  }
+
   endRound() {
+    this.tickCardRounds();
     this.round += 1;
     if (this.round > 12) {
       this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
