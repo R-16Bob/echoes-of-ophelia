@@ -330,6 +330,12 @@ export class Prologue {
     const effects = branch.effects || {};
     this.game.logEvent('choice', `选择「${choice.label}」`);
     const lines = this.applyEffects(effects);
+    // 探索里的正向思念：检定成功、或拿到线索时 +1 蓝；一次事件最多 1 点。
+    if ((choice.check && ok) || effects.clue) {
+      this.gainYearning('blue', 1);
+      lines.push('思念 +1（蓝）');
+      this.game.logEvent('yearning', '蓝色思念 +1');
+    }
     const text = branch.text || choice.text || '';
     this.p.outcome = {
       ok,
@@ -517,6 +523,7 @@ export class Prologue {
     if (task && !task.clues.includes(clue.id)) task.clues.push(clue.id);
     if (clue.task === 'club') this.p.tasks.club.unlocked = true;
     this.game.logEvent('clue', `线索「${clue.title}」`);
+    this.game.addXp(10);
     return true;
   }
 
@@ -621,9 +628,13 @@ export class Prologue {
       return;
     }
     let next = { type: 'map' };
+    const xp = (combat.enemy && combat.enemy.xp) || 0;
+    if (xp > 0) this.game.addXp(xp);
     switch (id) {
       case 'cat':
         this.giveItem('candy', 2);
+        this.giveItem('bell_collar');
+        this.game.logEvent('item', '获得「铃铛项圈」');
         next = { type: 'scene', id: 'b1_after' };
         break;
       case 'doll':

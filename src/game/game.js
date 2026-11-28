@@ -15,7 +15,7 @@ import { rollCheck, checkTarget } from './checks.js';
 import { applyEffects } from './effects.js';
 import { Combat } from './combat.js';
 import { Prologue } from './prologue.js';
-import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME } from './stats.js';
+import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME, ATTR_CAP } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
 import { audio } from '../audio/index.js';
 import {
@@ -223,6 +223,8 @@ export class Game {
       flags: {},
       // 理智侵蚀计数：累计失去的 SAN。达到阈值抽卡并清零，回复 SAN 会倒扣。
       sanMark: 0,
+      // 「野兽的直觉」：每项属性连续失败次数，成功即清零。
+      checkStreak: {},
       steps: 0,
       log: [],
       logSeq: 0,
@@ -553,15 +555,27 @@ export class Game {
       this.logEvent('heal', '奥菲莉亚拽了你一把——体力停在 1。');
       return;
     }
+    if (s.hp <= 0 && this.combat && this.state.talents.includes('stubborn') && !this.combat.stubbornUsed) {
+      this.combat.stubbornUsed = true;
+      s.hp = 1;
+      this.logEvent('heal', '「倔强」——你撑着没有倒下。体力停在 1。');
+      return;
+    }
     if (s.hp <= 0) this.onDeath();
   }
 
   changeSan(delta) {
     const s = this.state;
+    let amount = delta;
+    if (delta < 0 && this.combat && this.state.talents.includes('clearheaded') && !this.combat.clearheadedUsed) {
+      this.combat.clearheadedUsed = true;
+      amount += 1;
+      this.logEvent('heal', '「清醒的间隙」——这一次，恐惧没有碰到你。');
+    }
     const before = s.san;
-    if (delta < 0) s.sanMark += -delta;
-    else if (delta > 0) s.sanMark = Math.max(0, s.sanMark - delta);
-    s.san = clamp(s.san + delta, 0, this.maxSan);
+    if (amount < 0) s.sanMark += -amount;
+    else if (amount > 0) s.sanMark = Math.max(0, s.sanMark - amount);
+    s.san = clamp(s.san + amount, 0, this.maxSan);
     const diff = s.san - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `SAN ${diff > 0 ? '+' : ''}${diff}（${s.san} / ${this.maxSan}）`);
     if (diff < 0 && this.mode === 'prologue' && this.prologue) this.prologue.gainYearning('red', -diff);
@@ -576,7 +590,7 @@ export class Game {
       this.onDeath();
       return;
     }
-    if (delta < 0) this.checkSanityCards();
+    if (amount < 0) this.checkSanityCards();
   }
 
   /** 抽一张疯狂 / 美德卡所需的 SAN 侵蚀量（上限的 1/5） */
@@ -750,28 +764,78 @@ export class Game {
   // ── 升级 ──────────────────────────────────────────────
 
   queueLevelUp() {
-    const owned = new Set(this.state.talents);
-    const pool = TALENT_LIST.filter((t) => !owned.has(t.id));
-    const options = this.rng.sample(pool.length >= 3 ? pool : TALENT_LIST, 3);
-    this.modals.push({ type: 'levelup', step: 'talent', options });
+    const s = this.state;
+    const odd = s.level % 2 === 1;
+    const options = odd ? this.talentOptions() : this.numericOptions(3);
+    this.modals.push({
+      type: 'levelup',
+      level: s.level,
+      kind: options.some((card) => card.kind === 'talent') ? 'talent' : 'attr',
+      options,
+    });
     audio.sfx('levelup');
   }
 
-  pickTalent(talentId) {
-    const modal = this.modals[0];
-    if (!modal || modal.type !== 'levelup' || modal.step !== 'talent') return;
-    if (!this.state.talents.includes(talentId)) this.state.talents.push(talentId);
-    this.unlockCodex('talents', talentId);
-    this.logEvent('level', `获得专长「${getTalent(talentId).name}」`);
-    modal.step = 'attr';
-    this.emit();
+  // 奇数级：三张未拥有的专长；池子不足三张时用数值卡补位。
+  talentOptions() {
+    const owned = new Set(this.state.talents);
+    const pool = TALENT_LIST.filter((t) => !owned.has(t.id));
+    const picked = this.rng
+      .sample(pool, Math.min(3, pool.length))
+      .map((talent) => ({ kind: 'talent', talent }));
+    if (picked.length < 3) {
+      picked.push(...this.numericOptions(3 - picked.length));
+    }
+    return this.rng.shuffle(picked);
   }
 
-  pickAttr(key) {
+  // 偶数级：三张随机属性卡；属性到顶后用体力/心上限补位。
+  numericOptions(count) {
+    const s = this.state;
+    const available = ATTR_KEYS.filter((key) => s.attrs[key] < ATTR_CAP);
+    const keys = this.rng.sample(available, Math.min(count, available.length));
+    const options = keys.map((key) => ({
+      kind: 'attr',
+      key,
+      from: s.attrs[key],
+      to: Math.min(ATTR_CAP, s.attrs[key] + 1),
+    }));
+    const fallback = [
+      { kind: 'resource', stat: 'maxHp', amount: 2, label: '体力上限 +2' },
+      { kind: 'resource', stat: 'maxSan', amount: 2, label: '心上限 +2' },
+    ];
+    let index = 0;
+    while (options.length < count) {
+      options.push({ ...fallback[index % fallback.length] });
+      index += 1;
+    }
+    return this.rng.shuffle(options);
+  }
+
+  pickLevelCard(index) {
     const modal = this.modals[0];
-    if (!modal || modal.type !== 'levelup' || modal.step !== 'attr') return;
-    this.state.attrs[key] += 1;
-    this.logEvent('level', `属性提升：${key.toUpperCase()} +1`);
+    if (!modal || modal.type !== 'levelup') return;
+    const card = modal.options && modal.options[index];
+    if (!card) return;
+    if (card.kind === 'talent') {
+      const talent = card.talent;
+      if (!this.state.talents.includes(talent.id)) this.state.talents.push(talent.id);
+      this.unlockCodex('talents', talent.id);
+      this.logEvent('level', `获得专长「${talent.name}」`);
+    } else if (card.kind === 'attr') {
+      const value = Math.min(ATTR_CAP, this.state.attrs[card.key] + 1);
+      this.state.attrs[card.key] = value;
+      this.logEvent('level', `属性提升：${ATTR_NAME[card.key]} +1（${value}）`);
+    } else if (card.kind === 'resource') {
+      if (card.stat === 'maxHp') {
+        this.state.baseMaxHp += card.amount;
+        this.state.hp = clamp(this.state.hp + card.amount, 0, this.maxHp);
+      } else {
+        this.state.baseMaxSan += card.amount;
+        this.state.san = clamp(this.state.san + card.amount, 0, this.maxSan);
+      }
+      this.logEvent('level', `成长：${card.label}`);
+    }
     this.modals.shift();
     this.emit();
   }

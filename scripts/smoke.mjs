@@ -66,8 +66,7 @@ function resolveModals(game) {
   while (game.modals.length && guard++ < 30) {
     const modal = game.modals[0];
     if (modal.type === 'levelup') {
-      if (modal.step === 'talent') game.pickTalent(modal.options[0].id);
-      else game.pickAttr('per');
+      game.pickLevelCard(0);
     } else {
       game.dismissModal();
     }

@@ -5,10 +5,20 @@ process.env.ALICE_TEST = '1';
 
 const { Game } = await import('../src/game/game.js');
 const { nextStop, passedStop } = await import('../src/data/areas.js');
+const { PROLOGUE_ENEMIES } = await import('../src/data/prologue/enemies.js');
+const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/cards.js');
+const { TALENT_LIST } = await import('../src/data/talents.js');
+const { rollCheck, checkTarget } = await import('../src/game/checks.js');
+const { prologueHud } = await import('../src/ui/screens/prologue.js');
 
 const results = [];
 function ok(name, cond, detail = '') {
   results.push({ name, pass: Boolean(cond), detail });
+}
+
+function textOf(node) {
+  if (node.constructor.name === 'DomText') return node.textContent;
+  return (node.childNodes || []).map(textOf).join(' ');
 }
 
 const game = new Game();
@@ -358,19 +368,87 @@ ok('序章结算推进探索度', pro.state.pro.progress > beforeProgress);
 pro.prologue.startBattle('cat');
 ok('序章进入战斗', pro.screen === 'combat' && pro.combat.enemy.id === 'cat');
 ok('黑猫拥有抚摸特殊行动', pro.combat.actions.some((a) => a.kind === 'special'));
+const catIntents = pro.combat.enemy.pattern;
+ok('黑猫的每个意图都有专属动作文本', catIntents.every((a) => typeof a.text === 'string' && a.text.length > 0));
+ok('意图文本不再写伤害数字', catIntents.every((a) => !/(HP|SAN|心)\s*[-−]\s*\d/.test(a.text)));
+ok('黑猫第一个意图是伸懒腰', catIntents[0].type === 'none');
 pro.rng.d = () => 1;
 pro.combat.addAction('pet', null);
 pro.combat.execute();
 ok('第一次抚摸让黑猫崩解', pro.combat.broken === true && pro.combat.result === null);
-const brokenSan = pro.state.san;
 pro.combat.enemyAct();
-ok('崩解后的下一个回合敌人仍能行动', pro.state.san < brokenSan);
+const idleSan = pro.state.san;
+pro.combat.enemyAct();
+ok('崩解后的下一个回合敌人仍能行动', pro.state.san < idleSan);
+const hazeLine = [...pro.combat.log].reverse().find((l) => l.kind === 'enemy' && l.text.includes('弓起背'));
+ok('敌人行动文本自动接伤害结果', Boolean(hazeLine) && /——心 -\d+。$/.test(hazeLine.text));
+ok('不再输出通用心伤句', !pro.combat.log.some((l) => l.text.includes('不属于人的声音')));
 pro.combat.clearQueue();
 pro.combat.addAction('pet', null);
 pro.combat.execute();
 ok('第二次抚摸成功送走黑猫', pro.combat.result === 'win');
 pro.finishCombat();
 ok('序章战斗结束进入剧情', pro.screen === 'pro-dialogue');
+ok('送走黑猫后获得铃铛项圈', pro.state.inventory.some((e) => e.id === 'bell_collar'));
+pro.equipItem('bell_collar');
+ok('铃铛项圈提供幸运与免伤', pro.maxSan === 20 && pro.mods().attr.luk === 1 && pro.mods().firstHitWard === 12);
+
+const dodgeGame = new Game(6666);
+dodgeGame.startPrologue();
+dodgeGame.prologue.skipDialogue();
+dodgeGame.prologue.startBattle('cat');
+const dodgeCombat = dodgeGame.combat;
+dodgeCombat.enemyTurnIndex = 1; // 下一次是哈气（心伤）
+const dodgeAction = dodgeCombat.actions.find((action) => action.id === 'dodge');
+ok('闪避率在 15%–75% 之间', dodgeAction && dodgeAction.dodgeChance >= 15 && dodgeAction.dodgeChance <= 75, `chance=${dodgeAction && dodgeAction.dodgeChance}`);
+dodgeGame.rng.d = () => 1;
+const dodgeSanBefore = dodgeGame.state.san;
+dodgeCombat.addAction('dodge');
+dodgeCombat.execute();
+ok('闪避成功免除本回合伤害', dodgeGame.state.san === dodgeSanBefore && dodgeCombat.dodged === false);
+
+const wardGame = new Game(7777);
+wardGame.startPrologue();
+wardGame.prologue.skipDialogue();
+wardGame.addItem('bell_collar');
+wardGame.equipItem('bell_collar');
+wardGame.prologue.startBattle('cat');
+const wardCombat = wardGame.combat;
+wardCombat.enemyTurnIndex = 1;
+wardGame.rng.chance = () => true;
+const wardSanBefore = wardGame.state.san;
+wardCombat.addAction('aim');
+wardCombat.execute();
+ok('铃铛项圈免除第一次伤害', wardGame.state.san === wardSanBefore && wardCombat.wardUsed === true);
+const wardHpBefore = wardGame.state.hp;
+wardCombat.addAction('aim');
+wardCombat.execute();
+ok('铃铛项圈只免除第一次伤害', wardGame.state.hp < wardHpBefore && wardCombat.wardUsed === true);
+
+const wardMissGame = new Game(7778);
+wardMissGame.startPrologue();
+wardMissGame.prologue.skipDialogue();
+wardMissGame.addItem('bell_collar');
+wardMissGame.equipItem('bell_collar');
+wardMissGame.prologue.startBattle('cat');
+const wardMissCombat = wardMissGame.combat;
+wardMissCombat.enemyTurnIndex = 1;
+wardMissGame.rng.chance = () => false;
+const wardMissSanBefore = wardMissGame.state.san;
+wardMissCombat.addAction('aim');
+wardMissCombat.execute();
+ok('铃铛项圈首次未触发后不再补掷', wardMissGame.state.san < wardMissSanBefore && wardMissCombat.wardUsed === true);
+const wardMissHpBefore = wardMissGame.state.hp;
+wardMissCombat.addAction('aim');
+wardMissCombat.execute();
+ok('铃铛项圈失败后第二次也不再触发', wardMissGame.state.hp < wardMissHpBefore && wardMissCombat.wardUsed === true);
+const prologueIntents = Object.values(PROLOGUE_ENEMIES).flatMap((enemy) => [
+  ...(enemy.pattern || []),
+  ...((enemy.phase2 && enemy.phase2.pattern) || []),
+]);
+ok('所有敌人意图都有专属动作文本', prologueIntents.every((a) => typeof a.text === 'string' && a.text.length > 0));
+ok('所有敌人意图都不写伤害数字', prologueIntents.every((a) => !/(HP|SAN|心)\s*[-−]\s*\d/.test(a.text)));
+ok('守夜与呼噜进入残响卡池', EROSION_CARDS.nightwatch?.name === '守夜' && AWAKENING_CARDS.purr?.name === '呼噜');
 
 const clean = new Game(4321);
 clean.startPrologue();
@@ -391,6 +469,7 @@ combatSan.startPrologue();
 combatSan.prologue.skipDialogue();
 combatSan.prologue.startBattle('cat');
 const redBefore = combatSan.state.pro.yearning.red;
+combatSan.combat.enemyTurnIndex = 1;
 combatSan.combat.enemyAct();
 ok('战斗中损失心会积累红色思念', combatSan.state.pro.yearning.red > redBefore);
 
@@ -410,6 +489,7 @@ midFight.startPrologue();
 midFight.prologue.skipDialogue();
 midFight.prologue.startBattle('cat');
 midFight.prologue.gainYearning('red', 5);
+midFight.combat.enemyTurnIndex = 1;
 midFight.combat.enemyAct();
 ok('敌人行动结束时思念满 5 立刻抽残响', midFight.screen === 'pro-cards');
 midFight.prologue.chooseCard(midFight.state.pro.cardChoices[0]);
@@ -423,6 +503,185 @@ capSan.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 capSan.prologue.applyEffects({ san: -4 });
 ok('事件心伤害封顶 3 点', capSan.state.san === 17);
 ok('思念点数等于实际心伤害', capSan.state.pro.yearning.red === 3 && capSan.state.pro.yearning.count === 3);
+
+const blueOk = new Game(1111);
+blueOk.startPrologue();
+blueOk.prologue.skipDialogue();
+blueOk.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+blueOk.rng.d = () => 1;
+blueOk.prologue.p.eventId = 'gate_bell';
+blueOk.prologue.choose(0);
+ok('探索检定成功获得 1 点蓝思念', blueOk.state.pro.yearning.blue === 1 && blueOk.state.pro.yearning.count === 1);
+
+const blueFail = new Game(2222);
+blueFail.startPrologue();
+blueFail.prologue.skipDialogue();
+blueFail.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+blueFail.rng.d = () => 12;
+blueFail.prologue.p.eventId = 'gate_bell';
+blueFail.prologue.choose(0);
+ok('检定失败不产生蓝思念', blueFail.state.pro.yearning.blue === 0 && blueFail.state.pro.yearning.count === 0);
+
+const blueClue = new Game(3333);
+blueClue.startPrologue();
+blueClue.prologue.skipDialogue();
+blueClue.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+blueClue.prologue.p.eventId = 'notice_board';
+blueClue.prologue.choose(0);
+ok('无检定但获得线索也给 1 点蓝思念', blueClue.state.pro.yearning.blue === 1 && blueClue.state.pro.yearning.count === 1);
+
+const blueCap = new Game(4444);
+blueCap.startPrologue();
+blueCap.prologue.skipDialogue();
+blueCap.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+blueCap.rng.d = () => 1;
+blueCap.prologue.p.eventId = 'sewing_table';
+blueCap.prologue.choose(0);
+ok('成功与线索同时只给 1 点蓝思念', blueCap.state.pro.yearning.blue === 1 && blueCap.state.pro.yearning.red === 1);
+
+const phBreak = new Game(5555);
+phBreak.startPrologue();
+phBreak.prologue.skipDialogue();
+phBreak.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+phBreak.state.san = 20;
+phBreak.prologue.startBattle('phantom');
+phBreak.combat.sureHit = true;
+phBreak.combat.enemyHp = 1;
+phBreak.combat.addAction('punch');
+phBreak.combat.execute();
+ok('幻影第一次崩解转阶段仍固定失去 5 点心', phBreak.state.san === 15 && phBreak.state.pro.yearning.red === 5);
+ok('幻影转阶段后立刻抽残响', phBreak.screen === 'pro-cards' && phBreak.state.pro.cardChoices.length >= 1);
+phBreak.prologue.chooseCard(phBreak.state.pro.cardChoices[0]);
+ok('幻影转阶段抽完残响回到同一场战斗', phBreak.screen === 'combat' && phBreak.state.pro.phase === 'combat' && phBreak.combat.phase === 2);
+
+// 升级抽卡：偶数数值、奇数专长
+const draft = new Game(8080);
+draft.newGame();
+draft.state.level = 2;
+draft.queueLevelUp();
+const evenModal = draft.modals[0];
+ok(
+  '偶数级抽三张数值卡',
+  evenModal.kind === 'attr' &&
+    evenModal.options.length === 3 &&
+    evenModal.options.every((card) => card.kind === 'attr'),
+);
+const drafted = evenModal.options[0];
+const draftedBefore = draft.state.attrs[drafted.key];
+draft.pickLevelCard(0);
+ok('数值卡提升属性', draft.state.attrs[drafted.key] === draftedBefore + 1);
+
+draft.state.level = 3;
+draft.queueLevelUp();
+const oddModal = draft.modals[0];
+ok(
+  '奇数级抽三张专长',
+  oddModal.kind === 'talent' &&
+    oddModal.options.length === 3 &&
+    oddModal.options.every((card) => card.kind === 'talent'),
+);
+const talentId = oddModal.options[0].talent.id;
+draft.pickLevelCard(0);
+ok('专长卡入手', draft.state.talents.includes(talentId));
+
+const capped = new Game(8181);
+capped.newGame();
+for (const key of ['str', 'dex', 'per', 'knw', 'chr', 'luk']) capped.state.attrs[key] = 10;
+capped.state.level = 2;
+capped.queueLevelUp();
+ok('属性到顶后不再抽该属性', capped.modals[0].options.every((card) => card.kind !== 'attr'));
+
+const exhausted = new Game(8282);
+exhausted.newGame();
+exhausted.state.talents = TALENT_LIST.map((talent) => talent.id);
+exhausted.state.level = 3;
+exhausted.queueLevelUp();
+ok(
+  '专长抽完用数值卡补位',
+  exhausted.modals[0].options.length === 3 &&
+    exhausted.modals[0].options.every((card) => card.kind !== 'talent'),
+);
+
+// 序章经验：线索与战斗同一量级
+const xpClue = new Game(8383);
+xpClue.startPrologue();
+xpClue.prologue.skipDialogue();
+const clueXpBefore = xpClue.state.xp;
+xpClue.prologue.addClue({ id: 'xp_check', task: 'main', title: '经验测试', text: '测试线索。' });
+ok('线索给 10 经验', xpClue.state.xp === clueXpBefore + 10);
+
+const xpCat = new Game(8484);
+xpCat.startPrologue();
+xpCat.prologue.skipDialogue();
+xpCat.prologue.startBattle('cat');
+const catXpBefore = xpCat.state.xp;
+xpCat.combat.win();
+xpCat.finishCombat();
+ok('普通战斗给 10 经验', xpCat.state.xp === catXpBefore + 10);
+
+const xpBoss = new Game(8585);
+xpBoss.startPrologue();
+xpBoss.prologue.skipDialogue();
+xpBoss.prologue.startBattle('firstwork');
+const bossXpBefore = xpBoss.state.xp;
+xpBoss.combat.win();
+xpBoss.finishCombat();
+ok('最初之作给 20 经验', xpBoss.state.xp === bossXpBefore + 20);
+
+// 序章 HUD：经验放在心旁边，探索度只留在 map 上
+const hudGame = new Game(8787);
+hudGame.startPrologue();
+hudGame.prologue.skipDialogue();
+hudGame.state.level = 2;
+hudGame.state.xp = 40;
+const hudText = textOf(prologueHud(hudGame)).replace(/\s+/g, ' ').trim();
+ok(
+  '序章 HUD 显示经验且不重复探索度',
+  hudText.includes('经验 · LV.2') && hudText.includes('40 / 100') && !hudText.includes('探索度'),
+  hudText,
+);
+
+// 旧专长改成机制
+const instinct = new Game(8686);
+instinct.newGame();
+instinct.state.talents = ['instinct'];
+instinct.state.attrs.per = 5;
+const instinctBase = checkTarget(instinct.state, 'per');
+instinct.rng.d = () => 12;
+rollCheck(instinct.rng, instinct.state, 'per');
+ok('直觉失败后同类检定 +1', checkTarget(instinct.state, 'per') === instinctBase + 1);
+rollCheck(instinct.rng, instinct.state, 'per');
+ok('直觉最多叠到 +2', checkTarget(instinct.state, 'per') === instinctBase + 2);
+instinct.rng.d = () => 1;
+rollCheck(instinct.rng, instinct.state, 'per');
+ok('直觉成功后清零', checkTarget(instinct.state, 'per') === instinctBase);
+
+const stubborn = new Game(8787);
+stubborn.newGame();
+stubborn.state.talents = ['stubborn'];
+stubborn.state.hp = 3;
+stubborn.combat = {};
+stubborn.changeHp(-3);
+ok('倔强第一次倒下留 1 HP', stubborn.state.hp === 1 && stubborn.combat.stubbornUsed === true);
+stubborn.changeHp(-1);
+ok('倔强每场只救一次', stubborn.state.hp === 0);
+
+const clearheaded = new Game(8888);
+clearheaded.newGame();
+clearheaded.state.talents = ['clearheaded'];
+clearheaded.state.san = 5;
+clearheaded.state.sanMark = 0;
+clearheaded.combat = {};
+clearheaded.changeSan(-1);
+ok('清醒的间隙免第一次心伤', clearheaded.state.san === 5 && clearheaded.combat.clearheadedUsed === true);
+clearheaded.changeSan(-1);
+ok('清醒的间隙每场只免一次', clearheaded.state.san === 4);
+
+const reworked = TALENT_LIST.filter((talent) => ['instinct', 'stubborn', 'clearheaded'].includes(talent.id));
+ok(
+  '三个旧专长都不再是裸数值',
+  reworked.every((talent) => !talent.mods.checkBonus && !talent.mods.maxHp && !talent.mods.maxSan),
+);
 
 const { showLog } = await import('../src/ui/log.js');
 ok('序章地图显示事件日志', showLog({ screen: 'pro-map', state: {} }) === true);

@@ -1,4 +1,4 @@
-// 专长：升级时三选一，通常还附带一点属性成长。
+// 专长：奇数级三选一，只提供机制，不附带裸属性。
 // mods 的字段与 equipment.js 中一致；effectText 是悬停时显示的「纯效果」，
 // flavor 是卡片上常驻的风味描述。
 
@@ -24,24 +24,24 @@ export const TALENTS = {
     name: '野兽的直觉',
     tag: '探索',
     flavor: '在黑暗里待久了，会开始听得见地板的方向。',
-    effectText: '所有属性检定 +1',
-    mods: { checkBonus: 1 },
+    effectText: '同类检定失败后，下一次 +1，最多 +2',
+    mods: {},
   },
   stubborn: {
     id: 'stubborn',
     name: '倔强',
     tag: '生存',
     flavor: '她还没打算在这里躺下。',
-    effectText: '体力上限 +2',
-    mods: { maxHp: 2 },
+    effectText: '每场战斗第一次倒下时，留 1 HP',
+    mods: {},
   },
   clearheaded: {
     id: 'clearheaded',
     name: '清醒的间隙',
     tag: '生存',
     flavor: '在两次恐惧之间，她学会喘一口气。',
-    effectText: '理智上限 +2',
-    mods: { maxSan: 2 },
+    effectText: '每场战斗第一次心伤 -1',
+    mods: {},
   },
   focused: {
     id: 'focused',

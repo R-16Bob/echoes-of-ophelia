@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.1`
-- 代码基线：`e844186`（v0.13.1；本交接文件随后单独提交）
+- 版本：`0.13.6`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -20,7 +20,7 @@ node server.mjs          # 或双击 start-game.bat
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 137/137
+npm run verify           # 规则断言，当前 178/178
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
 ```
@@ -130,7 +130,7 @@ dialogue ──▶ map ──┬─▶ milestone ──▶ dialogue ──▶ ma
 | 进度 | 标记 | 内容 | 结果 |
 |---|---|---|---|
 | 开场 | — | A1 校门 | 地图 |
-| 10% | `flags.cat` | 黑猫 | 抚摸两次送走 → b1_after |
+| 10% | `flags.cat` | 学生会室门口的黑猫 | 抚摸两次 → b1_after；掉落「铃铛项圈」 |
 | 20% | `flags.club` | 手工社门口 | c1_club；解锁支线 |
 | 25% | `flags.a2` | 保健室 | A2 → 商店（离开送球棒）→ a2_after |
 | 32% | `flags.doll` | 人偶 | b2_after |
@@ -261,10 +261,11 @@ a1_gate: {
   if (diff < 0 && mode === 'prologue') prologue.gainYearning('red', -diff);
   if (diff > 0 && mode === 'prologue') prologue.sootheYearning();
   ```
-- **不要**在战斗、事件、choose 里额外 `gainYearning(+1)`；会重复计算。
-- 回复心时红→蓝，总点数不变。
+- **蓝思念从探索里产出：** `Prologue.choose()` 里，检定成功、或本次事件拿到线索，+1 蓝；**一次事件最多 1 点**（成功+线索同时成立也只给 1）。这是唯一允许在 `changeSan` 之外调 `gainYearning` 的地方；红思念仍然只走 `changeSan`，战斗/事件里额外加红会重复计算。
+- **不要**在战斗、事件、choose 里额外 `gainYearning('red', …)`。
+- 回复心时红→蓝，总点数不变；每次回复固定转 1 点（`sootheYearning()`），玩家没有选择权——这是刻意的核心策略：蓝来得慢、但提高觉醒概率，红来得快、但提高侵蚀概率，靠回复节奏控制比例。
 - 满 5 点触发残响：
-  - 战斗中：**敌人行动结束时** `Combat.enemyAct()` 调 `prologue.checkYearning()`，立刻弹 `pro-cards`；
+  - 战斗中：`Combat.enemyAct()` 末尾，以及 `Combat.execute()` 收尾各查一次（后者覆盖崩解/转阶段这种不经过敌人行动的心伤害）；
   - 抽完 `chooseCard()` 若 `cardsResume === 'combat'`，回到**同一场战斗**；
   - 事件结算后：`continueOutcome()` 检查满 5，抽完回地图；
   - 战斗胜利后：`afterCombat()` 检查，抽完执行 `afterCards` 记录的后续剧情。
@@ -306,7 +307,7 @@ a1_gate: {
 
 ```js
 {
-  maxHp, pow, pattern: [{ type:'hp'|'san', dmg, text }],
+  maxHp, pow, pattern: [{ type:'hp'|'san'|'none', dmg, text }],
   weakness, breakThreshold, executable,
   onBreak: 'win'|'break'|'phase2'|'story'|'regather',
   phase2, special, immunePhysical, scripted
@@ -314,19 +315,30 @@ a1_gate: {
 ```
 
 - 稳态 = 敌人 HP；`breakThreshold` 是崩解线（默认 0，仅序章显式设置）。
+- 敌人意图文本只写「它做了什么」，**不写伤害数字**；`enemyAct()` 扣完实际数值后自动拼 `——心 -N。` / `——HP -N。`。`type:'none'` 是空过（如黑猫伸懒腰），只显示动作、不接结果。改文案时只改 `text`，不要把手写的「心 -1」写回去——伤害会被装备/卡牌加成改变。
 - 崩解：
   - `onBreak:'break'` → `broken=true`，可处决/抚摸；
   - `win` → 直接胜利；
   - `phase2` → 换成 phase2 敌人并回满；
-  - `regather` → 幻影：回满、进二阶段、第一次固定心 -5 + 强制侵蚀，第二次直接剧情结束；
+  - `regather` → 幻影：回满、进二阶段，第一次固定心 -5 + 强制侵蚀，这 5 点红会照常触发一次残响抽取（`execute()` 收尾检查）；第二次直接剧情结束；
   - `story` → 正常结束进剧情。
 - 崩解当回合敌人跳过行动（`skipTurn`），**下一回合恢复行动**；不要改回永久停手。
 - 处决：`finish`，目标 `6 + level + floor(attr/2) - POW`，消耗剩余全部时间。
-- 抚摸：`special`（黑猫 CHAR），目标 `attr + checkBonus - POW`；第一次崩解，第二次胜利。
-- 抔杯：`cup_swing`，伤害 1/2/3（空/喝过/满），固定伤害，不吃属性/装备，耗时 75t。
+- 闪避：固有行动（不占技能栏），50t，每回合限一次；`dodgeChance = clamp(30 + (DEX-6)*4 + (LUK-6)*2 + (LV-POW)*3, 15, 75)`。成功时敌人本回合的攻击不造成伤害，但仍结算 `sanPerRound`；`enemyAct()` 开头消费 `dodged`。
+- 抚摸：`special`（黑猫 CHAR），目标 `attr + checkBonus - POW`；第一次崩解，第二次胜利。猫战后 `afterCombat()` 给 2 颗糖 + 饰品「铃铛项圈」（`bell_collar`，LUK +1 / 每场 12% 免除第一次伤害，`firstHitWard`）。
+- 抡杯：`cup_swing`，伤害 1/2/3（空/喝过/满），固定伤害，不吃属性/装备，耗时 75t。
 - 切手技：`switchWeapon` 50t，必须最后一个行动，换武器后立刻用新武器普攻。
 - 双人兜底：HP≤0 停 1、SAN≤0 停 2（写日志），每次触发；幻影战失败直接 ED，不进失败页。
 - 战斗结束：`Game.finishCombat()` 在 prologue 模式转 `Prologue.afterCombat()`；不要直接 `finishCombat` 走主篇奖励。
+
+### 6.7.1 成长与经验
+
+- 经验阈值 `100 / 级`（`Game.addXp()`）。序章给经验：序章线索 +10（`Prologue.addClue()`），黑猫/人偶 +10，最初之作 +20；常规一局 6–10 条线索约 100–140（刚过 LV2），满线索约 190（仍在 LV2）。
+- 升级抽卡：奇数级三张「未拥有专长」，偶数级三张「随机属性 +1」；`pickLevelCard(index)` 一次选完，不再先选专长再选属性。
+- 属性基础上限 10（`ATTR_CAP`）；到顶的属性不再出现在数值卡里，用「体力上限 +2 / 心上限 +2」补位。
+- 专长池只抽未拥有的；池子不足三张时用数值卡补位，避免空池。
+- 旧专长已改机制：`instinct` = 同类检定失败后下一次 +1（最多 +2，成功清零）；`stubborn` = 每场战斗第一次倒下留 1 HP；`clearheaded` = 每场战斗第一次心伤 -1。
+- 改升级逻辑时同步 `scripts/smoke.mjs` 的 `resolveModals()`：它现在调用 `pickLevelCard(0)`。
 
 ### 6.8 存档
 
@@ -417,16 +429,25 @@ a1_gate: {
 
 ### 验证覆盖
 
-`scripts/verify.mjs` 目前 137 项，关键分组：
+`scripts/verify.mjs` 目前 178 项，关键分组：
 
 - 序章开场：对话、空手、满心、无专长/饰品。
 - 跳过 A1 → 地图、任务 0/10、无初始主线线索。
 - 抽事件、结算推进、里程碑（含固定剧情卡）。
-- 黑猫两段抚摸、崩解后下一回合恢复行动。
+- 黑猫两段抚摸、崩解后下一回合恢复行动；首意图伸懒腰（none）不造成伤害。
+- 所有敌人意图文本不含伤害数字，`enemyAct()` 自动接 `——心 -N。`。
+- 黑猫掉落铃铛项圈；项圈提供 LUK +1 / 每场 12% 免除第一次伤害；第一次没触发也不会在后续补掷。
+- 「守夜」「呼噜」进入侵蚀/觉醒卡池。
 - 战斗损失心 → 红思念按伤害量增加。
+- 探索检定成功 / 无检定获得线索 → +1 蓝思念；检定失败不加；成功+线索同场只算 1 点。
 - 战斗回合结束满 5 → 立刻抽残响 → 回同一场战斗。
+- 幻影第一次崩解转阶段：固定 -5 心、红 +5，并立刻抽一次残响 → 回同一场战斗（phase 2）。
 - 战斗胜利后满 5 → 抽卡 → 回原定剧情。
 - 事件心伤害封顶 3、思念点数=实际伤害。
+- 升级抽卡：偶数级三张数值、奇数级三张专长；属性到顶不出该属性；专长池空时数值补位。
+- 序章经验：线索 10、普通战斗 10、最初之作 20。
+- 序章 HUD：经验条放在心旁边，探索度只在 map 上显示。
+- 旧专长机制：直觉失败叠 +1/+2、倔强每场第一次留 1 HP、清醒的间隙每场第一次心伤 -1。
 - 序章存档/读档、模式恢复。
 - 固定种子完整通关：球棒、支线线索、ED。
 - 序章地图事件日志可见。
@@ -498,7 +519,7 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 4. **`choice.text` 不是提示。** 事件 UI 只显示 `choice.hint`，否则剧透结果。
 5. **崩解不能永久停手。** `skipTurn` 只跳过一回合；否则处决可以无限试。
 6. **`breakThreshold` 默认 0。** 之前默认 0.5 让正篇所有敌人半血停手，smoke 卡死。
-7. **思念只在 `changeSan` 里加。** 战斗/choose 里再加会翻倍。事件伤害封顶 3。
+7. **红思念只在 `changeSan` 里加。** 战斗/事件里再补红会翻倍；蓝思念只在 `choose()` 的检定成功/线索分支里加 1 点。事件伤害封顶 3。
 8. **战斗中抽卡要能回战斗。** 用 `cardsResume='combat'`；抽完回 `setScreen('combat')`，不要 `toMap()`。
 9. **战后抽卡要能回剧情。** 用 `afterCards=next`；抽完 `runAfter(next)`，不要直接回地图。
 10. **`toMap()` 的 `queueMicrotask` 会立刻撞里程碑。** 预览地图要设 `flags.cat/club/a2=true`，否则截图变成对话。
@@ -553,7 +574,7 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 |---|---|
 | 序章空白页 | 控制台；`sceneLength(id)` 是否传 id；`p.scene` 是否 null |
 | 到 10% 不进黑猫 | `checkMilestones` 的 flags / `toMap` 是否被调用 |
-| 满 5 不抽卡 | `changeSan` 是否真的掉心；`checkYearning` 是否在 `enemyAct` 末尾；`phase` 是否 combat |
+| 满 5 不抽卡 | `changeSan` 是否真的掉心；`checkYearning` 是否在 `enemyAct` 末尾与 `execute()` 收尾；`phase` 是否 combat |
 | 抽卡后回地图 | `cardsResume`/`afterCards` 是否被清空；`chooseCard` 分支 |
 | 崩解后敌人不动 | `skipTurn` 是否只清一次；`enemyAct` 是否还有 `broken` 直接 return |
 | 存档读不回来 | `SAVE_VERSION` 是否一致；phase 是否在 canSave 白名单 |
@@ -562,4 +583,4 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 
 ---
 
-*最后更新：v0.13.1，提交 `e844186`。下一任如果只改一件事：先补事件和美术，别再动结算公式。*
+*最后更新：v0.13.6，提交 `93ec914` 之后。下一任如果只改一件事：先补事件和美术，别再动结算公式。*

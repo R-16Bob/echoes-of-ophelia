@@ -2,7 +2,7 @@
 
 import { h } from './dom.js';
 import { modalPanel, talentCard } from './common.js';
-import { ATTRS } from '../game/stats.js';
+import { ATTR_NAME } from '../game/stats.js';
 import { modText } from '../data/equipment.js';
 import { artOf } from '../data/art.js';
 
@@ -68,37 +68,45 @@ function cardOverlay(game, modal) {
 }
 
 function levelUpModal(game, modal) {
-  const level = game.state.level;
-  if (modal.step === 'talent') {
-    return modalPanel(
-      `等级提升 · LV ${level}`,
-      h(
-        'div',
-        { class: 'levelup' },
-        h('p', { class: 'modal__lead' }, '在走廊尽头喘息的间隙，爱丽丝想明白了一些事。选择一项专长：'),
-        h('div', { class: 'talent-grid' }, modal.options.map((talent) => talentCard(talent, () => game.pickTalent(talent.id)))),
-      ),
-    );
-  }
+  const talent = modal.options.every((card) => card.kind === 'talent');
   return modalPanel(
-    '成长 · 属性提升',
+    `等级提升 · LV ${modal.level}`,
     h(
       'div',
       { class: 'levelup' },
-      h('p', { class: 'modal__lead' }, '身体的某一部分变得更敏锐了。选择一项属性 +1：'),
+      h(
+        'p',
+        { class: 'modal__lead' },
+        talent
+          ? '在走廊尽头喘息的间隙，爱丽丝想明白了一些事。选择一项专长：'
+          : '身体的某一部分变得更敏锐了。选择一项成长：',
+      ),
       h(
         'div',
-        { class: 'attr-pick' },
-        ATTRS.map((attr) =>
-          h(
-            'button',
-            { onclick: () => game.pickAttr(attr.key) },
-            h('span', {}, attr.abbr),
-            h('b', {}, String(game.attr(attr.key))),
-            h('small', {}, '+1'),
-          ),
-        ),
+        { class: 'talent-grid' },
+        modal.options.map((card, index) => levelCard(game, card, index)),
       ),
     ),
+  );
+}
+
+function levelCard(game, card, index) {
+  if (card.kind === 'talent') {
+    return talentCard(card.talent, () => game.pickLevelCard(index));
+  }
+  const attr = card.kind === 'attr';
+  return h(
+    'button',
+    { class: 'talent', onclick: () => game.pickLevelCard(index) },
+    h('span', { class: 'talent__tag' }, attr ? '成长' : '补给'),
+    h('b', {}, attr ? `${ATTR_NAME[card.key]} +1` : card.label),
+    h(
+      'p',
+      {},
+      attr
+        ? `当前 ${card.from}，提升后 ${card.to}。`
+        : '身体记住了更多可以撑住的东西。',
+    ),
+    attr ? h('span', { class: 'slot__mods' }, `${card.from} → ${card.to}`) : null,
   );
 }

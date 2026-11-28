@@ -156,6 +156,14 @@ export const TRINKETS = {
     desc: '摇起来没有声音。据说听不见铃声的人，也听不见别的东西。',
     mods: { hitBonus: 5 },
   },
+  bell_collar: {
+    id: 'bell_collar',
+    type: 'trinket',
+    name: '铃铛项圈',
+    en: 'BELL COLLAR',
+    desc: '学生会的人凑钱买的。铃铛响起来的时候，整条走廊都知道它回来了。',
+    mods: { attr: { luk: 1 }, firstHitWard: 12 },
+  },
   pin: {
     id: 'pin',
     type: 'trinket',
@@ -296,15 +304,16 @@ export function modText(mods, attrs = {}) {
     out.push(`${labels[key] || key} ${value > 0 ? '+' : ''}${value}`);
   }
   if (mods.maxHp) out.push(`体力上限 ${mods.maxHp > 0 ? '+' : ''}${mods.maxHp}`);
-  if (mods.maxSan) out.push(`理智上限 ${mods.maxSan > 0 ? '+' : ''}${mods.maxSan}`);
+  if (mods.maxSan) out.push(`心上限 ${mods.maxSan > 0 ? '+' : ''}${mods.maxSan}`);
   if (mods.dmgBonus) out.push(`伤害 ${mods.dmgBonus > 0 ? '+' : ''}${mods.dmgBonus}`);
   if (mods.hitBonus) out.push(`命中 ${mods.hitBonus > 0 ? '+' : ''}${mods.hitBonus}%`);
   if (mods.dmgTaken) out.push(`受到伤害 ${mods.dmgTaken > 0 ? '+' : ''}${mods.dmgTaken}`);
   if (mods.checkBonus) out.push(`检定 ${mods.checkBonus > 0 ? '+' : ''}${mods.checkBonus}`);
+  if (mods.firstHitWard) out.push(`每场战斗 ${mods.firstHitWard}% 免除第一次伤害`);
   if (mods.healBonus) out.push(`治疗量 ${mods.healBonus > 0 ? '+' : ''}${mods.healBonus}`);
   if (mods.timeBonus) out.push(`每回合时间 +${mods.timeBonus}t`);
   if (mods.xpMult && mods.xpMult !== 1) out.push(`经验 ×${mods.xpMult}`);
-  if (mods.sanOnKill) out.push(`击杀回复 ${mods.sanOnKill} SAN`);
-  if (mods.sanPerRound) out.push(`每回合开始时 SAN ${mods.sanPerRound > 0 ? '-' : '+'}${Math.abs(mods.sanPerRound)}`);
+  if (mods.sanOnKill) out.push(`击退后回复 ${mods.sanOnKill} 心`);
+  if (mods.sanPerRound) out.push(`每回合心 ${mods.sanPerRound > 0 ? '-' : '+'}${Math.abs(mods.sanPerRound)}`);
   return out;
 }

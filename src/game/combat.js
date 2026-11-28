@@ -36,6 +36,8 @@ export class Combat {
     this.damageTaken = 0;
     this.broken = false;
     this.skipTurn = false;
+    this.dodged = false; // 本回合是否已经成功闪避
+    this.wardUsed = false; // 「免除第一次伤害」是否已经触发过
     this.phase = 1;
     this.breakCount = 0;
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
@@ -65,6 +67,16 @@ export class Combat {
     const gear = this.game.mods().hitBonus;
     const total = Math.max(5, Math.min(95, weaponAcc + level - pow + gear));
     return { weaponAcc, level, pow, gear, total };
+  }
+
+  /** 闪避率：DEX 与 LUK 决定身体和运气，等级差决定经验；上限 75%。 */
+  get dodgeChance() {
+    const dex = getAttr(this.state, 'dex');
+    const luk = getAttr(this.state, 'luk');
+    const level = this.state.level || 1;
+    const pow = this.enemy.pow || 0;
+    const raw = 30 + (dex - 6) * 4 + (luk - 6) * 2 + (level - pow) * 3;
+    return Math.max(15, Math.min(75, Math.round(raw)));
   }
 
   /** 敌人下一回合要做什么，直接摊在界面上。 */
@@ -157,6 +169,17 @@ export class Combat {
     if (id === 'cup_swing') {
       return { ...getSkill('cup_swing'), flatDamage: this.thermosDamage };
     }
+    if (id === 'dodge') {
+      return {
+        id: 'dodge',
+        name: '闪避',
+        en: 'DODGE',
+        kind: 'dodge',
+        cost: 50,
+        fixedCost: true,
+        desc: '侧身让开。成功时，敌人这一回合的攻击不造成伤害。',
+      };
+    }
     return getSkill(id);
   }
 
@@ -217,15 +240,19 @@ export class Combat {
   /** 当前武器可用的技能（含普通攻击、通用「准备动作」与特殊行动） */
   get actions() {
     const weapon = this.weapon;
-    const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon'];
+    const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon', 'dodge'];
     if (this.state.inventory.some((e) => e.id === 'thermos')) ids.push('cup_swing');
     if (this.canPet) ids.push('pet');
     if (this.canExecute) ids.push('finish');
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
     const hasFinish = this.queue.some((action) => action.skillId === 'finish');
+    const hasDodge = this.queue.some((action) => action.skillId === 'dodge');
     return [...new Set(ids)].map((id) => {
       const skill = this.skillFor(id);
-      const breakdown = this.breakdownOf(skill);
+      const isDodge = id === 'dodge';
+      const breakdown = isDodge
+        ? { weaponBase: 0, attr: 0, gear: 0, weak: 0, total: 0 }
+        : this.breakdownOf(skill);
       const isSwitch = id === 'switchWeapon';
       const isPet = id === 'pet';
       const isFinish = id === 'finish';
@@ -234,6 +261,7 @@ export class Combat {
         cost: isFinish || isPet ? Math.max(5, this.timeLeft) : this.costOf(id),
         damage: breakdown.total,
         breakdown,
+        dodgeChance: isDodge ? this.dodgeChance : undefined,
         damageType: skill.damageType || (skill.flatDamage ? 'blunt' : weapon.damageType),
         switchTargets: isSwitch ? this.switchTargets : undefined,
         sureHit: Boolean(skill.sureHit),
@@ -245,10 +273,13 @@ export class Combat {
               : null
           : isFinish && hasFinish
             ? '本回合已经安排过处决'
-            : null,
+            : isDodge && hasDodge
+              ? '本回合已经安排过闪避'
+              : null,
         affordable:
           !(isSwitch && (!this.switchTargets.length || hasSwitch)) &&
           !(isFinish && hasFinish) &&
+          !(isDodge && hasDodge) &&
           (isFinish || this.costOf(id) <= this.timeLeft),
       };
     });
@@ -271,6 +302,7 @@ export class Combat {
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
     if (hasSwitch) return false; // 切手技只能是最后一个
     if (this.queue.some((action) => action.skillId === 'finish')) return false;
+    if (skillId === 'dodge' && this.queue.some((action) => action.skillId === 'dodge')) return false;
     if (skillId === 'switchWeapon') {
       const target = this.switchTargets.find((entry) => entry.id === weaponId);
       if (!target) return false;
@@ -308,7 +340,7 @@ export class Combat {
     if (regen > 0) {
       const before = this.state.san;
       this.game.changeSan(regen);
-      if (this.state.san > before) this.push('system', `奥菲莉亚的声音还在耳边——心 +${this.state.san - before}。`);
+      if (this.state.san > before) this.push('system', `呼吸慢下来——心 +${this.state.san - before}。`);
     }
     const actions = this.queue.slice();
     this.queue = [];
@@ -320,6 +352,10 @@ export class Combat {
     }
 
     if (!this.finished) this.enemyAct();
+    // 回合收尾再确认一次：崩解转阶段这类不经过 enemyAct 的心伤害也要立刻抽残响。
+    if (!this.finished && this.game.mode === 'prologue' && this.game.prologue) {
+      this.game.prologue.checkYearning();
+    }
   }
 
   playerAct(skill, cost, action = null) {
@@ -335,6 +371,11 @@ export class Combat {
 
     if (skill.kind === 'switch') {
       this.performSwitch(action && action.weaponId);
+      return;
+    }
+
+    if (skill.kind === 'dodge') {
+      this.performDodge();
       return;
     }
 
@@ -379,6 +420,21 @@ export class Combat {
       return;
     }
     this.enterBreak(true);
+  }
+
+  /** 闪避：消耗 50t，成功时让敌人的攻击完全落空。 */
+  performDodge() {
+    const chance = this.dodgeChance;
+    const die = this.game.rng.d(100);
+    const success = die <= chance;
+    this.dodged = success;
+    this.push(
+      success ? 'player' : 'miss',
+      success
+        ? `爱丽丝侧过身。1d100 = ${die} / 闪避 ${chance}%——这一下能避开。`
+        : `爱丽丝侧过身。1d100 = ${die} / 闪避 ${chance}%——慢了一点。`,
+    );
+    if (!success) audio.sfx('miss');
   }
 
   /** 处决：稳态崩解后的最后一击。 */
@@ -539,6 +595,8 @@ export class Combat {
   }
 
   enemyAct() {
+    const dodged = this.dodged;
+    this.dodged = false;
     if (this.skipTurn) {
       this.skipTurn = false;
       this.push('enemy', `${this.enemy.name}的稳态刚散，这一回合没能起身。`);
@@ -550,34 +608,75 @@ export class Combat {
     this.enemyTurnIndex += 1;
 
     const kind = attack.type || (attack.hp ? 'hp' : 'san');
+    if (kind === 'none') {
+      if (attack.text) this.push('enemy', attack.text);
+      this.round += 1;
+      if (this.round > 12) {
+        this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
+      }
+      if (this.game.mode === 'prologue' && this.game.prologue) {
+        this.game.prologue.checkYearning();
+      }
+      return;
+    }
+
+    const action = attack.text ? String(attack.text).replace(/[。！？…]+$/u, '') : '';
+    if (dodged) {
+      this.push(
+        'system',
+        action ? `${action}——你侧身让开，它落空了。` : '你侧身让开——它的动作落空了。',
+      );
+      this.applyDrain();
+      if (this.game.dead) return this.lose();
+      this.endRound();
+      return;
+    }
+
     const value = attack.dmg != null ? attack.dmg : attack.hp || attack.san || 0;
+    const dmg = Math.max(0, value - this.game.mods().dmgTaken);
+    const ward = this.game.mods().firstHitWard || 0;
+    const firstHit = dmg > 0 && ward > 0 && !this.wardUsed;
+    const warded = firstHit && this.game.rng.chance(ward / 100);
+    if (firstHit) this.wardUsed = true;
 
-    if (kind === 'hp') {
-      const dmg = Math.max(0, value - this.game.mods().dmgTaken);
-      this.game.changeHp(-dmg);
-      this.damageTaken += dmg;
-      this.push('enemy', `${this.enemy.name}扑了上来——HP -${dmg}。`);
-      if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → HP -${dmg}`);
-      audio.sfx('hurt');
-      if (this.game.dead) return this.lose();
+    const before = kind === 'hp' ? this.state.hp : this.state.san;
+    if (!warded) {
+      if (kind === 'hp') this.game.changeHp(-dmg);
+      else this.game.changeSan(-dmg);
+    }
+    const after = kind === 'hp' ? this.state.hp : this.state.san;
+    const lost = Math.max(0, before - after);
+    this.damageTaken += lost;
+
+    const pool = kind === 'hp' ? 'HP' : '心';
+    if (warded) {
+      this.push(
+        'enemy',
+        action ? `${action}——铃铛响了一声，那一击偏了半寸。` : '铃铛响了一声——那一击偏了半寸。',
+      );
     } else {
-      const dmg = Math.max(0, value - this.game.mods().dmgTaken);
-      this.game.changeSan(-dmg);
-      this.damageTaken += dmg;
-      this.push('enemy', `${this.enemy.name}发出一种不属于人的声音——SAN -${dmg}。`);
-      if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → SAN -${dmg}`);
-      audio.sfx('hurt');
-      if (this.game.dead) return this.lose();
+      const result = lost > 0 ? `${pool} -${lost}` : '没有伤到你';
+      this.push('enemy', action ? `${action}——${result}。` : `${result}。`);
+      if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → ${result}`);
     }
-    if (attack.text) this.push('enemy', attack.text);
+    if (lost > 0) audio.sfx('hurt');
+    if (this.game.dead) return this.lose();
 
+    this.applyDrain();
+    if (this.game.dead) return this.lose();
+    this.endRound();
+  }
+
+  applyDrain() {
     const drain = this.game.mods().sanPerRound;
-    if (drain) {
-      this.game.changeSan(-drain);
-      this.push('enemy', `脑子里的声音没有停——SAN -${drain}。`);
-      if (this.game.dead) return this.lose();
-    }
+    if (!drain) return;
+    const before = this.state.san;
+    this.game.changeSan(-drain);
+    const lost = Math.max(0, before - this.state.san);
+    if (lost > 0) this.push('enemy', `脑子里的声音没有停——心 -${lost}。`);
+  }
 
+  endRound() {
     this.round += 1;
     if (this.round > 12) {
       this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');

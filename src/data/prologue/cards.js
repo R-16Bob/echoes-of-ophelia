@@ -58,6 +58,15 @@ export const EROSION_CARDS = {
     mods: { sanOnKill: 1, maxHp: -2 },
     effectText: '击退后回 1 心 · HP 上限 -2',
   },
+  nightwatch: {
+    id: 'nightwatch',
+    kind: 'erosion',
+    name: '守夜',
+    en: 'NIGHT WATCH',
+    text: '学生会的五把椅子每天都被擦干净。第六把一直空着。',
+    mods: { sanRegen: 1, maxSan: -4 },
+    effectText: '每回合回复 1 心 · 心上限 -4',
+  },
 };
 
 export const AWAKENING_CARDS = {
@@ -130,6 +139,16 @@ export const AWAKENING_CARDS = {
     text: '有一瞬间，你看清了自己在害怕什么。也看清了它没有那么大。',
     mods: { maxSan: 3, hitBonus: 5 },
     effectText: '心上限 +3 · 命中 +5%（至下一场战斗）',
+    battles: 1,
+  },
+  purr: {
+    id: 'purr',
+    kind: 'awakening',
+    name: '呼噜',
+    en: 'PURRING',
+    text: '「别打它。它怕疼。」——可你听懂了它喉咙里的那串声音。',
+    mods: { sanRegen: 1 },
+    effectText: '每回合回复 1 心（至下一场战斗）',
     battles: 1,
   },
 };

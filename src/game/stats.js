@@ -16,11 +16,12 @@ export const ATTRS = [
 
 export const ATTR_KEYS = ATTRS.map((a) => a.key);
 export const ATTR_NAME = Object.fromEntries(ATTRS.map((a) => [a.key, a.name]));
+export const ATTR_CAP = 10;
 
 const MOD_KEYS = [
   'maxHp', 'maxSan', 'dmgBonus', 'hitBonus', 'dmgTaken', 'checkBonus',
   'healBonus', 'timeBonus', 'xpMult', 'sanOnKill', 'sanOnHeal',
-  'sanPerRound', 'sanRegen', 'coinBonus',
+  'sanPerRound', 'sanRegen', 'coinBonus', 'firstHitWard',
 ];
 
 export function emptyMods() {

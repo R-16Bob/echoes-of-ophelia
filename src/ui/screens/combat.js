@@ -65,9 +65,9 @@ export function combatScreen(game, app) {
                     { class: 'enemy__intent-now' },
                     '下一击：',
                     h('b', { class: `intent intent--${combat.nextAttack.type}` },
-                      combat.nextAttack.type === 'hp'
-                        ? `HP -${Math.max(0, combat.nextAttack.dmg - game.mods().dmgTaken)}`
-                        : `SAN -${Math.max(0, combat.nextAttack.dmg - game.mods().dmgTaken)}`),
+                      combat.nextAttack.type === 'none'
+                        ? '—'
+                        : `${combat.nextAttack.type === 'hp' ? 'HP' : 'SAN'} -${Math.max(0, combat.nextAttack.dmg - game.mods().dmgTaken)}`),
                     h('span', { class: 'faint' }, `（第 ${combat.round} 回合）`),
                   ),
                   h(
@@ -77,7 +77,7 @@ export function combatScreen(game, app) {
                       h(
                         'span',
                         { class: `intent-chip ${attack.next ? 'intent-chip--next' : ''}`.trim() },
-                        `${attack.type === 'hp' ? 'HP' : 'SAN'} -${attack.dmg}`,
+                        `${attack.type === 'none' ? '—' : `${attack.type === 'hp' ? 'HP' : 'SAN'} -${attack.dmg}`}`,
                       ),
                     ),
                   ),
@@ -264,20 +264,24 @@ function actionBody(game, combat, app) {
               class: 'skill__meta',
               title: action.kind === 'switch'
                 ? '切换武器，并用新武器普通攻击一次'
-                : `武器 ${action.breakdown.weaponBase} + 属性 ${action.breakdown.attr} + 装备 ${action.breakdown.gear} + 弱点 ${action.breakdown.weak}`,
+                : action.kind === 'dodge'
+                  ? '成功时，敌人这一回合的攻击不造成伤害'
+                  : `武器 ${action.breakdown.weaponBase} + 属性 ${action.breakdown.attr} + 装备 ${action.breakdown.gear} + 弱点 ${action.breakdown.weak}`,
             },
             action.kind === 'switch'
               ? action.disabledReason || '切换武器并立即普攻 · 最后行动'
-              : action.kind === 'special'
-                ? `${ATTR_NAME[action.attr] || action.attr} 检定 · 成功可安抚 · 消耗全部时间`
-                : action.kind === 'finish'
-                  ? '处决 · 消耗全部时间'
-                  : action.sureHit
-                    ? '下一次攻击必定命中'
-                    : action.kind === 'buff'
-                      ? `命中 +${action.hitBonus || 0}% · 可叠加`
-                      : `伤害 ${action.damage}${action.damageType ? ` · ${DAMAGE_TYPES[action.damageType]?.name || ''}` : ''}`,
-            action.kind === 'switch' || action.kind === 'buff' || action.kind === 'special' || action.kind === 'finish'
+              : action.kind === 'dodge'
+                ? `闪避 ${action.dodgeChance}% · 本回合免伤`
+                : action.kind === 'special'
+                  ? `${ATTR_NAME[action.attr] || action.attr} 检定 · 成功可安抚 · 消耗全部时间`
+                  : action.kind === 'finish'
+                    ? '处决 · 消耗全部时间'
+                    : action.sureHit
+                      ? '下一次攻击必定命中'
+                      : action.kind === 'buff'
+                        ? `命中 +${action.hitBonus || 0}% · 可叠加`
+                        : `伤害 ${action.damage}${action.damageType ? ` · ${DAMAGE_TYPES[action.damageType]?.name || ''}` : ''}`,
+            action.kind === 'switch' || action.kind === 'buff' || action.kind === 'special' || action.kind === 'finish' || action.kind === 'dodge'
               ? ''
               : `（${action.breakdown.weaponBase}+${action.breakdown.attr}+${action.breakdown.gear}${action.breakdown.weak ? `+${action.breakdown.weak}` : ''}）`,
             action.execute ? ` · 处决 <${Math.round(action.execute.threshold * 100)}%` : '',

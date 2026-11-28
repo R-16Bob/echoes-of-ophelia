@@ -17,6 +17,7 @@ const KIND_LABEL = {
   level: '成长',
   card: '理智',
   clue: '线索',
+  yearning: '思念',
   check: '检定',
   fail: '检定',
   combat: '战斗',

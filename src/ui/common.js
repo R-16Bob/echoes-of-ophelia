@@ -231,10 +231,12 @@ export function talentCard(talent, onclick) {
     { class: 'talent', onclick },
     h('span', { class: 'talent__tag' }, '专长'),
     h('b', {}, talent.name),
-    h('p', {}, talent.desc),
+    h('p', {}, talent.flavor || talent.desc || ''),
     talent.mods && Object.keys(talent.mods).length
       ? h('span', { class: 'slot__mods' }, modText(talent.mods))
-      : null,
+      : talent.effectText
+        ? h('span', { class: 'slot__mods' }, talent.effectText)
+        : null,
   );
 }
 

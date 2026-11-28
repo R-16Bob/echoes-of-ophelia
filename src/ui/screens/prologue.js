@@ -30,7 +30,7 @@ export function prologueHud(game) {
       { class: 'hud__bars' },
       bar('hp', state.hp, game.maxHp, { label: '体力 HP' }),
       bar('san', state.san, game.maxSan, { label: '心 SAN' }),
-      bar('progress', pro.progress, 100, { label: '探索度' }),
+      bar('xp', state.xp, 100, { label: `经验 · LV.${state.level}` }),
     ),
     h(
       'div',
@@ -180,6 +180,7 @@ export function prologueDialogueScreen(game, app) {
 const ROOMS = [
   { id: 'gate', name: '门厅', en: 'ENTRANCE HALL', at: 0, desc: '铁门、雨伞架、值班室。门轴还在轻轻地叫。' },
   { id: 'hall', name: '走廊', en: 'WEST HALL', at: 10, desc: '旧公告栏、储物柜、拐角处的楼梯。墙皮一碰就掉。' },
+  { id: 'council', name: '学生会室', en: 'STUDENT COUNCIL', at: 10, desc: '一张长桌、五把椅子、墙上的值日表。第六把椅子一直空着。' },
   { id: 'infirmary', name: '保健室', en: 'INFIRMARY', at: 25, desc: '两张床、一台贩卖机。窗台上有一圈毛。' },
   { id: 'club', name: '手工社', en: 'CRAFT CLUB', at: 40, desc: '五把椅子、缝纫台、没做完的人偶。门缝里有红线。' },
 ];
@@ -233,7 +234,8 @@ export function prologueMilestoneScreen(game, app) {
 
 export function prologueMapScreen(game, app) {
   const pro = game.state.pro;
-  const current = pro.progress < 25 ? 'gate' : pro.progress < 50 ? 'hall' : 'infirmary';
+  const reachable = ROOMS.filter((room) => room.at <= pro.progress && (room.id !== 'council' || pro.flags.cat));
+  const current = (reachable.length ? reachable[reachable.length - 1] : ROOMS[0]).id;
   return h(
     'div',
     { class: 'screen' },
@@ -480,7 +482,7 @@ export function prologueShopScreen(game, app) {
                   'div',
                   { class: 'shop-row__main' },
                   h('b', {}, goods.label),
-                  h('span', { class: 'faint' }, goods.id === 'baton' ? '奥菲莉亚挑的。握把上缠着红胶布。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
+                  h('span', { class: 'faint' }, goods.id === 'baseball_bat' ? '奥菲莉亚挑的。握把上缠着红胶布。' : goods.id === 'candy' ? '补充体力。也可以拿来哄人。' : '干净的绷带，回复 3 HP。'),
                 ),
                 h(
                   'div',

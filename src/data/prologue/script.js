@@ -39,16 +39,16 @@ export const SCENES = {
   b1_cat: {
     id: 'b1_cat',
     bgm: 'prologueBattle',
-    title: 'B1 · 走廊上的猫',
+    title: 'B1 · 学生会室的门',
     next: 'battleCat',
     lines: [
-      { who: 'n', text: '走廊中间趴着一团灰。你走近了才看清，那是一只猫，尾巴尖一下一下地拍着地。' },
-      { who: 'o', text: '它不是活的。' },
-      { who: 'a', text: '……那它在看我们吗？' },
+      { who: 'n', text: '学生会室的门没有关严。门缝里趴着一团灰，尾巴尖一下一下地拍着地板。' },
+      { who: 'o', text: '它守在这里。' },
+      { who: 'a', text: '……守多久了？' },
       { who: 'n', text: '猫抬起头。它的眼睛是两块磨花了的玻璃，里面映着你们两个人。' },
-      { who: 'o', text: '别打它。它怕疼。' },
-      { who: 'a', text: '那我该做什么？' },
-      { who: 'o', text: '摸摸它。像摸真的猫那样。' },
+      { who: 'o', text: '它不是活的。' },
+      { who: 'a', text: '那它在等谁？' },
+      { who: 'o', text: '别打它。它怕疼。摸摸它。' },
     ],
   },
   b2_doll: {
@@ -123,6 +123,9 @@ export const SCENES = {
       { who: 'o', text: '那你怎么知道它说了谢谢。' },
       { who: 'n', text: '猫走开的时候，地上留下两包水果糖。包装纸上沾着灰。' },
       { who: 'o', text: '捡起来吧。还能吃。' },
+      { who: 'n', text: '糖果旁边还有一只项圈。铜铃里侧刻着学生会的名字，最后一个被磨掉了。' },
+      { who: 'a', text: '……它把项圈留下了。' },
+      { who: 'o', text: '嗯。它不用再守门了。' },
     ],
   },
   a2_after: {

@@ -14,7 +14,12 @@ export const DIE_FACES = 12;
 /** 这次检定需要掷出的最大点数（含难度修正） */
 export function checkTarget(state, attrKey, diff = 'normal') {
   const difficulty = DIFFICULTY[diff] || DIFFICULTY.normal;
-  return getCheckValue(state, attrKey) - difficulty.mod;
+  let value = getCheckValue(state, attrKey);
+  // 「野兽的直觉」：同类检定连续失败后，下一次补 +1，最多 +2。
+  if (state.talents && state.talents.includes('instinct')) {
+    value += Math.min(2, (state.checkStreak && state.checkStreak[attrKey]) || 0);
+  }
+  return value - difficulty.mod;
 }
 
 export function checkOdds(state, attrKey, diff = 'normal') {
@@ -30,10 +35,17 @@ export function checkOdds(state, attrKey, diff = 'normal') {
 export function rollCheck(rng, state, attrKey, diff = 'normal', bonus = 0) {
   const target = checkTarget(state, attrKey, diff) + bonus;
   const die = rng.d(DIE_FACES);
+  const success = die <= target;
+  if (state.talents && state.talents.includes('instinct')) {
+    if (!state.checkStreak) state.checkStreak = {};
+    state.checkStreak[attrKey] = success
+      ? 0
+      : Math.min(2, (state.checkStreak[attrKey] || 0) + 1);
+  }
   return {
     die,
     target,
-    success: die <= target,
+    success,
     attrKey,
     diff,
     bonus,
