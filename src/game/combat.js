@@ -35,6 +35,7 @@ export class Combat {
     this.damageDealt = 0;
     this.damageTaken = 0;
     this.broken = false;
+    this.skipTurn = false;
     this.phase = 1;
     this.breakCount = 0;
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
@@ -464,6 +465,7 @@ export class Combat {
   enterBreak(force = false) {
     if (this.finished) return;
     this.breakCount += 1;
+    this.skipTurn = true;
     audio.sfx('weak');
     if (this.enemy.regather) {
       this.phase += 1;
@@ -538,8 +540,9 @@ export class Combat {
   }
 
   enemyAct() {
-    if (this.broken) {
-      this.push('enemy', `${this.enemy.name}还在挣扎，暂时没能起身。`);
+    if (this.skipTurn) {
+      this.skipTurn = false;
+      this.push('enemy', `${this.enemy.name}的稳态刚散，这一回合没能起身。`);
       this.round += 1;
       return;
     }
