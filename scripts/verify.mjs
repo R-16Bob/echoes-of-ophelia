@@ -554,47 +554,96 @@ ok('幻影转阶段后立刻抽残响', phBreak.screen === 'pro-cards' && phBrea
 phBreak.prologue.chooseCard(phBreak.state.pro.cardChoices[0]);
 ok('幻影转阶段抽完残响回到同一场战斗', phBreak.screen === 'combat' && phBreak.state.pro.phase === 'combat' && phBreak.combat.phase === 2);
 
-// 升级抽卡：偶数数值、奇数专长
+// 最初之作崩解：当回合跳过的是它自己，爬行者下一回合才出场
+const fw = new Game(5656);
+fw.startPrologue();
+fw.prologue.skipDialogue();
+fw.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+fw.prologue.startBattle('firstwork');
+fw.combat.enemyHp = 1;
+fw.combat.enterBreak();
+ok(
+  '最初之作崩解当回合仍是自己',
+  fw.combat.enemy.id === 'firstwork' && Boolean(fw.combat.pendingPhase2) && fw.combat.skipTurn,
+);
+fw.combat.enemyAct();
+const fwLog = fw.combat.log.map((entry) => entry.text).join('\n');
+ok(
+  '爬行者下一回合才出场',
+  fw.combat.enemy.id === 'crawler' &&
+    fw.combat.phase === 2 &&
+    fw.combat.round === 2 &&
+    !fw.combat.pendingPhase2,
+);
+ok(
+  '崩解跳过的是最初之作的回合',
+  fwLog.includes('最初之作的稳态刚散') &&
+    fwLog.includes('人偶的背从中间裂开') &&
+    !fwLog.includes('爬行者的稳态刚散'),
+);
+
+const fw0 = new Game(5657);
+fw0.startPrologue();
+fw0.prologue.skipDialogue();
+fw0.prologue.startBattle('firstwork');
+fw0.combat.enemyHp = 0;
+fw0.combat.checkBreak();
+ok('最初之作被打空也先走二阶段', fw0.combat.enemy.id === 'firstwork' && Boolean(fw0.combat.pendingPhase2));
+
+const fwHit = new Game(5658);
+fwHit.startPrologue();
+fwHit.prologue.skipDialogue();
+fwHit.prologue.startBattle('firstwork');
+fwHit.combat.sureHit = true;
+fwHit.combat.enemyHp = 15;
+fwHit.combat.addAction('punch');
+fwHit.combat.execute();
+ok(
+  '玩家打破稳态后爬行者下一回合出场',
+  fwHit.combat.enemy.id === 'crawler' && fwHit.combat.round === 2 && fwHit.combat.phase === 2,
+);
+
+// 升级抽卡：偶数专长、奇数数值（初始 Lv1，第一次升到 Lv2 先拿专长）
 const draft = new Game(8080);
 draft.newGame();
 draft.state.level = 2;
 draft.queueLevelUp();
-const evenModal = draft.modals[0];
+const talentModal = draft.modals[0];
 ok(
-  '偶数级抽三张数值卡',
-  evenModal.kind === 'attr' &&
-    evenModal.options.length === 3 &&
-    evenModal.options.every((card) => card.kind === 'attr'),
+  '偶数级抽三张专长',
+  talentModal.kind === 'talent' &&
+    talentModal.options.length === 3 &&
+    talentModal.options.every((card) => card.kind === 'talent'),
 );
-const drafted = evenModal.options[0];
+const talentId = talentModal.options[0].talent.id;
+draft.pickLevelCard(0);
+ok('专长卡入手', draft.state.talents.includes(talentId));
+
+draft.state.level = 3;
+draft.queueLevelUp();
+const attrModal = draft.modals[0];
+ok(
+  '奇数级抽三张数值卡',
+  attrModal.kind === 'attr' &&
+    attrModal.options.length === 3 &&
+    attrModal.options.every((card) => card.kind === 'attr'),
+);
+const drafted = attrModal.options[0];
 const draftedBefore = draft.state.attrs[drafted.key];
 draft.pickLevelCard(0);
 ok('数值卡提升属性', draft.state.attrs[drafted.key] === draftedBefore + 1);
 
-draft.state.level = 3;
-draft.queueLevelUp();
-const oddModal = draft.modals[0];
-ok(
-  '奇数级抽三张专长',
-  oddModal.kind === 'talent' &&
-    oddModal.options.length === 3 &&
-    oddModal.options.every((card) => card.kind === 'talent'),
-);
-const talentId = oddModal.options[0].talent.id;
-draft.pickLevelCard(0);
-ok('专长卡入手', draft.state.talents.includes(talentId));
-
 const capped = new Game(8181);
 capped.newGame();
 for (const key of ['str', 'dex', 'per', 'knw', 'chr', 'luk']) capped.state.attrs[key] = 10;
-capped.state.level = 2;
+capped.state.level = 3;
 capped.queueLevelUp();
 ok('属性到顶后不再抽该属性', capped.modals[0].options.every((card) => card.kind !== 'attr'));
 
 const exhausted = new Game(8282);
 exhausted.newGame();
 exhausted.state.talents = TALENT_LIST.map((talent) => talent.id);
-exhausted.state.level = 3;
+exhausted.state.level = 2;
 exhausted.queueLevelUp();
 ok(
   '专长抽完用数值卡补位',

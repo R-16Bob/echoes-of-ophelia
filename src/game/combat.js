@@ -39,6 +39,7 @@ export class Combat {
     this.dodged = false; // 本回合是否已经成功闪避
     this.wardUsed = false; // 「免除第一次伤害」是否已经触发过
     this.phase = 1;
+    this.pendingPhase2 = null; // 二阶段延后到崩解者这一回合结束后出场
     this.breakCount = 0;
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
   }
@@ -349,6 +350,8 @@ export class Combat {
       if (this.finished) break;
       const skill = this.skillFor(action.skillId);
       this.playerAct(skill, action.cost, action);
+      // 二阶段崩解会打断这一回合剩下的行动，交给敌人跳过行动后换场。
+      if (this.pendingPhase2) break;
     }
 
     if (!this.finished) this.enemyAct();
@@ -509,7 +512,8 @@ export class Combat {
   /** 稳态降到阈值以下就崩解；不同敌人有不同收场。 */
   checkBreak(force = false) {
     if (this.finished || this.broken) return;
-    if (this.enemyHp <= 0 && !this.enemy.regather) {
+    // 二阶段敌人即使被打空，也先走崩解，不当场判胜。
+    if (this.enemyHp <= 0 && !this.enemy.regather && this.enemy.onBreak !== 'phase2') {
       this.win();
       return;
     }
@@ -550,13 +554,10 @@ export class Combat {
       return;
     }
     if (this.enemy.onBreak === 'phase2' && this.enemy.phase2) {
-      const next = this.enemy.phase2;
-      this.enemy = { ...next };
-      this.enemyHp = next.maxHp;
-      this.enemyTurnIndex = 0;
-      this.phase = 2;
+      // 这一回合仍是最初之作的回合：它崩解、跳过行动。
+      // 爬行者等这一回合结束后再出场，下一回合才轮到它行动。
+      this.pendingPhase2 = { ...this.enemy.phase2 };
       this.broken = false;
-      this.push('enemy', next.intro);
       return;
     }
     if (this.enemy.onBreak === 'story') {
@@ -573,6 +574,19 @@ export class Combat {
           ? `${this.enemy.name}的稳态崩解了。它暂时动不了。`
           : `${this.enemy.name}的稳态崩解了。现在可以处决。`),
     );
+  }
+
+  /** 崩解者的回合结束后，二阶段敌人才出场。 */
+  deployPhase2() {
+    const next = this.pendingPhase2;
+    if (!next) return;
+    this.pendingPhase2 = null;
+    this.enemy = { ...next };
+    this.enemyHp = next.maxHp;
+    this.enemyTurnIndex = 0;
+    this.phase = 2;
+    this.broken = false;
+    this.push('enemy', next.intro);
   }
 
   /** 切手技：把目标武器换上，并立刻用它普通攻击一次。 */
@@ -601,6 +615,7 @@ export class Combat {
       this.skipTurn = false;
       this.push('enemy', `${this.enemy.name}的稳态刚散，这一回合没能起身。`);
       this.round += 1;
+      this.deployPhase2();
       return;
     }
     const pattern = this.enemy.pattern && this.enemy.pattern.length ? this.enemy.pattern : [{ type: 'hp', dmg: 2 }];

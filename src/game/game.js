@@ -765,8 +765,8 @@ export class Game {
 
   queueLevelUp() {
     const s = this.state;
-    const odd = s.level % 2 === 1;
-    const options = odd ? this.talentOptions() : this.numericOptions(3);
+    const even = s.level % 2 === 0;
+    const options = even ? this.talentOptions() : this.numericOptions(3);
     this.modals.push({
       type: 'levelup',
       level: s.level,
@@ -776,7 +776,7 @@ export class Game {
     audio.sfx('levelup');
   }
 
-  // 奇数级：三张未拥有的专长；池子不足三张时用数值卡补位。
+  // 偶数级：三张未拥有的专长；池子不足三张时用数值卡补位。
   talentOptions() {
     const owned = new Set(this.state.talents);
     const pool = TALENT_LIST.filter((t) => !owned.has(t.id));
@@ -789,7 +789,7 @@ export class Game {
     return this.rng.shuffle(picked);
   }
 
-  // 偶数级：三张随机属性卡；属性到顶后用体力/心上限补位。
+  // 奇数级：三张随机属性卡；属性到顶后用体力/心上限补位。
   numericOptions(count) {
     const s = this.state;
     const available = ATTR_KEYS.filter((key) => s.attrs[key] < ATTR_CAP);
