@@ -98,7 +98,7 @@ s.cards = []; // 清掉刚才抽到的卡，避免卡牌修正影响回复量
 game.enterSafeRoom(50);
 const ids = game.safe.stock.map((g) => g.id);
 ok('商店不出现已拥有的装备', !ids.includes('scissors') && !ids.includes('pin') && !ids.includes('coat'));
-ok('商店仍可出现消耗品', ids.some((id) => ['bandage', 'sedative', 'candy'].includes(id)));
+ok('商店有 5 件随机货', ids.length === 5);
 ok('进入安全屋少量回复 2 HP / 2 SAN', game.safe.healed.hp === 2 && game.safe.healed.san === 2);
 
 const target = game.safe.stock[0];

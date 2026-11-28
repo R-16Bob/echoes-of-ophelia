@@ -710,7 +710,9 @@ export class Game {
     if (index < 0) return;
     const entry = s.inventory[index];
     entry.uses -= 1;
-    if (entry.uses <= 0) s.inventory.splice(index, 1);
+    // 保温杯喝空后留下空杯，仍可在战斗里「抡杯」（伤害 1）。
+    if (entry.uses <= 0 && itemId !== 'thermos') s.inventory.splice(index, 1);
+    if (entry.uses < 0) entry.uses = 0;
   }
 
   addClue(clue) {

@@ -111,14 +111,19 @@ export class Combat {
       base = skill.damage || 0;
     }
     const hits = skill.hits ? skill.hits.length : 1;
-    const weak = this.weaknessBonus ? hits : 0;
+    const weak = this.weaknessFor(skill) ? hits : 0;
     return Math.max(1, Math.round(base) + attrDamageBonus(this.attrValue) + this.game.mods().dmgBonus + weak);
   }
 
-  /** 当前武器是否命中敌人弱点；崩解状态下所有攻击都算命中弱点。 */
-  get weaknessBonus() {
+  /** 指定技能是否命中敌人弱点；崩解状态下所有攻击都算命中弱点。 */
+  weaknessFor(skill) {
     if (this.broken) return true;
-    return Boolean(this.enemy.weakness && this.weapon.damageType === this.enemy.weakness);
+    const type = (skill && skill.damageType) || this.weapon.damageType;
+    return Boolean(this.enemy.weakness && type === this.enemy.weakness);
+  }
+
+  get weaknessBonus() {
+    return this.weaknessFor(null);
   }
 
   get breakThreshold() {
@@ -170,7 +175,7 @@ export class Combat {
   /** 技能伤害拆解，给战斗界面显示。 */
   breakdownOf(skill) {
     if (skill.flatDamage) {
-      const weak = this.weaknessBonus ? 1 : 0;
+      const weak = this.weaknessFor(skill) ? 1 : 0;
       return { weaponBase: skill.flatDamage, attr: 0, gear: 0, weak, total: skill.flatDamage + weak };
     }
     let weaponBase;
@@ -212,7 +217,7 @@ export class Combat {
   get actions() {
     const weapon = this.weapon;
     const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon'];
-    if (this.thermosUses > 0) ids.push('cup_swing');
+    if (this.state.inventory.some((e) => e.id === 'thermos')) ids.push('cup_swing');
     if (this.canPet) ids.push('pet');
     if (this.canExecute) ids.push('finish');
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
@@ -414,7 +419,7 @@ export class Combat {
         ? (this.weapon.damage || 1) * (skill.multiplier || 1)
         : skill.damage || 0;
     const hits = skill.hits || [baseHit];
-    const weak = this.weaknessBonus;
+    const weak = this.weaknessFor(skill);
     const bonusDmg = this.game.consumeBuff('dmg');
     let total = 0;
     let weakTotal = 0;

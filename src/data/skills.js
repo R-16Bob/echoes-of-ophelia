@@ -94,6 +94,7 @@ export const SKILLS = {
     cost: 70,
     kind: 'attack',
     attr: 'str',
+    damageType: 'blunt',
     flatFromThermos: true,
     desc: '把保温杯当锤子抡。水越满，砸得越重——喝完就只剩个铁壳。',
   },
