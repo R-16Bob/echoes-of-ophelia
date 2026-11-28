@@ -2,7 +2,10 @@
 
 import { h } from './dom.js';
 
-const LOG_SCREENS = new Set(['map', 'explore', 'event', 'outcome', 'combat', 'safe', 'gameover', 'ending']);
+const LOG_SCREENS = new Set([
+  'map', 'explore', 'event', 'outcome', 'combat', 'safe', 'gameover', 'ending',
+  'pro-map', 'pro-event', 'pro-outcome', 'pro-shop', 'pro-milestone',
+]);
 const MAX_VISIBLE = 100;
 
 const KIND_LABEL = {

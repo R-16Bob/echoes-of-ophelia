@@ -394,6 +394,20 @@ const redBefore = combatSan.state.pro.yearning.red;
 combatSan.combat.enemyAct();
 ok('战斗中损失心会积累红色思念', combatSan.state.pro.yearning.red > redBefore);
 
+const cardFight = new Game(1357);
+cardFight.startPrologue();
+cardFight.prologue.skipDialogue();
+cardFight.prologue.startBattle('cat');
+cardFight.prologue.gainYearning('red', 5);
+cardFight.combat.win();
+cardFight.finishCombat();
+ok('战斗集满思念会抽残响', cardFight.screen === 'pro-cards' && cardFight.state.pro.cardChoices.length >= 1);
+cardFight.prologue.chooseCard(cardFight.state.pro.cardChoices[0]);
+ok('抽完残响回到战斗后的剧情', cardFight.screen === 'pro-dialogue' && cardFight.state.pro.scene.id === 'b1_after');
+
+const { showLog } = await import('../src/ui/log.js');
+ok('序章地图显示事件日志', showLog({ screen: 'pro-map', state: {} }) === true);
+
 const proSave = new Game();
 proSave.startPrologue();
 proSave.prologue.skipDialogue();

@@ -305,6 +305,7 @@ export class Prologue {
     this.p.choice = null;
     this.p.outcome = null;
     this.p.phase = 'event';
+    this.game.logEvent('event', `事件「${event.title}」`);
     this.game.setScreen('pro-event');
   }
 
@@ -327,6 +328,7 @@ export class Prologue {
     }
     const branch = ok ? choice.success || choice : choice.fail || choice;
     const effects = branch.effects || {};
+    this.game.logEvent('choice', `选择「${choice.label}」`);
     const hurt = (effects.hp || 0) < 0 || (effects.san || 0) < 0;
     this.gainYearning(!ok || hurt ? 'red' : 'blue', 1);
     const lines = this.applyEffects(effects);
@@ -440,6 +442,12 @@ export class Prologue {
     y.blue = 0;
     this.p.cardChoices = [];
     this.p.phase = 'map';
+    if (this.p.afterCards) {
+      const next = this.p.afterCards;
+      this.p.afterCards = null;
+      this.runAfter(next);
+      return;
+    }
     this.toMap();
   }
 
@@ -577,6 +585,7 @@ export class Prologue {
       : enemy.id === 'firstwork' ? 'prologueBoss' : 'prologueBattle';
     this.game.combat = new Combat(this.game, enemy);
     this.game.combat.prologueId = enemyId;
+    this.game.logEvent('combat', `遭遇「${enemy.name}」`);
     this.game.setScreen('combat');
   }
 
@@ -596,10 +605,11 @@ export class Prologue {
       this.game.setScreen('pro-gameover');
       return;
     }
+    let next = { type: 'map' };
     switch (id) {
       case 'cat':
         this.giveItem('candy', 2);
-        this.playScene('b1_after');
+        next = { type: 'scene', id: 'b1_after' };
         break;
       case 'doll':
         this.addClue({
@@ -608,22 +618,46 @@ export class Prologue {
           title: '拆开的人偶',
           text: '人偶的线头被拆开后，里面掉出一张手工社的名单。名单上少了一个人。',
         });
-        this.playScene('b2_after');
+        next = { type: 'scene', id: 'b2_after' };
         break;
       case 'firstwork':
         this.p.duo = false;
         this.p.progress = 50;
         this.dropEncouragement();
-        this.p.phase = 'map';
-        this.game.autoSave('prologue');
-        this.playScene('a3_after');
+        next = { type: 'scene', id: 'a3_after', save: true };
         break;
       case 'phantom':
-        this.playScene('ed');
+        next = { type: 'scene', id: 'ed' };
         break;
       default:
-        this.toMap();
+        break;
     }
+    if (this.p.yearning.count >= 5) {
+      this.p.afterCards = next;
+      this.offerCards();
+      return;
+    }
+    this.runAfter(next);
+  }
+
+  runAfter(next) {
+    if (!next) {
+      this.toMap();
+      return;
+    }
+    if (next.type === 'scene') {
+      if (next.save) {
+        this.p.phase = 'map';
+        this.game.autoSave('prologue');
+      }
+      this.playScene(next.id);
+      return;
+    }
+    if (next.type === 'finish') {
+      this.finish();
+      return;
+    }
+    this.toMap();
   }
 
   finish() {

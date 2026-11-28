@@ -530,7 +530,7 @@ const ED_LINES = [
   '你把缎带绕在右手腕上，绕两圈，打一个结。',
   '出门的时候你没有关灯。',
   '走廊尽头的窗外，天刚亮。',
-  '——序章 DEMO 到此结束。',
+  '——序章 DEMO 到此结束。感谢您的游玩。',
 ];
 
 export function prologueEndingScreen(game, app) {
