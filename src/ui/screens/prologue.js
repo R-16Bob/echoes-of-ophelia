@@ -37,10 +37,14 @@ export function prologueHud(game) {
       { class: 'hud__right' },
       h(
         'div',
-        { class: 'pips pips--yearning', title: `思念 ${yearn.count} / 5：攒满会抽一张残响` },
-        Array.from({ length: 5 }, (_, i) =>
-          h('span', { class: `pip ${i < yearn.count ? 'pip--on' : ''}`.trim() }),
-        ),
+        {
+          class: 'pips pips--yearning',
+          title: `思念 ${yearn.count} / 5（红 ${yearn.red} · 蓝 ${yearn.blue}）：红越多，越容易抽到侵蚀`,
+        },
+        Array.from({ length: 5 }, (_, i) => {
+          const kind = i < yearn.red ? 'red' : i < yearn.red + yearn.blue ? 'blue' : '';
+          return h('span', { class: `pip ${kind ? `pip--${kind}` : ''}`.trim() });
+        }),
       ),
       h(
         'button',
@@ -202,7 +206,7 @@ export function prologueMilestoneScreen(game, app) {
             'div',
             { class: 'scene-head' },
             h('div', { class: 'scene-title' }, h('small', {}, m.en || 'STORY EVENT'), m.title),
-            h('span', { class: 'tag tag--warn' }, '固定剧情'),
+            h('span', { class: 'tag tag--warn' }, '故事'),
           ),
           h('div', { class: 'scene-art' }, art('event_default', { ratio: '21x9' }), h('div', { class: 'scene-art__label' }, m.en || '')),
           prose(m.text || []),
@@ -217,7 +221,7 @@ export function prologueMilestoneScreen(game, app) {
                 'span',
                 { class: 'choice__main' },
                 h('span', { class: 'choice__label' }, m.label || '走进下一步'),
-                h('span', { class: 'choice__hint' }, '进入剧情'),
+                // h('span', { class: 'choice__hint' }, '进入剧情'),
               ),
             ),
           ),
@@ -515,13 +519,18 @@ export function prologueShopScreen(game, app) {
 // ── 结局 / 失败 ──────────────────────────────────────
 
 const ED_LINES = [
-  '你听见自己的呼吸，很轻，很慢，像从很远的地方传过来。',
-  '幻影在走廊尽头站着。她没有再靠近，只是看着你。',
-  '「你来得比我算的晚了四十分钟。」她说，「我还以为你不敢进来。」',
-  '你想说很多话。最后只说了一句：「……我们走吧。」',
-  '她笑了一下。那个笑和照片上一样，和保健室的下午一样，和你记得的每一天一样。',
-  '「嗯。」她说，「不过在走之前，我得先带你去看看天台。」',
-  '——序章 DEMO 到此结束。正篇与天台，在另一条时间线上等你。',
+  '六点半的铃还没响。天花板上有一条裂缝，从灯的位置一直到窗。',
+  '你手里有一条缎带。你翻过来看。背面有一小块深色，洗不掉。',
+  '你把脸在袖子上按了一下。袖子湿了一小块。',
+  '下铺没人。被子叠得很整齐，四个角都塞进去了。',
+  '走廊上有拖鞋声，别人去洗漱了。',
+  '你把校服穿上。第二颗扣子扣错了，你解开重扣。',
+  '桌上有那个保温杯。你拧开，喝了一口。是凉的。',
+  '柜子角落里立着那根球棒。是你带回来的。你不记得什么时候带回来的。',
+  '你把缎带绕在右手腕上，绕两圈，打一个结。',
+  '出门的时候你没有关灯。',
+  '走廊尽头的窗外，天刚亮。',
+  '——序章 DEMO 到此结束。',
 ];
 
 export function prologueEndingScreen(game, app) {
@@ -630,7 +639,7 @@ export function prologueTasksPanel(game, app) {
           : h('div', { class: 'faint' }, '还没有找到相关的线索。'),
       );
     }),
-    h('p', { class: 'faint', style: { marginTop: '12px' } }, '图鉴只在标题菜单。序章结束后，这里会显示正篇的任务。'),
+    // h('p', { class: 'faint', style: { marginTop: '12px' } }, '图鉴只在标题菜单。序章结束后，这里会显示正篇的任务。'),
   );
   return modalPanel('任务', body, h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.closePanel() }, '关闭'));
 }

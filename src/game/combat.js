@@ -474,6 +474,7 @@ export class Combat {
         this.push('enemy', '「不是说好要一直在一起吗。」');
         const sanLoss = Math.min(5, Math.max(0, this.state.san - 1));
         this.game.changeSan(-sanLoss);
+        if (this.game.prologue) this.game.prologue.gainYearning('red', 1);
         this.push('enemy', `那句话直接落进心里——心 -${sanLoss}。`);
         this.game.prologue.grantErosion();
         if (this.game.dead) this.lose();
@@ -508,7 +509,13 @@ export class Combat {
       return;
     }
     this.broken = true;
-    this.push('system', `${this.enemy.name}的稳态崩解了。现在可以处决。`);
+    this.push(
+      'system',
+      this.enemy.breakText
+        || (this.enemy.executable === false
+          ? `${this.enemy.name}的稳态崩解了。它暂时动不了。`
+          : `${this.enemy.name}的稳态崩解了。现在可以处决。`),
+    );
   }
 
   /** 切手技：把目标武器换上，并立刻用它普通攻击一次。 */
@@ -554,6 +561,9 @@ export class Combat {
     } else {
       const dmg = Math.max(0, value - this.game.mods().dmgTaken);
       this.game.changeSan(-dmg);
+      if (dmg > 0 && this.game.mode === 'prologue' && this.game.prologue) {
+        this.game.prologue.gainYearning('red', 1);
+      }
       this.damageTaken += dmg;
       this.push('enemy', `${this.enemy.name}发出一种不属于人的声音——SAN -${dmg}。`);
       if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → SAN -${dmg}`);
@@ -587,6 +597,12 @@ export class Combat {
     this.result = 'lose';
     this.push('system', '爱丽丝的视野暗了下去。');
     audio.sfx('defeat');
+    // 幻影战是必败战：失败不进入两个失败结局，直接收束到序章 ED。
+    if (this.game.mode === 'prologue' && this.prologueId === 'phantom') {
+      queueMicrotask(() => {
+        if (this.game.combat === this) this.game.finishCombat();
+      });
+    }
   }
 
   get victory() {

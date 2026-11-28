@@ -361,9 +361,35 @@ ok('黑猫拥有抚摸特殊行动', pro.combat.actions.some((a) => a.kind === '
 pro.rng.d = () => 1;
 pro.combat.addAction('pet', null);
 pro.combat.execute();
-ok('抚摸成功直接送走黑猫', pro.combat.result === 'win');
+ok('第一次抚摸让黑猫崩解', pro.combat.broken === true && pro.combat.result === null);
+pro.combat.clearQueue();
+pro.combat.addAction('pet', null);
+pro.combat.execute();
+ok('第二次抚摸成功送走黑猫', pro.combat.result === 'win');
 pro.finishCombat();
 ok('序章战斗结束进入剧情', pro.screen === 'pro-dialogue');
+
+const clean = new Game(4321);
+clean.startPrologue();
+clean.prologue.skipDialogue();
+const prologueCardsBefore = clean.state.cards.length;
+for (let i = 0; i < 4; i += 1) clean.changeSan(-5);
+ok('序章不再触发旧疯狂 / 美德卡', clean.state.cards.length === prologueCardsBefore);
+clean.prologue.startBattle('phantom');
+ok('幻影战使用 ED 曲', clean.state.pro.bgm === 'prologueED');
+clean.state.hp = 0;
+clean.combat.enemyAct();
+await Promise.resolve();
+await Promise.resolve();
+ok('幻影战失败直接进入序章 ED', clean.screen === 'pro-ending' && clean.combat === null);
+
+const combatSan = new Game(2468);
+combatSan.startPrologue();
+combatSan.prologue.skipDialogue();
+combatSan.prologue.startBattle('cat');
+const redBefore = combatSan.state.pro.yearning.red;
+combatSan.combat.enemyAct();
+ok('战斗中损失心会积累红色思念', combatSan.state.pro.yearning.red > redBefore);
 
 const proSave = new Game();
 proSave.startPrologue();

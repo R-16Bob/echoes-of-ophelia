@@ -19,7 +19,7 @@ export const PROLOGUE_ENEMIES = {
     immunePhysical: true,
     breakThreshold: 0.5,
     executable: false,
-    onBreak: 'win',
+    onBreak: 'break',
     special: {
       id: 'pet',
       name: '抚摸',

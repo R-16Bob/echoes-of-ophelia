@@ -324,15 +324,11 @@ export class Prologue {
       const bonus = this.game.consumeBuff('check') || 0;
       check = rollCheck(this.game.rng, this.state, choice.check.attr, choice.check.diff, bonus);
       ok = check.success;
-      if (ok) this.gainYearning('blue', 1);
-      else this.gainYearning('red', 1);
     }
     const branch = ok ? choice.success || choice : choice.fail || choice;
     const effects = branch.effects || {};
-    if (!choice.check) {
-      const hurt = (effects.hp || 0) < 0 || (effects.san || 0) < 0;
-      this.gainYearning(hurt ? 'red' : 'blue', 1);
-    }
+    const hurt = (effects.hp || 0) < 0 || (effects.san || 0) < 0;
+    this.gainYearning(!ok || hurt ? 'red' : 'blue', 1);
     const lines = this.applyEffects(effects);
     const text = branch.text || choice.text || '';
     this.p.outcome = {
@@ -355,8 +351,6 @@ export class Prologue {
     }
     if (typeof effects.san === 'number') {
       this.game.changeSan(effects.san);
-      if (effects.san < 0) this.gainYearning('red', 1);
-      else if (effects.san > 0) this.sootheYearning();
       lines.push(`心 ${effects.san > 0 ? '+' : ''}${effects.san}`);
     }
     if (typeof effects.coins === 'number') {
@@ -410,8 +404,10 @@ export class Prologue {
 
   sootheYearning() {
     const y = this.p.yearning;
-    if (y.red > 0) y.red -= 1;
-    if (y.blue > 0) y.blue += 1;
+    if (y.red > 0) {
+      y.red -= 1;
+      y.blue += 1;
+    }
   }
 
   offerCards(forcedErosion = false) {
@@ -439,13 +435,11 @@ export class Prologue {
     if (!card) return;
     this.state.cards.push(card);
     const y = this.p.yearning;
-    y.count = Math.max(0, y.count - 5);
+    y.count = 0;
+    y.red = 0;
+    y.blue = 0;
     this.p.cardChoices = [];
     this.p.phase = 'map';
-    if (y.count >= 5) {
-      this.offerCards();
-      return;
-    }
     this.toMap();
   }
 
@@ -578,7 +572,9 @@ export class Prologue {
     const enemy = getPrologueEnemy(enemyId);
     if (!enemy) return;
     this.p.phase = 'combat';
-    this.p.bgm = enemy.id === 'phantom' || enemy.id === 'firstwork' ? 'prologueBoss' : 'prologueBattle';
+    this.p.bgm = enemy.id === 'phantom'
+      ? 'prologueED'
+      : enemy.id === 'firstwork' ? 'prologueBoss' : 'prologueBattle';
     this.game.combat = new Combat(this.game, enemy);
     this.game.combat.prologueId = enemyId;
     this.game.setScreen('combat');
@@ -592,6 +588,10 @@ export class Prologue {
     this.game.combat = null;
     this.expireBattleCards();
     if (result === 'lose') {
+      if (id === 'phantom') {
+        this.finish();
+        return;
+      }
       this.p.phase = 'gameover';
       this.game.setScreen('pro-gameover');
       return;

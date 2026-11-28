@@ -564,6 +564,7 @@ export class Game {
     s.san = clamp(s.san + delta, 0, this.maxSan);
     const diff = s.san - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `SAN ${diff > 0 ? '+' : ''}${diff}（${s.san} / ${this.maxSan}）`);
+    if (diff > 0 && this.mode === 'prologue' && this.prologue) this.prologue.sootheYearning();
     if (s.san <= 0 && this.mode === 'prologue' && this.state.pro && this.state.pro.duo) {
       s.san = 2;
       this.logEvent('heal', '奥菲莉亚叫了你的名字——心停在 2。');
@@ -607,6 +608,8 @@ export class Game {
   }
 
   checkSanityCards() {
+    // 序章使用独立的「残响」系统，不再触发正篇的疯狂 / 美德卡。
+    if (this.mode === 'prologue') return;
     const s = this.state;
     const threshold = this.sanityThreshold();
     let guard = 0;
@@ -732,6 +735,8 @@ export class Game {
 
   onDeath() {
     if (this.mode === 'prologue') {
+      // 幻影战是必败战，战败由 Combat.lose() 收束到序章 ED，不走失败画面。
+      if (this.combat && this.combat.prologueId === 'phantom') return;
       if (this.screen === 'pro-gameover') return;
       this.prologue.p.phase = 'gameover';
       this.setScreen('pro-gameover');

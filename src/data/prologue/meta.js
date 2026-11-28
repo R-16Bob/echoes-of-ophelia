@@ -3,7 +3,7 @@
 export const PROLOGUE_TASKS = {
   main: {
     id: 'main',
-    title: '两个人的回忆',
+    title: '两个人的回忆-西馆',
     desc: '在离开西馆之前，找回你和奥菲莉亚散落在这里的回忆。',
     goal: 10,
   },
@@ -57,7 +57,7 @@ export const STORY_CLUES = {
 export const PROLOGUE_SHOP_STOCK = [
   { id: 'candy', kind: 'goods', price: 3, label: '水果糖' },
   { id: 'bandage', kind: 'goods', price: 5, label: '干净绷带' },
-  { id: 'baseball_bat', kind: 'goods', price: 10, label: '奥菲莉亚的球棒' },
+  { id: 'baseball_bat', kind: 'goods', price: 10, label: '棒球棒' },
 ];
 
 // 探索途中撞见的固定剧情：先给一张事件卡，再进对话。
@@ -134,7 +134,7 @@ export const PROLOGUE_START = {
   coins: 20,
   hp: 15,
   san: 20,
-  attrs: { str: 5, dex: 7, per: 7, knw: 6, chr: 8, luk: 6 },
+  attrs: { str: 5, dex: 6, per: 7, knw: 5, chr: 6, luk: 6 },
   equipment: { weapon: 'fists', outfit: 'uniform', trinkets: [] },
   talents: [],
   cards: ['encouragement'],

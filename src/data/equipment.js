@@ -60,7 +60,7 @@ export const WEAPONS = {
   baseball_bat: {
     id: 'baseball_bat',
     type: 'weapon',
-    name: '奥菲莉亚的球棒',
+    name: '棒球棒',
     en: 'OPHELIA’S BAT',
     attr: 'str',
     damage: 5,

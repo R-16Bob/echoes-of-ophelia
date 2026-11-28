@@ -255,6 +255,11 @@ function previewPrologue(app, view, params) {
       p.flags.club = true;
       p.flags.a2 = true;
       if (params.get('alone') === '1') p.duo = false;
+      if (params.has('red') || params.has('blue')) {
+        p.yearning.red = Number(params.get('red') || 0);
+        p.yearning.blue = Number(params.get('blue') || 0);
+        p.yearning.count = p.yearning.red + p.yearning.blue;
+      }
       pro.toMap();
       break;
     case 'prologue-event':

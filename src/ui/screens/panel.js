@@ -199,9 +199,9 @@ export function characterPanel(game, app) {
                     ? '侵蚀'
                     : entry.kind === 'awakening'
                       ? entry.permanentDuo
-                        ? '觉醒 · 直到分开'
+                        ? '觉醒 · 陪伴'
                         : entry.battles
-                          ? '觉醒 · 下一场战斗'
+                          ? '觉醒'
                           : `觉醒 ${entry.rounds ? `${entry.rounds}回合` : ''}`
                       : '美德';
                 const kindClass = entry.kind === 'madness' || entry.kind === 'erosion' ? 'tag--warn' : 'tag--talent';
