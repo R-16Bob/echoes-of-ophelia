@@ -128,7 +128,7 @@ export const PROLOGUE_MILESTONES = {
 };
 
 export const SHOP_INTRO =
-  '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。奥菲莉亚从口袋里摸出几枚硬币：「挑吧。算我卖给你的——价钱我来定。」';
+  '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。';
 
 export const PROLOGUE_START = {
   coins: 6,

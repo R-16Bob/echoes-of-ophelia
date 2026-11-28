@@ -65,19 +65,19 @@ export const DUO_EVENTS = {
     en: 'THE VENDING MACHINE',
     text: [
       '走廊尽头的自动贩卖机还亮着。货道里只剩一包水果糖。',
-      '奥菲莉亚把手伸进取物口，摸出两枚硬币。她把硬币塞回投币口。',
+      '奥菲莉亚把手伸进口袋，摸出两枚硬币。她把硬币塞回投币口。',
     ],
     choices: [
       {
         label: '投币，买下那包糖',
-        effects: { candy: 1, coins: -2, san: 1 },
+        effects: { candy: 1, san: 1 },
         text: '糖掉下来的时候，奥菲莉亚先捡起来塞进你手里。她说她不爱吃甜的。',
       },
       {
         label: '再找找有没有别的',
         check: { attr: 'per', diff: 'easy' },
         success: {
-          text: '你在机器背后的缝隙里摸到一小包糖，还有一枚游戏币。',
+          text: '你在机器背后的缝隙里摸到一小包糖，还有一枚硬币。',
           effects: { candy: 2, coins: 1 },
         },
         fail: {

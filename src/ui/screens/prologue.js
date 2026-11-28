@@ -477,7 +477,7 @@ export function prologueShopScreen(game, app) {
           'div',
           { class: 'panel' },
           h('div', { class: 'scene-head' }, h('div', { class: 'scene-title' }, h('small', {}, 'THE VENDING MACHINE'), '仅限校内')),
-          h('p', { class: 'prose' }, '奥菲莉亚把硬币一枚枚排在机器顶上，又用指尖把它们排整齐。「挑吧。算我卖给你的——价钱我来定。」'),
+          h('p', { class: 'prose' }, '奥菲莉亚把硬币一枚枚排在机器顶上，又用指尖把它们排整齐：「看到那个棒球棒了吗？买它，这样你手里就有防身的家伙了。」'),
           h(
             'div',
             { class: 'shop' },
@@ -503,13 +503,13 @@ export function prologueShopScreen(game, app) {
                       dataset: { sfx: 'confirm' },
                       onclick: () => game.prologue.buy(goods.id),
                     },
-                    goods.sold ? '已买' : '买下',
+                    goods.sold ? '售罄' : '买下',
                   ),
                 ),
               ),
             ),
           ),
-          h('p', { class: 'faint' }, '保健室 · 免费，各一次'),
+          h('p', { class: 'faint' }, '休息一下，免费'),
           h(
             'div',
             { class: 'rest-row' },
@@ -573,7 +573,7 @@ export function prologueShopScreen(game, app) {
                 ),
               )
             : null,
-          h('p', { class: 'faint' }, `硬币 ${game.state.coins}。球棒是奥菲莉亚挑的，她买给你的。`),
+          h('p', { class: 'faint' }, `你的口袋里有${game.state.coins}枚硬币 。`),
           h(
             'div',
             { class: 'rest-row' },

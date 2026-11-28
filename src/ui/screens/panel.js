@@ -78,37 +78,61 @@ function effectTags(mods) {
   return lines.length ? h('div', { class: 'slot__mods' }, lines.map((line) => h('span', { class: 'tag' }, line))) : null;
 }
 
-/** 加成汇总：把装备、专长、疯狂卡全部加总后的最终数值。 */
+/** 修正一览：把装备、专长、残响全部加总后的最终数值，按生命/攻防/检定/资源分组。 */
 function summaryRows(game, report) {
   const m = game.mods();
   const signed = (value, suffix = '') => `${value > 0 ? '+' : ''}${value}${suffix}`;
-  const rows = [
-    ['体力上限', `${game.maxHp}`, m.maxHp ? signed(m.maxHp) : ''],
-    ['理智上限', `${game.maxSan}`, m.maxSan ? signed(m.maxSan) : ''],
-    ['命中加成', signed(m.hitBonus, '%'), ''],
-    ['伤害加成', signed(m.dmgBonus), ''],
-    ['受到伤害', signed(-m.dmgTaken), m.dmgTaken ? '（正数为减伤）' : ''],
-    ['检定加成', signed(m.checkBonus), ''],
-    ['治疗加成', signed(m.healBonus), ''],
-    ['时间加成', signed(m.timeBonus, '%'), ''],
-    ['经验倍率', `${m.xpMult.toFixed(1)}×`, ''],
-    ['击杀回 SAN', m.sanOnKill ? `+${m.sanOnKill}` : '—', ''],
-    ['治疗回 SAN', m.sanOnHeal ? `+${m.sanOnHeal}` : '—', ''],
-    ['硬币加成', signed(m.coinBonus), ''],
-    ['当前命中', `${report.totalHit}%（不含敌人 POW）`, `${report.weaponAcc} 武器 + ${report.levelBonus} 等级 + ${report.gearHit} 装备`],
-  ];
+  const mod = (value, suffix = '') => (value ? signed(value, suffix) : '—');
+  const hpTaken = -(m.dmgTaken + m.hpDmgTaken);
+  const sanTaken = -(m.dmgTaken + m.sanDmgTaken);
+  const attrBonus = (key) => (m.checkBonus || 0) + (key === 'per' ? (m.perCheckBonus || 0) : 0);
+  const group = (label) => h('div', { class: 'summary__group' }, label);
+  const row = (label, value, note = '') =>
+    h(
+      'div',
+      { class: 'summary__row' },
+      h('span', { class: 'summary__label' }, label),
+      h('b', {}, value),
+      note ? h('span', { class: 'summary__note' }, note) : null,
+    );
+  const drain = m.sanPerRound
+    ? m.sanPerRound > 0
+      ? `-${m.sanPerRound}`
+      : `+${-m.sanPerRound}`
+    : '—';
   return h(
     'div',
     { class: 'summary__grid' },
-    rows.map(([label, value, note]) =>
-      h(
-        'div',
-        { class: 'summary__row' },
-        h('span', { class: 'summary__label' }, label),
-        h('b', {}, value),
-        note ? h('span', { class: 'summary__note' }, note) : null,
-      ),
-    ),
+    group('生命与心'),
+    row('体力上限', `${game.maxHp}`, m.maxHp ? signed(m.maxHp) : ''),
+    row('心上限', `${game.maxSan}`, m.maxSan ? signed(m.maxSan) : ''),
+    row('HP 受伤修正', mod(hpTaken), hpTaken ? '正数为减伤' : ''),
+    row('心受伤修正', mod(sanTaken), sanTaken ? '正数为减伤' : ''),
+    row('HP 治疗加成', mod(m.healBonus)),
+    row('心治疗加成', mod(m.sanOnHeal)),
+
+    group('攻击'),
+    row('命中加成', mod(m.hitBonus, '%')),
+    row('伤害加成', mod(m.dmgBonus)),
+    row('行动耗时', mod(m.timeBonus, '%'), m.timeBonus ? '正数为加速' : ''),
+    row('当前命中', `${report.totalHit}%（不含敌人 POW）`, `${report.weaponAcc} 武器 + ${report.levelBonus} 等级 + ${report.gearHit} 装备`),
+
+    group('防御'),
+    row('首次伤害免除', m.firstHitWard ? `${m.firstHitWard}%` : '—'),
+
+    group('检定'),
+    ...ATTRS.map((attr) => row(`${attr.abbr} 检定`, mod(attrBonus(attr.key)))),
+    row('感知检定代价', m.perCheckHpCost ? `HP -${m.perCheckHpCost}` : '—'),
+
+    group('恢复与资源'),
+    row('击退回心', mod(m.sanOnKill)),
+    row('每回合回心', m.sanRegen ? `+${m.sanRegen}` : '—'),
+    row('每回合掉心', drain),
+    row('硬币加成', mod(m.coinBonus)),
+    row('战斗硬币', mod(m.combatCoinBonus)),
+    row('经验倍率', m.xpMult !== 1 ? `${m.xpMult.toFixed(1)}×` : '—'),
+    row('处决经验', mod(m.xpOnExecute)),
+
     h(
       'div',
       { class: 'summary__row summary__row--wide' },
@@ -299,7 +323,7 @@ export function characterPanel(game, app) {
       h(
         'div',
         { class: 'sheet__section' },
-        h('h4', {}, '加成汇总'),
+        h('h4', {}, '修正一览'),
         h('div', { class: 'summary' }, summaryRows(game, report)),
         h(
           'div',

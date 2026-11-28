@@ -11,6 +11,7 @@ const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
 const { prologueHud, prologueCardsScreen } = await import('../src/ui/screens/prologue.js');
+const { characterPanel } = await import('../src/ui/screens/panel.js');
 
 const results = [];
 function ok(name, cond, detail = '') {
@@ -507,6 +508,21 @@ ok(
 ok(
   '角色卡把残响标成残响而不是疯狂',
   modSources(perGame.state).some((source) => source.label === '过度警觉' && source.kind === '残响'),
+);
+
+perGame.state.talents.push('thickhide');
+perGame.state.cards.push({
+  id: 'warmth', kind: 'awakening', name: '掌心余烬', mods: { sanOnHeal: 1, sanDmgTaken: -1 },
+});
+const panelText = textOf(characterPanel(perGame, {})).replace(/\s+/g, ' ');
+ok(
+  '角色卡修正一览含受伤/治疗/六属性检定',
+  panelText.includes('修正一览')
+    && panelText.includes('HP 受伤修正 +1')
+    && panelText.includes('心受伤修正 +1')
+    && panelText.includes('心治疗加成 +1')
+    && panelText.includes('PER 检定 +1')
+    && panelText.includes('STR 检定'),
 );
 
 const perCostGame = new Game(9217);
