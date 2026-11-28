@@ -1,0 +1,565 @@
+# 序章交接手册 · 西馆的午后
+
+> 这份文件是给下一个接手的人看的。**先读它，再改代码。**
+> 当前重点只有一个：序章 DEMO「西馆的午后」。正篇（原 DEMO）处于归档保留状态，除回归测试外不应再投入内容。
+
+---
+
+## 0. 一分钟状态
+
+- 版本：`0.13.1`
+- 代码基线：`e844186`（v0.13.1；本交接文件随后单独提交）
+- 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
+- 运行：
+
+```bash
+node server.mjs          # 或双击 start-game.bat
+# http://127.0.0.1:4173
+```
+
+- 测试：
+
+```bash
+npm run verify           # 规则断言，当前 137/137
+npm test                 # verify + 正篇自动试玩 6 局
+npm run sim -- 20        # 正篇随机策略 20 局
+```
+
+- 目录：`F:\DSHWorkSpace\OurGame`
+- 零依赖：原生 ES Module + 静态服务器，没有构建步骤、没有框架、没有 npm 依赖。
+- 资源：BGM/SE 在 `assets/audio/`，立绘在 `assets/images/`。
+
+---
+
+## 1. 先守住这些约束
+
+1. **不要重写用户改过的数值与文案。** 序章的属性、事件文本、敌人血量、BGM 选择很多是用户亲手调的。只改逻辑、结构、UI 时，不要把整块数据替换成"更合理"的版本。
+2. **`Design/` 是参考，不是当前实现的绝对真理。** 其中「主控交接概要」「序章关卡流程」「敌人设计」之间本身有冲突（戏剧社/手工社、3 战/4 战、5 区域/西馆单区域）。用户 m07413 之后的决定优先：
+   - 手工社，不是戏剧社；
+   - 西馆一个区域；
+   - 黑猫 → 人偶 → 遇袭（最初之作/爬虫者）→ 幻影必败；
+   - 原 DEMO 归档。
+3. **中文文件一律用 `edit` / `write` 工具修改。** 不要用 PowerShell `Set-Content` / `(Get-Content -Raw)` 重写，之前把 README 和 package.json 的 UTF-8 写坏过一次。控制台显示乱码不代表文件坏了，用 read 工具确认。
+4. 不要引入依赖或构建工具；保持 `file://` 之外只需 `node server.mjs` 就能跑。
+5. 改动后至少跑 `npm run verify`。涉及主篇回归时再跑 `npm test`。
+
+---
+
+## 2. 序章与正篇的关系
+
+```
+main.js
+  └─ new App(#app)
+       ├─ game.mode = 'main'      → 旧 DEMO：序章（旧开场）→ 校门/走廊/音乐教室 → 结局
+       └─ game.mode = 'prologue'  → 新序章：西馆的午后
+```
+
+- 两者**共用**：`Game` 的角色数值、属性检定、`Combat`、`Game.mods()`、存档、音频、日志、图鉴、设置。
+- 两者**独立**：流程控制器、事件池、敌人、残响卡、任务、界面。
+- 序章控制器：`src/game/prologue.js` 的 `class Prologue`；`Game` 持有 `this.prologue = new Prologue(this)`。
+- 开始序章：`game.startPrologue()` → `prologue.start()`。
+- 序章不触发正篇的疯狂/美德卡：`Game.checkSanityCards()` 第一行 `if (this.mode === 'prologue') return;`。
+
+---
+
+## 3. 文件地图（只列序章相关）
+
+### 数据层
+
+| 文件 | 内容 |
+|---|---|
+| `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED 与 after 场景 |
+| `src/data/prologue/events.js` | 随机事件 `DUO_EVENTS`（13 张）、`ALONE_EVENTS`（6 张）、`getPrologueEvent(id)` |
+| `src/data/prologue/enemies.js` | `PROLOGUE_ENEMIES`、`getPrologueEnemy(id)`；cat/doll/firstwork(+crawler phase2)/phantom |
+| `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（6，含 `encouragement`）、`makeCardInstance` |
+| `src/data/prologue/meta.js` | 任务 `PROLOGUE_TASKS`、固定线索 `STORY_CLUES`、商店 `PROLOGUE_SHOP_STOCK`、固定剧情卡 `PROLOGUE_MILESTONES`、初始配置 `PROLOGUE_START` |
+
+### 控制器与引擎
+
+| 文件 | 内容 |
+|---|---|
+| `src/game/prologue.js` | 序章全部流程：对话、地图、探索、事件、检定、思念、残响、任务、商店、战斗路由、ED、存档载荷 |
+| `src/game/game.js` | `mode`、`startPrologue()`、存档、`changeHp/changeSan` 的双人兜底、`finishCombat` 序章分支、死亡页分支 |
+| `src/game/combat.js` | 通用战斗；序章扩展：稳态/崩解、处决、抚摸、抔杯、切手技、幻影再凝聚、战斗内抽残响 |
+| `src/game/stats.js` | 属性/装备/卡牌修正汇总；`sanRegen`；序章卡实例 |
+| `src/game/checks.js` | 1d12 检定；`rollCheck(rng,state,attr,diff,bonus)` |
+| `src/game/save.js` | `SAVE_VERSION = 2`、三档、自动档 |
+
+### 界面
+
+| 文件 | 内容 |
+|---|---|
+| `src/ui/screens/prologue.js` | 对话、地图、事件、结算、残响、商店、固定剧情卡、任务面板、ED、失败页、序章 HUD/rail |
+| `src/ui/app.js` | 屏幕映射、HUD/rail、日志挂载、序章/正篇切换、BGM 同步 |
+| `src/ui/screens/combat.js` | 战斗界面；序章 HUD、稳态线/BREAK、技能类型、道具 tip |
+| `src/ui/screens/panel.js` | 角色卡/背包/技能/任务/存档/设置；序章任务与卡牌渲染 |
+| `src/ui/log.js` | 事件日志；`LOG_SCREENS` 已含 `pro-map/pro-event/pro-outcome/pro-shop/pro-milestone` |
+| `styles/prologue.css` | 序章专属样式（立绘背景、对话、地图、残响、商店、任务、ED） |
+| `src/data/audio.js` | 序章 BGM 事件：`prologueExplore/Warm/Alone/Shop/Battle/Boss/ED` |
+
+### 测试与预览
+
+| 文件 | 内容 |
+|---|---|
+| `scripts/verify.mjs` | 137 条断言，含序章完整通关模拟 |
+| `scripts/smoke.mjs` | 正篇自动试玩；也会覆盖序章屏幕 |
+| `src/dev/preview.js` | `?dev=prologue-*` 系列预览 |
+
+---
+
+## 4. 流程状态机
+
+`state.pro.phase`：
+
+```
+dialogue ──▶ map ──┬─▶ milestone ──▶ dialogue ──▶ map
+                   ├─▶ event ──▶ outcome ──▶ map
+                   ├─▶ shop ──▶ dialogue ──▶ map
+                   └─▶ combat ──▶ dialogue ──▶ map
+                                        └─▶ ending
+```
+
+- `screenForPhase()` 把 phase 映射到 `pro-map/pro-event/...`。
+- `playScene(id)` → `pro-dialogue`；`skipDialogue()` 直接到场景末尾并 `finishScene()`。
+- `finishScene()` 按 `scene.next` 分流：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 其它场景 id。
+- `toMap()` 会 `queueMicrotask(checkMilestones)`，所以地图渲染后会自动撞剧情。
+- `openMilestone(sceneId)` 先给一张事件卡（`pro-milestone`），玩家点固定选项后 `enterMilestone()` 才进对话。这是用户要求的「固定剧情先出卡」。
+
+### 固定节点
+
+| 进度 | 标记 | 内容 | 结果 |
+|---|---|---|---|
+| 开场 | — | A1 校门 | 地图 |
+| 10% | `flags.cat` | 黑猫 | 抚摸两次送走 → b1_after |
+| 20% | `flags.club` | 手工社门口 | c1_club；解锁支线 |
+| 25% | `flags.a2` | 保健室 | A2 → 商店（离开送球棒）→ a2_after |
+| 32% | `flags.doll` | 人偶 | b2_after |
+| 50% | `flags.attack` | 遇袭（最初之作→爬虫者） | a3_after → A4 独自 |
+| 75% | `flags.memory` | 钢琴回忆 | a5_memory |
+| 100% | — | 幻影 | 必败 → ED |
+
+- 双人探索每次 +5~7%；单人 +10%。`continueOutcome()` 里加进度。
+- 里程碑会把进度夹到阈值（例如 10%），避免一次探索跳过多个节点。
+
+---
+
+## 5. `state.pro` 结构
+
+```js
+state.pro = {
+  phase,                 // dialogue|map|event|outcome|milestone|shop|cards|combat|ending|gameover
+  scene: { id, index },  // 当前对话场景/行
+  milestone: null,       // { ...PROLOGUE_MILESTONES[id], scene }
+  progress: 0,           // 0–100
+  steps: 0,
+  duo: true,             // 双人 / 独自
+  flags: {},             // cat/club/a2/doll/attack/memory/clue_* ...
+  tasks: {
+    main: { unlocked: true, clues: [] },
+    club: { unlocked: false, clues: [] },
+  },
+  yearning: { red: 0, blue: 0, count: 0 },
+  duoDeck: [...], aloneDeck: [...],
+  eventId, choice, outcome,
+  cardChoices: [],       // 当前二选一
+  cardsResume: null,     // 'combat' 时抽完回战斗
+  afterCards: null,      // 战斗后抽卡，抽完要执行的 next
+  shopDone: false,
+  shopStock: [...],
+  bgm: 'prologueWarm',
+};
+```
+
+角色本身仍在 `state.hp/san/coins/attrs/equipment/inventory/talents/cards/clues`。
+`state.cards` 里序章卡是**实例**（含 `mods`、`rounds` / `battles`），不是 id。
+
+初始配置在 `PROLOGUE_START`：
+- 硬币 20、HP 15、心 20；
+- 属性以 meta.js 当前值为准（STR5/DEX6/PER7/KNW5/CHR6/LUK6，用户调过）；
+- 武器 `fists`、服装 `uniform`、无饰品、无专长；
+- 自带 `encouragement`（双人时每回合回 1 心，分开时消失）；
+- 背包：保温杯（3 次）+ 水果糖。
+
+---
+
+## 6. 系统细节
+
+### 6.1 对话
+
+`script.js` 每条：
+
+```js
+a1_gate: {
+  id: 'a1_gate',
+  bgm: 'prologueWarm',
+  title: 'A1 · 校门',
+  next: 'map', // 或 shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 场景 id
+  lines: [
+    { who: 'n', text: '旁白，第二人称。' },
+    { who: 'a', text: '爱丽丝第一人称。' },
+    { who: 'o', text: '奥菲莉亚第一人称。' },
+  ],
+}
+```
+
+- 说话者高亮：`.is-speaking`；旁白 `who:'n'` 时两人都暗。
+- 点击文本框 / Enter 推进，右上「跳过」直接 `skipDialogue()`。
+- 立绘：`alice_CA_0.png` / `ophelia_CA_0.png`（透明底）。
+- `grantStoryClue(sceneId)` 在进入场景时发固定主线线索（a2/b1/a4/d1）。
+- A1 不再自动发「铁门上的刻痕」；它由随机事件 `gate_bell` 的第二个选项给。
+
+### 6.2 地图与探索
+
+- 地图只有一条进度 + 四间房卡，不让玩家自由选房间；房间卡只作地点提示。
+- 「继续探索」→ `Prologue.explore()`：
+  - 从 `duoDeck` / `aloneDeck` 抽一张；
+  - 牌堆空时重新洗牌；
+  - 打开事件。
+- 事件结算后 `continueOutcome()`：双人 +5~7、独自 +10，然后 `toMap()`。
+- 进度到阈值时 `checkMilestones()` 先出固定剧情卡。
+- 序章地图右下角有「事件日志」。
+
+### 6.3 事件与检定
+
+事件结构（`events.js`）：
+
+```js
+{
+  id, duo, title, en,
+  text: ['...', '...'],
+  choices: [
+    {
+      label: '动作',
+      hint: '可选的说明，不会剧透结果', // UI 只显示这个
+      check: { attr: 'per', diff: 'easy'|'normal'|'hard' }, // 可选
+      success: { text, effects },
+      fail: { text, effects },
+      effects: { ... }, // 无检定时直接生效
+      text: '无检定选项的结果文本',
+    },
+  ],
+}
+```
+
+`effects` 支持：
+
+```js
+{ hp, san, coins, candy, item, clue: { id, task, title, text }, task: 'club' }
+```
+
+- 检定：1d12 ≤ 属性 + `checkBonus` − 难度修正；暗骰，默认只显示目标值（设置可关）。
+- 事件心伤害在 `Prologue.applyEffects()` 里**封顶 -3**。
+- `choiceAvailable(choice)` 目前序章没有物品/专长门槛，保留扩展位。
+- UI 只显示 `choice.hint`；不要把 `choice.text` 当提示，之前会剧透。
+
+### 6.4 思念与残响
+
+**关键规则（用户明确要求）：**
+
+- **每实际失去 1 点心 = 1 点红思念。** 唯一入口是 `Game.changeSan()`：
+  ```js
+  if (diff < 0 && mode === 'prologue') prologue.gainYearning('red', -diff);
+  if (diff > 0 && mode === 'prologue') prologue.sootheYearning();
+  ```
+- **不要**在战斗、事件、choose 里额外 `gainYearning(+1)`；会重复计算。
+- 回复心时红→蓝，总点数不变。
+- 满 5 点触发残响：
+  - 战斗中：**敌人行动结束时** `Combat.enemyAct()` 调 `prologue.checkYearning()`，立刻弹 `pro-cards`；
+  - 抽完 `chooseCard()` 若 `cardsResume === 'combat'`，回到**同一场战斗**；
+  - 事件结算后：`continueOutcome()` 检查满 5，抽完回地图；
+  - 战斗胜利后：`afterCombat()` 检查，抽完执行 `afterCards` 记录的后续剧情。
+- `offerCards()` 从侵蚀/觉醒混合池抽 2 张；红思念越多，越偏向侵蚀。
+- 侵蚀卡常驻；觉醒卡 `battles:1`，在 `afterCombat()` 的 `expireBattleCards()` 消耗；`permanentDuo` 的「鼓励」不消耗。
+- **战斗中的觉醒卡立即生效**，因为 `Combat` 的 getter 每次都走 `game.mods()`。
+- `chooseCard()` 把 `count/red/blue` 清 0。
+
+> 已知取舍：战斗中抽到的觉醒卡会在**本场战斗结束**时消耗，不会留到下一场。若想改成"本场 + 下一场"，需要把 `battles` 设为 2 或记录"获得时是否在战斗中"。
+
+### 6.5 任务与线索
+
+- 主线「两个人的回忆-西馆」：10 条；支线「手工社的成员们」：5 条。
+- 线索按 `task` 分类；`addClue()` 按 id 去重，写入 `p.tasks[task].clues`。
+- 初始 0 条。`gate_bell` 给第一张 `m_gate`；A2 解锁支线（c1_club 也会兜底解锁）。
+- 线索来源：
+  - 固定剧情 `STORY_CLUES`（a2/b1/a4/d1）；
+  - 事件 `effects.clue`；
+  - 战斗后的剧情（例如拆开人偶）。
+- 任务面板：`prologueTasksPanel()`，显示 `clues.length / goal` 和线索列表。
+
+### 6.6 商店
+
+`PROLOGUE_SHOP_STOCK`：
+
+| id | 价格 | 说明 |
+|---|---|---|
+| candy | 3 | 水果糖 |
+| bandage | 5 | 绷带 |
+| baseball_bat | 10 | 棒球棒（STR/打击，克制人偶） |
+
+- 离开贩卖机时，若没买球棒，奥菲莉亚会送一把并装备；然后自动存档，进 a2_after。
+- `Prologue.buy(id)` 扣硬币、给物品；`shopDone` 记录。
+- 球棒是 `baseball_bat`，不要再用旧的 `baton`（指挥棒）当序章奖励。
+
+### 6.7 战斗
+
+序章复用 `Combat`，但敌人字段更多：
+
+```js
+{
+  maxHp, pow, pattern: [{ type:'hp'|'san', dmg, text }],
+  weakness, breakThreshold, executable,
+  onBreak: 'win'|'break'|'phase2'|'story'|'regather',
+  phase2, special, immunePhysical, scripted
+}
+```
+
+- 稳态 = 敌人 HP；`breakThreshold` 是崩解线（默认 0，仅序章显式设置）。
+- 崩解：
+  - `onBreak:'break'` → `broken=true`，可处决/抚摸；
+  - `win` → 直接胜利；
+  - `phase2` → 换成 phase2 敌人并回满；
+  - `regather` → 幻影：回满、进二阶段、第一次固定心 -5 + 强制侵蚀，第二次直接剧情结束；
+  - `story` → 正常结束进剧情。
+- 崩解当回合敌人跳过行动（`skipTurn`），**下一回合恢复行动**；不要改回永久停手。
+- 处决：`finish`，目标 `6 + level + floor(attr/2) - POW`，消耗剩余全部时间。
+- 抚摸：`special`（黑猫 CHAR），目标 `attr + checkBonus - POW`；第一次崩解，第二次胜利。
+- 抔杯：`cup_swing`，伤害 1/2/3（空/喝过/满），固定伤害，不吃属性/装备，耗时 75t。
+- 切手技：`switchWeapon` 50t，必须最后一个行动，换武器后立刻用新武器普攻。
+- 双人兜底：HP≤0 停 1、SAN≤0 停 2（写日志），每次触发；幻影战失败直接 ED，不进失败页。
+- 战斗结束：`Game.finishCombat()` 在 prologue 模式转 `Prologue.afterCombat()`；不要直接 `finishCombat` 走主篇奖励。
+
+### 6.8 存档
+
+- `SAVE_VERSION = 2`；旧 v1 档全部作废（读取时过滤）。
+- 三个手动档 + 一个自动档（`alice.autosave.v1`）。
+- 序章可手动存：`phase ∈ map/event/outcome/shop`；对话/残响/战斗/里程碑不可存。
+- 序章自动存档点：
+  - 离开商店（拿到球棒后）；
+  - 遇袭战后（`firstwork` 后）。
+- 存档内容包含整个 `state`（含 `state.pro`）、RNG、`event/safe`；读档恢复 `mode/screen/phase`。
+- 标题「继续游戏」取手动档与自动档中最新的一档。
+
+### 6.9 音频
+
+| 事件 | 文件 | 用途 |
+|---|---|---|
+| `prologueExplore` | healing02 | 双人探索 |
+| `prologueWarm` | healing10 | 温馨/回忆对话 |
+| `prologueAlone` | piano21 | 独自探索 |
+| `prologueShop` | healing15 | 商店/保健室 |
+| `prologueBattle` | piano22 | 普通战斗 |
+| `prologueBoss` | piano32 | 最初之作/爬虫者 |
+| `prologueED` | neorock46 | 幻影战与 ED（战斗结束一直放） |
+
+- `Prologue.playScene()` 用 `scene.bgm`；`toMap()` 按 duo 切 explore/alone；`startBattle()` 按敌人切。
+- `App.render` 用 `state.pro.bgm` 作为序章 BGM 事件。
+- SE 走 `assets/audio/se/`，事件 id 命名；按钮 `dataset.sfx` 分层。
+
+### 6.10 日志
+
+- `LOG_SCREENS` 含 `pro-map/pro-event/pro-outcome/pro-shop/pro-milestone`。
+- 序章记录：`openEvent` 事件、`choose` 选择、`startBattle` 遭遇、`changeSan` 伤害、线索、商店等。
+- 地图右下角按钮，或 L 键；抽屉显示最近 100 条。
+
+---
+
+## 7. 扩写菜谱
+
+### 加一张随机事件
+
+1. 在 `src/data/prologue/events.js` 的 `DUO_EVENTS` / `ALONE_EVENTS` 加对象，`id` 唯一。
+2. 写 `text`（第二人称）、`choices`。
+3. 需要检定就加 `check` 和 `success/fail`；不需要就直接 `effects` + `text`。
+4. 线索用 `effects.clue`，`task` 只用 `main` / `club`。
+5. 不用改控制器；牌堆会自动包含新 id（新开档洗牌）。
+
+### 加一段固定剧情
+
+1. `script.js` 加场景，写好 `next`。
+2. `meta.js` 的 `PROLOGUE_MILESTONES` 加同 id 的标题/正文/按钮。
+3. `prologue.js` 的 `checkMilestones()` 在合适进度调用 `openMilestone('新id')`。
+4. 如果要自动发线索，在 `grantStoryClue()` 的 map 里加。
+5. 要自动存档就在流程里调 `this.game.autoSave('prologue')`（仅 map/event/outcome/shop 可存）。
+
+### 加一个敌人
+
+1. `enemies.js` 加对象，至少 `id/name/maxHp/pow/pattern`。
+2. 设置 `breakThreshold`（序章要显式写）、`onBreak`、`executable`。
+3. 有弱点写 `weakness`（slash/blunt/pierce/arcane）。
+4. 特殊行动写 `special: { id:'pet', name, attr, cost, desc }`。
+5. 二阶段用 `phase2`；幻影用 `regather:true`。
+6. 在 `startBattle()` 或 `finishScene()` 的 `battleX` 分支接上。
+
+### 加一张残响
+
+1. `cards.js` 的 `EROSION_CARDS` 或 `AWAKENING_CARDS` 加对象。
+2. 侵蚀必须带代价；觉醒写 `battles:1`（或 `permanentDuo`）。
+3. `mods` 字段与主篇共用：`maxHp/maxSan/dmgBonus/hitBonus/dmgTaken/checkBonus/healBonus/timeBonus/sanRegen/...`
+4. `effectText` 是 UI 上显示的效果，必须写。
+5. 不用改抽卡逻辑，池子自动包含。
+
+### 加任务/线索
+
+1. `meta.js` 的 `PROLOGUE_TASKS` 加任务（id/title/desc/goal）。
+2. 事件 `effects.clue = { id, task, title, text }`。
+3. 解锁任务：`tasks[id].unlocked = true`（在流程里）。
+4. 注意 `TASK_LABELS` 与 UI 只认 main/club；新任务要一起改 `prologueTasksPanel`。
+
+### 加商店货
+
+1. `meta.js` 的 `PROLOGUE_SHOP_STOCK` 加 `{ id, kind:'goods', price, label }`。
+2. 确保 id 在 `equipment.js` 的 WEAPONS/OUTFITS/TRINKETS/ITEMS 里存在。
+3. 序章商店不卖糖果补给以外的复杂服务；保持简化。
+
+---
+
+## 8. 测试与预览
+
+### 验证覆盖
+
+`scripts/verify.mjs` 目前 137 项，关键分组：
+
+- 序章开场：对话、空手、满心、无专长/饰品。
+- 跳过 A1 → 地图、任务 0/10、无初始主线线索。
+- 抽事件、结算推进、里程碑（含固定剧情卡）。
+- 黑猫两段抚摸、崩解后下一回合恢复行动。
+- 战斗损失心 → 红思念按伤害量增加。
+- 战斗回合结束满 5 → 立刻抽残响 → 回同一场战斗。
+- 战斗胜利后满 5 → 抽卡 → 回原定剧情。
+- 事件心伤害封顶 3、思念点数=实际伤害。
+- 序章存档/读档、模式恢复。
+- 固定种子完整通关：球棒、支线线索、ED。
+- 序章地图事件日志可见。
+
+### 预览
+
+```
+?dev=prologue-dialogue&line=1
+?dev=prologue-map&progress=18&alone=1&red=2&blue=1&log=1
+?dev=prologue-milestone
+?dev=prologue-event
+?dev=prologue-outcome
+?dev=prologue-battle&enemy=cat   # 或 doll / firstwork / phantom
+?dev=prologue-cards&erosion=1
+?dev=prologue-shop
+?dev=prologue-tasks
+?dev=prologue-ending
+```
+
+### 截图
+
+Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
+
+```powershell
+& $chrome --headless=new --no-sandbox --disable-gpu --disable-breakpad `
+  --disable-crash-reporter --hide-scrollbars --window-size=1440,1000 `
+  --user-data-dir=".chrome-shots" `
+  --screenshot="shots/prologue-map.png" `
+  "http://127.0.0.1:4173/?dev=prologue-map&v=1"
+```
+
+- 浮层动画要 8000+ 虚拟时间，或不要 `--virtual-time-budget`。
+- 截图在 `shots/`，被 `.gitignore` 忽略。
+
+---
+
+## 9. 已知问题 / TODO
+
+### 内容
+
+- 双人 13 张、独自 6 张事件，够跑通但还偏少；继续加事件是最安全的扩写。
+- 西馆房间、黑猫、最初之作/爬虫者、ED 仍是占位图（`event_default` / `title_bg`）。
+- 幻影战/结局文本已可用，但如果要接"正篇"，需要单独设计转场，不要直接复用 ED。
+- 主线的 10 条线索当前部分靠事件给，检查 `m_*` 是否都能在正常流程集齐。
+
+### 技术
+
+- `Prologue.tickCards()` 现在是空实现（觉醒改为战斗结束扣），可以删掉或加注释，别再按回合调用。
+- `Prologue.cardChoices()` 把 `p.cardChoices` 映射成卡定义，UI 用它渲染；真正的选择结果存在 `p.cardChoices`。
+- 战斗中抽到的觉醒卡在本场结束就消耗；若改成"本场+下一场"，需要调整 `battles` 或 `expireBattleCards`。
+- `Game.canSave()` 对序章只允许 map/event/outcome/shop；不要在 dialogue/cards/combat 里加保存按钮。
+- 存档版本 2，旧档作废；再改 `state.pro` 结构时记得升 `SAVE_VERSION`。
+- 主篇仍共用 `Combat`，改崩解/稳态时务必跑 `npm test`，避免正篇回归。
+
+### 文案/正典
+
+- 禁用词：怪物/鬼/恶灵/净化/超度/消灭/击杀/侵蚀计数/疯狂/美德/Stagger/姿态。
+- 旁白第二人称「你」，对话第一人称。
+- 梦里奥菲莉亚不能有破绽；幻影不能被处决；两人不提「如果那天」；核心悬念不回答。
+- 线索引申：门房铜铃、发带、球棒、那支歌、手工社名单；不要引入戏剧社。
+
+---
+
+## 10. 踩坑记录（都真踩过）
+
+1. **`sceneLength()` 必须传 scene id。** 不传返回 0，预览 index 会变 -1，整页空白。
+2. **`sceneLine()` 越界返回 null。** UI 要兜底，不要直接解引用。
+3. **`finishScene()` 的 default 分支要支持任意场景 id**，否则 A3→A4 会断。
+4. **`choice.text` 不是提示。** 事件 UI 只显示 `choice.hint`，否则剧透结果。
+5. **崩解不能永久停手。** `skipTurn` 只跳过一回合；否则处决可以无限试。
+6. **`breakThreshold` 默认 0。** 之前默认 0.5 让正篇所有敌人半血停手，smoke 卡死。
+7. **思念只在 `changeSan` 里加。** 战斗/choose 里再加会翻倍。事件伤害封顶 3。
+8. **战斗中抽卡要能回战斗。** 用 `cardsResume='combat'`；抽完回 `setScreen('combat')`，不要 `toMap()`。
+9. **战后抽卡要能回剧情。** 用 `afterCards=next`；抽完 `runAfter(next)`，不要直接回地图。
+10. **`toMap()` 的 `queueMicrotask` 会立刻撞里程碑。** 预览地图要设 `flags.cat/club/a2=true`，否则截图变成对话。
+11. **中文文件不要用 PowerShell 重写。** 会坏 UTF-8；用 edit/write。
+12. **截图不要覆盖 `title.png` 又怀疑没更新。** 先看文件大小/哈希。
+
+---
+
+## 11. 关键符号索引
+
+| 符号 | 位置 | 用途 |
+|---|---|---|
+| `Prologue` | `src/game/prologue.js` | 序章控制器 |
+| `Prologue.start()` | 同上 | 初始化 `state.pro`、进 A1 |
+| `Prologue.playScene/skipDialogue/finishScene` | 同上 | 对话流程 |
+| `Prologue.checkMilestones` | 同上 | 进度触发固定剧情卡 |
+| `Prologue.openMilestone/enterMilestone` | 同上 | 固定剧情卡 |
+| `Prologue.explore/openEvent/choose` | 同上 | 探索与事件 |
+| `Prologue.continueOutcome` | 同上 | 推进进度、抽卡检查 |
+| `Prologue.gainYearning/checkYearning/offerCards/chooseCard` | 同上 | 思念/残响 |
+| `Prologue.startBattle/afterCombat/runAfter` | 同上 | 战斗路由 |
+| `Prologue.buy/leaveShop` | 同上 | 商店 |
+| `PROLOGUE_START` | `src/data/prologue/meta.js` | 初始配置 |
+| `PROLOGUE_MILESTONES` | 同上 | 固定剧情卡数据 |
+| `PROLOGUE_TASKS` | 同上 | 任务目标 |
+| `STORY_CLUES` | 同上 | 固定线索 |
+| `DUO_EVENTS/ALONE_EVENTS` | `src/data/prologue/events.js` | 随机事件池 |
+| `PROLOGUE_ENEMIES` | `src/data/prologue/enemies.js` | 敌人 |
+| `EROSION_CARDS/AWAKENING_CARDS` | `src/data/prologue/cards.js` | 残响 |
+| `Combat` | `src/game/combat.js` | 战斗；序章扩展集中在这里 |
+| `changeSan` | `src/game/game.js` | 心变化 + 思念累计 + 双人兜底 |
+| `finishCombat` | 同上 | 序章转 `prologue.afterCombat` |
+| `prologueHud/prologueRail` | `src/ui/screens/prologue.js` | 序章 HUD/侧栏 |
+| `prologueTasksPanel` | 同上 | 任务面板 |
+| `LOG_SCREENS` | `src/ui/log.js` | 序章日志可见性 |
+
+---
+
+## 12. 下一步建议（按优先级）
+
+1. **补内容**：双人事件再加 3–5 张，支线线索补满 5 条；确保 m_gate/m_ribbon/m_bell/m_baton/m_song 都能在正常流程拿到。
+2. **补美术**：西馆门厅/走廊/保健室/手工社四张场景图，黑猫/最初之作/爬虫者三张敌人图；ED 用专门的图而不是标题背景。
+3. **平衡**：用 `npm test` 和手动试玩看心/体力曲线；事件心伤害已封顶 3，战斗仍可高。
+4. **UI**：手机窄屏下对话立绘/日志抽屉/任务面板再走一遍；`shots/prologue-map-log.png` 可作为日志基准。
+5. **正篇**：只做回归测试，不要继续加内容；等序章稳定后再单独开分支。
+
+---
+
+## 13. 快速排障
+
+| 现象 | 先查 |
+|---|---|
+| 序章空白页 | 控制台；`sceneLength(id)` 是否传 id；`p.scene` 是否 null |
+| 到 10% 不进黑猫 | `checkMilestones` 的 flags / `toMap` 是否被调用 |
+| 满 5 不抽卡 | `changeSan` 是否真的掉心；`checkYearning` 是否在 `enemyAct` 末尾；`phase` 是否 combat |
+| 抽卡后回地图 | `cardsResume`/`afterCards` 是否被清空；`chooseCard` 分支 |
+| 崩解后敌人不动 | `skipTurn` 是否只清一次；`enemyAct` 是否还有 `broken` 直接 return |
+| 存档读不回来 | `SAVE_VERSION` 是否一致；phase 是否在 canSave 白名单 |
+| BGM 不对 | `scene.bgm` / `p.bgm` / `startBattle` 的敌人分流 |
+| 日志没按钮 | `LOG_SCREENS` 是否含当前 screen；App 是否挂载 `showLog` |
+
+---
+
+*最后更新：v0.13.1，提交 `e844186`。下一任如果只改一件事：先补事件和美术，别再动结算公式。*
