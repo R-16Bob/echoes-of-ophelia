@@ -50,6 +50,41 @@ export const AUDIO_EVENTS = {
     fadeOut: 1200,
     priority: 25,
   },
+  prologueExplore: {
+    label: '序章 · 双人探索',
+    src: 'assets/audio/bgm/maou_bgm_healing02.mp3',
+    volume: 0.4, fadeIn: 2000, fadeOut: 1200, priority: 24,
+  },
+  prologueWarm: {
+    label: '序章 · 温馨 / 回忆',
+    src: 'assets/audio/bgm/maou_bgm_healing10.mp3',
+    volume: 0.38, fadeIn: 1800, fadeOut: 1200, priority: 26,
+  },
+  prologueAlone: {
+    label: '序章 · 独处',
+    src: 'assets/audio/bgm/maou_bgm_piano21.mp3',
+    volume: 0.36, fadeIn: 2200, fadeOut: 1200, priority: 25,
+  },
+  prologueShop: {
+    label: '序章 · 商店',
+    src: 'assets/audio/bgm/maou_bgm_healing15.mp3',
+    volume: 0.4, fadeIn: 1600, fadeOut: 900, priority: 28,
+  },
+  prologueBattle: {
+    label: '序章 · 普通战斗',
+    src: 'assets/audio/bgm/maou_bgm_piano22.mp3',
+    volume: 0.44, fadeIn: 400, fadeOut: 320, priority: 40,
+  },
+  prologueBoss: {
+    label: '序章 · 强敌',
+    src: 'assets/audio/bgm/maou_bgm_piano32.mp3',
+    volume: 0.5, fadeIn: 600, fadeOut: 420, priority: 50,
+  },
+  prologueED: {
+    label: '序章 · ED',
+    src: 'assets/audio/bgm/maou_bgm_neorock46.mp3',
+    volume: 0.5, fadeIn: 1200, fadeOut: 800, priority: 65,
+  },
   battle: {
     label: '普通战斗',
     src: 'assets/audio/bgm/maou_bgm_piano22.mp3',

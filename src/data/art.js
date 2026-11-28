@@ -3,6 +3,9 @@
 export const ART = {
   title_bg: 'assets/images/title_bg.png',
   alice: 'assets/images/alice.jpg',
+  alice_ca: 'assets/images/alice_CA_0.png',
+  ophelia_ca: 'assets/images/ophelia_CA_0.png',
+  ophelia: 'assets/images/ophelia.jpg',
   gate: 'assets/images/gate.svg',
   hall: 'assets/images/hall.svg',
   music: 'assets/images/music.svg',

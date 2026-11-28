@@ -14,6 +14,7 @@ import { rollStock, SHOP_GOODS } from '../data/shop.js';
 import { rollCheck, checkTarget } from './checks.js';
 import { applyEffects } from './effects.js';
 import { Combat } from './combat.js';
+import { Prologue } from './prologue.js';
 import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, ATTR_KEYS, ATTR_NAME } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
 import { audio } from '../audio/index.js';
@@ -86,9 +87,11 @@ export class Game {
   constructor() {
     this.listeners = new Set();
     this.screen = 'title';
+    this.mode = 'main';
     this.page = 0;
     this.rng = new Rng(randomSeed());
     this.state = null;
+    this.prologue = new Prologue(this);
     this.notice = '';
     this.event = null;
     this.outcome = null;
@@ -230,6 +233,7 @@ export class Game {
   }
 
   newGame(build = null) {
+    this.mode = 'main';
     this.state = this.createState(randomSeed(), build);
     this.state.playSeconds = 0;
     this.sessionStartedAt = Date.now();
@@ -257,7 +261,14 @@ export class Game {
     audio.sfx('door');
   }
 
+  /** 开始新序章（西馆的午后）。正篇与序章共用引擎，但流程互不影响。 */
+  startPrologue() {
+    this.mode = 'prologue';
+    this.prologue.start();
+  }
+
   backToTitle() {
+    this.mode = 'main';
     this.state = null;
     this.combat = null;
     this.modals = [];
@@ -276,6 +287,10 @@ export class Game {
     if (!this.state) return false;
     if (this.testFight) return false;
     if (this.modals.length > 0) return false;
+    if (this.mode === 'prologue') {
+      const phase = this.state.pro ? this.state.pro.phase : 'map';
+      return ['map', 'event', 'outcome', 'shop'].includes(phase);
+    }
     return !['combat', 'testresult', 'gameover', 'ending'].includes(this.screen);
   }
 
@@ -287,12 +302,14 @@ export class Game {
       list.push({
         slot,
         empty: !entry,
+        mode: entry ? entry.mode || 'main' : 'main',
         level: entry ? entry.level : 0,
         areaName: entry ? entry.areaName : '',
         progress: entry ? entry.progress : 0,
         savedAt: entry ? entry.savedAt : 0,
         playSeconds: entry ? entry.playSeconds : 0,
         screen: entry ? entry.screen : '',
+        phase: entry && entry.state && entry.state.pro ? entry.state.pro.phase : '',
       });
     }
     return list;
@@ -304,6 +321,7 @@ export class Game {
     return {
       slot: 'auto',
       empty: false,
+      mode: entry.mode || 'main',
       level: entry.level || 0,
       areaName: entry.areaName || '',
       progress: entry.progress || 0,
@@ -311,6 +329,7 @@ export class Game {
       playSeconds: entry.playSeconds || 0,
       screen: entry.screen || '',
       trigger: entry.trigger || '',
+      phase: entry.state && entry.state.pro ? entry.state.pro.phase : '',
     };
   }
 
@@ -326,15 +345,17 @@ export class Game {
     const state = this.state;
     const area = state.currentArea ? getArea(state.currentArea) : null;
     const runtime = state.currentArea ? state.areas[state.currentArea] : null;
+    const pro = state.pro;
     state.playSeconds = this.playSeconds();
     this.sessionStartedAt = Date.now();
     return {
       version: SAVE_VERSION,
+      mode: this.mode,
       savedAt: Date.now(),
       playSeconds: state.playSeconds,
       level: state.level,
-      areaName: area ? area.name : '校园',
-      progress: runtime ? runtime.progress : 0,
+      areaName: pro ? (pro.duo ? '西馆 · 双人' : '西馆 · 独自') : area ? area.name : '校园',
+      progress: pro ? pro.progress : runtime ? runtime.progress : 0,
       screen: this.screen,
       rng: this.rng.save(),
       state: deepClone(state),
@@ -386,7 +407,7 @@ export class Game {
     if (!this.canSave()) return false;
     const names = {
       safe: '进入安全屋',
-      prologue: '序章结束',
+      prologue: '序章节点',
       event: '事件结算',
       fixed: '区域剧情',
       combat: '战斗胜利',
@@ -405,21 +426,29 @@ export class Game {
       this.emit();
       return false;
     }
-    const screen = ['map', 'explore', 'event', 'outcome', 'safe'].includes(entry.screen)
-      ? entry.screen
-      : 'map';
     this.state = deepClone(entry.state);
     this.state.playSeconds = entry.playSeconds || 0;
     this.sessionStartedAt = Date.now();
     this.rng = new Rng(entry.rng || randomSeed());
-    this.event = entry.event ? deepClone(entry.event) : null;
-    this.outcome = this.event ? this.event.outcome || null : null;
     this.combat = null;
     this.modals = [];
-    this.safe = entry.safe ? deepClone(entry.safe) : null;
     this.ending = null;
     this.testFight = null;
     this.testResult = null;
+    if (entry.mode === 'prologue' && this.state.pro) {
+      this.mode = 'prologue';
+      this.prologue.state = this.state;
+      this.prologue.restore();
+      audio.sfx('door');
+      return true;
+    }
+    this.mode = 'main';
+    const screen = ['map', 'explore', 'event', 'outcome', 'safe'].includes(entry.screen)
+      ? entry.screen
+      : 'map';
+    this.event = entry.event ? deepClone(entry.event) : null;
+    this.outcome = this.event ? this.event.outcome || null : null;
+    this.safe = entry.safe ? deepClone(entry.safe) : null;
     if ((screen === 'event' && !this.event) || (screen === 'safe' && !this.safe)) {
       this.setScreen('map');
     } else {
@@ -519,6 +548,11 @@ export class Game {
     const diff = s.hp - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `HP ${diff > 0 ? '+' : ''}${diff}（${s.hp} / ${this.maxHp}）`);
     if (diff > 0) audio.sfx('heal');
+    if (s.hp <= 0 && this.mode === 'prologue' && this.state.pro && this.state.pro.duo) {
+      s.hp = 1;
+      this.logEvent('heal', '奥菲莉亚拽了你一把——体力停在 1。');
+      return;
+    }
     if (s.hp <= 0) this.onDeath();
   }
 
@@ -530,6 +564,12 @@ export class Game {
     s.san = clamp(s.san + delta, 0, this.maxSan);
     const diff = s.san - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `SAN ${diff > 0 ? '+' : ''}${diff}（${s.san} / ${this.maxSan}）`);
+    if (s.san <= 0 && this.mode === 'prologue' && this.state.pro && this.state.pro.duo) {
+      s.san = 2;
+      this.logEvent('heal', '奥菲莉亚叫了你的名字——心停在 2。');
+      this.checkSanityCards();
+      return;
+    }
     if (s.san <= 0) {
       this.onDeath();
       return;
@@ -689,6 +729,12 @@ export class Game {
   }
 
   onDeath() {
+    if (this.mode === 'prologue') {
+      if (this.screen === 'pro-gameover') return;
+      this.prologue.p.phase = 'gameover';
+      this.setScreen('pro-gameover');
+      return;
+    }
     if (this.screen === 'gameover') return;
     this.setScreen('gameover');
   }
@@ -1357,6 +1403,11 @@ export class Game {
   finishCombat() {
     const combat = this.combat;
     if (!combat || !combat.finished) return;
+
+    if (this.mode === 'prologue') {
+      this.prologue.afterCombat(combat);
+      return;
+    }
 
     if (this.testFight) {
       this.finishTestFight(combat);

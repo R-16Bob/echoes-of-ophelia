@@ -21,7 +21,8 @@ export const TURN_TIME = 200;
 export class Combat {
   constructor(game, enemyId) {
     this.game = game;
-    this.enemy = getEnemy(enemyId);
+    this.enemy = typeof enemyId === 'string' ? getEnemy(enemyId) : enemyId;
+    this.enemyId = this.enemy.id;
     this.enemyHp = this.enemy.maxHp;
     this.round = 1;
     this.queue = [];
@@ -29,10 +30,13 @@ export class Combat {
     this.buffs = { hitBonus: 0 };
     this.sureHit = false; // 「准备动作」：下一次攻击必定命中
     this.finished = false;
-    this.result = null; // 'win' | 'lose'
+    this.result = null; // 'win' | 'lose' | 'story'
     this.enemyTurnIndex = 0;
     this.damageDealt = 0;
     this.damageTaken = 0;
+    this.broken = false;
+    this.phase = 1;
+    this.breakCount = 0;
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
   }
 
@@ -90,7 +94,7 @@ export class Combat {
   }
 
   costOf(skillId) {
-    const skill = getSkill(skillId);
+    const skill = this.skillFor(skillId);
     const base = skill.cost || skill.time || this.weapon.speed || 50;
     const factor = skill.fixedCost ? 1 : this.timeFactorFor(skill.attr || this.weapon.attr);
     return Math.max(5, Math.round((base * factor) / 5) * 5);
@@ -110,9 +114,40 @@ export class Combat {
     return Math.max(1, Math.round(base) + attrDamageBonus(this.attrValue) + this.game.mods().dmgBonus + weak);
   }
 
-  /** 当前武器是否命中敌人弱点 */
+  /** 当前武器是否命中敌人弱点；崩解状态下所有攻击都算命中弱点。 */
   get weaknessBonus() {
+    if (this.broken) return true;
     return Boolean(this.enemy.weakness && this.weapon.damageType === this.enemy.weakness);
+  }
+
+  get breakThreshold() {
+    return this.enemy.breakThreshold != null ? this.enemy.breakThreshold : 0;
+  }
+
+  get canExecute() {
+    return this.broken && this.enemy.executable !== false;
+  }
+
+  get canPet() {
+    return Boolean(this.enemy.special);
+  }
+
+  /** 序章特殊行动 / 处决的伪技能。 */
+  skillFor(id) {
+    if (id === 'finish') {
+      return {
+        id: 'finish',
+        name: '处决',
+        en: 'FINISH',
+        kind: 'finish',
+        cost: Math.max(5, this.timeLeft),
+        desc: '稳态已经崩解。用尽这一回合剩下的时间，把它彻底送走。',
+      };
+    }
+    if (id === 'pet' && this.enemy.special) {
+      return { ...this.enemy.special, kind: 'special', fixedCost: true };
+    }
+    return getSkill(id);
   }
 
   /** 技能伤害拆解，给战斗界面显示。 */
@@ -152,29 +187,40 @@ export class Combat {
     return this.switchTargets.length > 0 && !this.queue.some((action) => action.skillId === 'switchWeapon');
   }
 
-  /** 当前武器可用的技能（含普通攻击、通用「准备动作」与特殊行动「切手技」） */
+  /** 当前武器可用的技能（含普通攻击、通用「准备动作」与特殊行动） */
   get actions() {
     const weapon = this.weapon;
     const ids = [weapon.basic, ...(weapon.skills || []), 'aim', 'switchWeapon'];
+    if (this.canPet) ids.push('pet');
+    if (this.canExecute) ids.push('finish');
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
+    const hasFinish = this.queue.some((action) => action.skillId === 'finish');
     return [...new Set(ids)].map((id) => {
-      const skill = getSkill(id);
+      const skill = this.skillFor(id);
       const breakdown = this.breakdownOf(skill);
       const isSwitch = id === 'switchWeapon';
+      const isPet = id === 'pet';
+      const isFinish = id === 'finish';
       return {
         ...skill,
-        cost: this.costOf(id),
+        cost: isFinish ? Math.max(5, this.timeLeft) : this.costOf(id),
         damage: breakdown.total,
         breakdown,
         switchTargets: isSwitch ? this.switchTargets : undefined,
+        sureHit: Boolean(skill.sureHit),
         disabledReason: isSwitch
           ? !this.switchTargets.length
             ? '背包里没有别的武器'
             : hasSwitch
               ? '本回合已经安排过切手技'
               : null
-          : null,
-        affordable: this.costOf(id) <= this.timeLeft && !(isSwitch && (!this.switchTargets.length || hasSwitch)),
+          : isFinish && hasFinish
+            ? '本回合已经安排过处决'
+            : null,
+        affordable:
+          !(isSwitch && (!this.switchTargets.length || hasSwitch)) &&
+          !(isFinish && hasFinish) &&
+          (isFinish || this.costOf(id) <= this.timeLeft),
       };
     });
   }
@@ -188,12 +234,14 @@ export class Combat {
   }
 
   addAction(skillId, weaponId = null) {
-    const skill = getSkill(skillId);
+    const skill = this.skillFor(skillId);
+    if (!skill) return false;
     const cost = this.costOf(skillId);
-    if (cost > this.timeLeft) return false;
+    if (skillId !== 'finish' && cost > this.timeLeft) return false;
 
     const hasSwitch = this.queue.some((action) => action.skillId === 'switchWeapon');
     if (hasSwitch) return false; // 切手技只能是最后一个
+    if (this.queue.some((action) => action.skillId === 'finish')) return false;
     if (skillId === 'switchWeapon') {
       const target = this.switchTargets.find((entry) => entry.id === weaponId);
       if (!target) return false;
@@ -232,7 +280,7 @@ export class Combat {
 
     for (const action of actions) {
       if (this.finished) break;
-      const skill = getSkill(action.skillId);
+      const skill = this.skillFor(action.skillId);
       this.playerAct(skill, action.cost, action);
     }
 
@@ -240,6 +288,16 @@ export class Combat {
   }
 
   playerAct(skill, cost, action = null) {
+    if (skill.kind === 'finish') {
+      this.performExecute();
+      return;
+    }
+
+    if (skill.kind === 'special') {
+      this.performSpecial(skill);
+      return;
+    }
+
     if (skill.kind === 'switch') {
       this.performSwitch(action && action.weaponId);
       return;
@@ -265,8 +323,51 @@ export class Combat {
     this.resolveAttack(skill);
   }
 
+  /** 抚摸一类特殊行动：用属性检定代替攻击。 */
+  performSpecial(skill) {
+    const attr = skill.attr || 'chr';
+    const target = Math.max(1, getAttr(this.state, attr) + this.game.mods().checkBonus - (this.enemy.pow || 0));
+    const die = this.game.rng.d(12);
+    const success = die <= target;
+    this.push(
+      success ? 'player' : 'miss',
+      `爱丽丝蹲下来，${skill.name === '抚摸' ? '像摸一只真的猫那样伸出手' : `试着${skill.name}`}。1d12 = ${die} / 需要 ≤ ${target}${success ? '' : '，没有成功'}。`,
+    );
+    if (!success) {
+      audio.sfx('miss');
+      return;
+    }
+    audio.sfx('weak');
+    if (this.broken) {
+      this.push('system', `${this.enemy.name}安静下来，自己走开了。`);
+      this.win();
+      return;
+    }
+    this.enterBreak(true);
+  }
+
+  /** 处决：稳态崩解后的最后一击。 */
+  performExecute() {
+    const weaponAttr = getAttr(this.state, this.weapon.attr);
+    const target = Math.max(1, 6 + this.state.level + Math.floor(weaponAttr / 2) - (this.enemy.pow || 0));
+    const die = this.game.rng.d(12);
+    if (die <= target) {
+      this.push('player', `爱丽丝把全身的重量压上去。1d12 = ${die} / 需要 ≤ ${target}。`);
+      this.push('system', `${this.enemy.name}的稳态彻底散了。`);
+      this.win();
+      return;
+    }
+    this.push('miss', `处决落空了。1d12 = ${die} / 需要 ≤ ${target}。`);
+    audio.sfx('miss');
+  }
+
   /** 用当前武器打出一次攻击（普通技能与切手技共用）。 */
   resolveAttack(skill) {
+    if (this.enemy.immunePhysical && !this.enemy.weakness) {
+      this.push('miss', `${skill.name}穿过了${this.enemy.name}，像穿过一团没有温度的雾。`);
+      audio.sfx('miss');
+      return;
+    }
     const { hit, chance, consumed } = this.rollHit();
     const name = skill.name;
 
@@ -305,7 +406,69 @@ export class Combat {
     this.push('player', `${name}命中（${chance}%），造成 ${total} 点伤害${hits.length > 1 ? `（${hits.length} 段）` : ''}${weakText}。`);
     if (this.game.log) this.game.logEvent('combat', `${name} → ${this.enemy.name} ${total} 伤害${weakText}`);
     audio.sfx(weak ? 'weak' : 'hit');
-    if (this.enemyHp <= 0) this.win();
+    this.checkBreak();
+  }
+
+  /** 稳态降到阈值以下就崩解；不同敌人有不同收场。 */
+  checkBreak(force = false) {
+    if (this.finished || this.broken) return;
+    if (this.enemyHp <= 0 && !this.enemy.regather) {
+      this.win();
+      return;
+    }
+    const threshold = this.enemy.maxHp * this.breakThreshold;
+    if (!force && (!threshold || this.enemyHp > threshold)) return;
+    this.enterBreak(force);
+  }
+
+  enterBreak(force = false) {
+    if (this.finished) return;
+    this.breakCount += 1;
+    audio.sfx('weak');
+    if (this.enemy.regather) {
+      this.phase += 1;
+      this.enemyHp = this.enemy.maxHp;
+      this.broken = false;
+      this.push('system', `${this.enemy.name}的稳态散了一半，又慢慢凝了回来。`);
+      if (this.phase === 2) {
+        this.push('enemy', '「不是说好要一直在一起吗。」');
+        const sanLoss = Math.min(5, Math.max(0, this.state.san - 1));
+        this.game.changeSan(-sanLoss);
+        this.push('enemy', `那句话直接落进心里——心 -${sanLoss}。`);
+        this.game.prologue.grantErosion();
+        if (this.game.dead) this.lose();
+      } else {
+        this.game.prologue.grantErosion();
+        this.finished = true;
+        this.result = 'story';
+        this.push('system', '你已经站不住了。走廊在眼前慢慢变暗。');
+        audio.sfx('defeat');
+      }
+      return;
+    }
+    if (this.enemy.onBreak === 'win') {
+      this.push('system', `${this.enemy.name}不再挡路。`);
+      this.win();
+      return;
+    }
+    if (this.enemy.onBreak === 'phase2' && this.enemy.phase2) {
+      const next = this.enemy.phase2;
+      this.enemy = { ...next };
+      this.enemyHp = next.maxHp;
+      this.enemyTurnIndex = 0;
+      this.phase = 2;
+      this.broken = false;
+      this.push('enemy', next.intro);
+      return;
+    }
+    if (this.enemy.onBreak === 'story') {
+      this.finished = true;
+      this.result = 'story';
+      this.push('system', `${this.enemy.name}停了下来。走廊里忽然很安静。`);
+      return;
+    }
+    this.broken = true;
+    this.push('system', `${this.enemy.name}的稳态崩解了。现在可以处决。`);
   }
 
   /** 切手技：把目标武器换上，并立刻用它普通攻击一次。 */
@@ -328,6 +491,11 @@ export class Combat {
   }
 
   enemyAct() {
+    if (this.broken) {
+      this.push('enemy', `${this.enemy.name}还在挣扎，暂时没能起身。`);
+      this.round += 1;
+      return;
+    }
     const pattern = this.enemy.pattern && this.enemy.pattern.length ? this.enemy.pattern : [{ type: 'hp', dmg: 2 }];
     const attack = pattern[this.enemyTurnIndex % pattern.length];
     this.enemyTurnIndex += 1;
@@ -362,6 +530,7 @@ export class Combat {
     }
 
     this.round += 1;
+    if (this.game.mode === 'prologue' && this.game.prologue) this.game.prologue.tickCards();
     if (this.round > 12) {
       this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
     }

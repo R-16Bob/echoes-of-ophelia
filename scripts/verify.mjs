@@ -340,6 +340,65 @@ ok('读档可以读取自动存档', autoGame.loadGame('auto') === true && autoG
 ok('剧情代码可调用自动存档接口', autoGame.autoSave('custom') === true && autoGame.getAutoSave().trigger === 'custom');
 ok('删除自动存档', autoGame.deleteSave('auto') === true && autoGame.getAutoSave() === null);
 
+// ── 序章：西馆的午后 ─────────────────────────────────────
+const pro = new Game();
+pro.startPrologue();
+ok('序章以对话开场', pro.mode === 'prologue' && pro.screen === 'pro-dialogue');
+ok('序章初始空手、心为满值', pro.state.equipment.weapon === 'fists' && pro.state.san === pro.maxSan);
+pro.prologue.skipDialogue();
+ok('序章开场后进入地图', pro.screen === 'pro-map');
+ok('序章开场获得主线线索', pro.state.pro.tasks.main.clues.includes('m_gate'));
+ok('序章任务进度可读', pro.prologue.taskProgress('main') === 1);
+pro.prologue.explore();
+ok('序章可以抽事件', pro.screen === 'pro-event' && Boolean(pro.prologue.event()));
+pro.prologue.choose(0);
+ok('序章事件进入结算', pro.screen === 'pro-outcome');
+const beforeProgress = pro.state.pro.progress;
+pro.prologue.continueOutcome();
+ok('序章结算推进探索度', pro.state.pro.progress > beforeProgress);
+
+pro.prologue.startBattle('cat');
+ok('序章进入战斗', pro.screen === 'combat' && pro.combat.enemy.id === 'cat');
+ok('黑猫拥有抚摸特殊行动', pro.combat.actions.some((a) => a.kind === 'special'));
+pro.rng.d = () => 1;
+pro.combat.addAction('pet', null);
+pro.combat.execute();
+ok('抚摸成功直接送走黑猫', pro.combat.result === 'win');
+pro.finishCombat();
+ok('序章战斗结束进入剧情', pro.screen === 'pro-dialogue');
+
+const proSave = new Game();
+proSave.startPrologue();
+proSave.prologue.skipDialogue();
+proSave.state.hp = 9;
+proSave.state.pro.progress = 33;
+ok('序章可以存档', proSave.saveGame(3) === true);
+proSave.state.hp = 15;
+ok('序章读档恢复状态', proSave.loadGame(3) === true && proSave.mode === 'prologue' && proSave.state.hp === 9 && proSave.state.pro.progress === 33);
+proSave.deleteSave(3);
+
+const flow = new Game(97531);
+flow.startPrologue();
+for (let step = 0; step < 200; step += 1) {
+  await Promise.resolve();
+  if (flow.screen === 'pro-ending') break;
+  if (flow.screen === 'pro-dialogue') flow.prologue.skipDialogue();
+  else if (flow.screen === 'pro-map') {
+    flow.state.pro.progress = Math.min(100, flow.state.pro.progress + 12);
+    flow.prologue.explore();
+  } else if (flow.screen === 'pro-event') flow.prologue.choose(0);
+  else if (flow.screen === 'pro-outcome') flow.prologue.continueOutcome();
+  else if (flow.screen === 'pro-cards') flow.prologue.chooseCard(flow.state.pro.cardChoices[0]);
+  else if (flow.screen === 'pro-shop') flow.prologue.leaveShop();
+  else if (flow.screen === 'combat') {
+    flow.combat.win();
+    flow.finishCombat();
+  } else break;
+}
+ok('序章可以完整通关', flow.screen === 'pro-ending' && flow.state.pro.progress === 100);
+ok('序章会自动获得球棒', flow.state.equipment.weapon === 'baton');
+ok('序章会记录支线线索', flow.prologue.taskProgress('club') > 0);
+
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 const failed = results.filter((r) => !r.pass).length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

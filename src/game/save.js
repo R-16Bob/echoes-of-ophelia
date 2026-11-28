@@ -1,7 +1,7 @@
 // 存档：三个手动档位，存在 localStorage。
 // 只保存「角色状态 + 探索度 + 当前事件」，战斗与临时浮层不入档。
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const SAVE_SLOTS = 3;
 export const SAVE_KEY = 'alice.saves.v1';
 export const AUTO_KEY = 'alice.autosave.v1';
@@ -30,7 +30,7 @@ export function readSaves() {
     const map = blankSaves();
     for (let i = 1; i <= SAVE_SLOTS; i += 1) {
       const entry = parsed && parsed[i];
-      if (entry && entry.state) map[i] = entry;
+      if (entry && entry.state && entry.version === SAVE_VERSION) map[i] = entry;
     }
     return map;
   } catch {
@@ -56,7 +56,7 @@ export function readAutoSave() {
     const raw = store.getItem(AUTO_KEY);
     if (!raw) return null;
     const entry = JSON.parse(raw);
-    return entry && entry.state ? entry : null;
+    return entry && entry.state && entry.version === SAVE_VERSION ? entry : null;
   } catch {
     return null;
   }

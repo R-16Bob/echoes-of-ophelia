@@ -26,6 +26,15 @@ export const PREVIEW_VIEWS = [
   'build',
   'testcombat',
   'testresult',
+  'prologue-dialogue',
+  'prologue-map',
+  'prologue-event',
+  'prologue-outcome',
+  'prologue-battle',
+  'prologue-cards',
+  'prologue-shop',
+  'prologue-tasks',
+  'prologue-ending',
 ];
 
 export function applyPreview(app) {
@@ -41,6 +50,10 @@ export function applyPreview(app) {
   if (view === 'title') return true;
   if (view === 'build') {
     app.openBuild();
+    return true;
+  }
+  if (view.startsWith('prologue-')) {
+    previewPrologue(app, view, params);
     return true;
   }
 
@@ -210,4 +223,65 @@ export function applyPreview(app) {
   if (params.get('log') === '1') app.logOpen = true;
   game.emit();
   return true;
+}
+
+function previewPrologue(app, view, params) {
+  const game = app.game;
+  game.startPrologue();
+  const pro = game.prologue;
+  if (view === 'prologue-dialogue') {
+    const line = Number(params.get('line') || 0);
+    if (line > 0) {
+      const pro = game.prologue;
+      pro.p.scene.index = Math.min(line, pro.sceneLength(pro.p.scene.id) - 1);
+      game.emit();
+    }
+    return;
+  }
+
+  pro.skipDialogue();
+  const p = game.state.pro;
+
+  switch (view) {
+    case 'prologue-map':
+      p.progress = Number(params.get('progress') || 18);
+      p.flags.cat = true;
+      p.flags.club = true;
+      p.flags.a2 = true;
+      pro.toMap();
+      break;
+    case 'prologue-event':
+      pro.explore();
+      break;
+    case 'prologue-outcome': {
+      pro.explore();
+      const choices = pro.event() ? pro.event().choices : [];
+      const checked = choices.findIndex((c) => c.check);
+      pro.choose(checked >= 0 ? checked : 0);
+      break;
+    }
+    case 'prologue-battle':
+      p.progress = 50;
+      pro.startBattle(params.get('enemy') || 'doll');
+      break;
+    case 'prologue-cards':
+      pro.offerCards(params.get('erosion') === '1');
+      break;
+    case 'prologue-shop':
+      p.phase = 'shop';
+      p.bgm = 'prologueShop';
+      game.setScreen('pro-shop');
+      break;
+    case 'prologue-tasks':
+      pro.addClue({ id: 'm_gate', task: 'main', title: '铁门上的刻痕', text: '七道刻痕，最后一道是今年春天。旁边刻着 O＋A。' });
+      pro.addClue({ id: 'c_club_note', task: 'club', title: '手工社的值日表', text: '五个名字被划掉了四个，只剩社长。' });
+      app.openPanel('tasks');
+      break;
+    case 'prologue-ending':
+      pro.finish();
+      break;
+    default:
+      return;
+  }
+  game.emit();
 }

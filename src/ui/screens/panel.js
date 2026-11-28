@@ -9,11 +9,13 @@ import { getTalent } from '../../data/talents.js';
 import { getCard } from '../../data/cards.js';
 import { CODEX_CATEGORIES, getCodexCategory } from '../../data/codex.js';
 import { formatSaveTime, formatPlayTime } from '../../game/save.js';
+import { prologueTasksPanel } from './prologue.js';
 
 export function panelFor(game, app, id) {
   if (id === 'settings') return settingsPanel(game, app);
   if (id === 'saves') return savePanel(game, app);
   if (id === 'codex') return codexPanel(game, app);
+  if (id === 'tasks' && game.mode === 'prologue') return prologueTasksPanel(game, app);
   if (id === 'tasks') return tasksPanel(game, app);
   if (!game.state) return null;
   if (id === 'character') return characterPanel(game, app);
@@ -189,8 +191,10 @@ export function characterPanel(game, app) {
               'div',
               { class: 'clues' },
               s.cards.map((entry) => {
-                const def = getCard(entry.id);
+                const def = entry.name ? entry : getCard(entry.id);
                 if (!def) return null;
+                const kindLabel = entry.kind === 'madness' ? '疯狂' : entry.kind === 'erosion' ? '侵蚀' : entry.kind === 'awakening' ? `觉醒 ${entry.rounds ? `${entry.rounds}回合` : ''}` : '美德';
+                const kindClass = entry.kind === 'madness' || entry.kind === 'erosion' ? 'tag--warn' : 'tag--talent';
                 return h(
                   'div',
                   { class: 'clue clue--hover tip-host' },
@@ -198,7 +202,7 @@ export function characterPanel(game, app) {
                     'div',
                     { class: 'clue__title' },
                     def.name,
-                    h('span', { class: `tag ${entry.kind === 'madness' ? 'tag--warn' : 'tag--talent'}` }, entry.kind === 'madness' ? '疯狂' : '美德'),
+                    h('span', { class: `tag ${kindClass}` }, kindLabel),
                   ),
                   h('div', { class: 'clue__text' }, def.text),
                   h(

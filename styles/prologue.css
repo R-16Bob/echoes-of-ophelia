@@ -1,0 +1,161 @@
+/* 序章「西馆的午后」专用界面 */
+
+/* ── HUD 补充 ─────────────────────────────── */
+.hud__right { display: flex; align-items: center; gap: 14px; }
+.pips--yearning { margin: 0; }
+.pips--yearning .pip { border-color: rgba(143, 224, 182, 0.4); }
+.pips--yearning .pip--on { background: #a9e3cd; box-shadow: 0 0 6px rgba(143, 224, 182, 0.55); }
+.bar--progress .bar__fill { background: linear-gradient(90deg, #5f8f7a, var(--mint)); }
+.rail__face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
+
+/* ── 对话 ─────────────────────────────────── */
+.dlg {
+  position: relative; height: 100vh; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #1a242b 0%, #0a0e12 55%, #05070a 100%);
+}
+.dlg__bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 18%, rgba(143, 224, 182, 0.08), transparent 60%),
+    linear-gradient(180deg, rgba(5, 7, 10, 0.2), rgba(5, 7, 10, 0.85));
+  pointer-events: none;
+}
+.dlg__top {
+  position: absolute; top: 22px; left: 30px; right: 30px; z-index: 3;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.dlg__chapter .chapter { margin: 0; }
+.dlg__tools { display: flex; gap: 8px; }
+.dlg__stage {
+  position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center;
+  gap: 4vw; padding: 0 4vw 230px; pointer-events: none;
+}
+.dlg__actor {
+  height: min(66vh, 660px); transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
+  opacity: 0.45; filter: saturate(0.6) brightness(0.65); transform: translateY(6px);
+}
+.dlg__actor img { height: 100%; width: auto; display: block; filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.6)); }
+.dlg__actor.is-speaking { opacity: 1; filter: saturate(1) brightness(1); transform: translateY(0); }
+.dlg__bar {
+  position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
+  width: min(980px, 92vw); z-index: 4;
+  padding: 20px 26px 16px;
+  background: rgba(6, 9, 13, 0.92);
+  border: 1px solid var(--line-2);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+.dlg__bar:hover { border-color: rgba(143, 224, 182, 0.35); }
+.dlg__name { font-size: 12px; letter-spacing: 0.22em; color: var(--mint); margin-bottom: 8px; }
+.dlg__name--a { color: #9fb8d8; }
+.dlg__name--o { color: #e8d2a6; }
+.dlg__text { font-family: var(--serif); font-size: 16.5px; line-height: 1.95; color: var(--text); min-height: 3.9em; }
+.dlg__foot { display: flex; justify-content: space-between; margin-top: 10px; font-size: 10.5px; letter-spacing: 0.1em; color: var(--text-faint); }
+.dlg__next { animation: dlgPulse 2.4s ease-in-out infinite; }
+@keyframes dlgPulse { 0%, 100% { opacity: 0.35; } 50% { opacity: 0.9; } }
+
+/* ── 地图 ─────────────────────────────────── */
+.progress--big { height: 8px; margin: 13px 0 8px; }
+.progress__marks { position: relative; height: 16px; margin-bottom: 14px; }
+.progress__marks span {
+  position: absolute; transform: translateX(-50%);
+  font-size: 9.5px; letter-spacing: 0.1em; color: var(--text-faint);
+}
+.progress__marks span::before {
+  content: ''; position: absolute; left: 50%; top: -8px; width: 1px; height: 5px; background: var(--line-2);
+}
+.tasks-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.tasks-strip__item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.015);
+  font-size: 11.5px;
+}
+.tasks-strip__item b { font-weight: 500; color: var(--text-dim); }
+.rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.room {
+  padding: 14px 16px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.012);
+  transition: border-color 0.2s ease;
+}
+.room--active { border-color: rgba(143, 224, 182, 0.55); background: rgba(143, 224, 182, 0.04); }
+.room--faint { opacity: 0.45; }
+.room__head { display: flex; justify-content: space-between; align-items: baseline; }
+.room__head b { font-family: var(--serif); font-size: 16px; font-weight: 500; }
+.room__head span { font-size: 9px; letter-spacing: 0.16em; color: var(--text-faint); }
+.room__desc { margin-top: 6px; font-size: 11.5px; line-height: 1.7; color: var(--text-faint); }
+.room__now { margin-top: 8px; font-size: 10px; letter-spacing: 0.16em; color: var(--mint); }
+
+/* ── 残响卡 ───────────────────────────────── */
+.cards-screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 30px; }
+.cards-screen__head { text-align: center; }
+.cards-screen__head h2 { font-family: var(--serif); font-size: 38px; letter-spacing: 0.2em; font-weight: 400; margin: 8px 0; }
+.cards-screen__head p { color: var(--text-faint); font-size: 12px; letter-spacing: 0.08em; }
+.cards-screen__grid { display: flex; gap: 22px; }
+.pcard {
+  width: 290px; min-height: 380px; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 22px 22px 26px;
+  background: linear-gradient(165deg, #0d141a, #070a0e);
+  border: 1px solid var(--line-2);
+  color: var(--text);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.pcard:hover { transform: translateY(-6px); box-shadow: 0 20px 46px rgba(0, 0, 0, 0.5); }
+.pcard--erosion { border-color: rgba(178, 58, 66, 0.55); }
+.pcard--awakening { border-color: rgba(143, 224, 182, 0.45); }
+.pcard__kind { font-size: 9.5px; letter-spacing: 0.2em; color: var(--text-faint); }
+.pcard--erosion .pcard__kind { color: #d98a8f; }
+.pcard--awakening .pcard__kind { color: var(--mint); }
+.pcard__name { font-family: var(--serif); font-size: 30px; letter-spacing: 0.1em; }
+.pcard__en { font-size: 9px; letter-spacing: 0.24em; color: var(--text-faint); }
+.pcard__text { font-family: var(--serif); font-size: 13px; line-height: 1.9; color: var(--text-dim); margin-top: auto; }
+.pcard__effect { padding-top: 12px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--mint); }
+
+/* ── 商店 ─────────────────────────────────── */
+.shop-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 13px 2px; border-bottom: 1px solid var(--line);
+}
+.shop-row__main { display: flex; flex-direction: column; gap: 4px; }
+.shop-row__main b { font-size: 13.5px; font-weight: 500; }
+.shop-row__side { display: flex; align-items: center; gap: 12px; }
+.shop-row__price { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+.shop-row--sold { opacity: 0.4; }
+
+/* ── 检定结果 ─────────────────────────────── */
+.check-result {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 4px 0 14px; padding: 10px 12px;
+  border-left: 2px solid var(--line-2); font-size: 12px; color: var(--text-dim);
+}
+.check-result b { letter-spacing: 0.16em; }
+.check-result--ok { border-color: var(--mint); }
+.check-result--ok b { color: var(--mint); }
+.check-result--fail { border-color: var(--blood); }
+.check-result--fail b { color: #d98a8f; }
+
+/* ── 任务 ─────────────────────────────────── */
+.task { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.task__head { display: flex; align-items: center; gap: 10px; }
+.task__head b { font-family: var(--serif); font-size: 17px; font-weight: 500; }
+.task__count { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--mint); }
+.task__clues { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.task__clue { display: flex; flex-direction: column; gap: 3px; padding-left: 10px; border-left: 1px solid var(--line-2); }
+.task__clue b { font-size: 12px; font-weight: 500; color: var(--text-dim); }
+.task__clue span { font-size: 11.5px; line-height: 1.7; color: var(--text-faint); }
+
+@media (max-width: 900px) {
+  .dlg__stage { padding-bottom: 250px; gap: 0; }
+  .dlg__actor { height: min(46vh, 420px); }
+  .dlg__actor--alice { transform: translateX(12px); }
+  .dlg__actor--ophelia { transform: translateX(-12px); }
+  .rooms { grid-template-columns: minmax(0, 1fr); }
+  .cards-screen__grid { flex-direction: column; }
+  .pcard { width: min(340px, 88vw); min-height: 0; }
+}
+
+@media (max-width: 560px) {
+  .dlg__text { font-size: 15px; }
+  .dlg__bar { padding: 15px 16px 12px; bottom: 14px; }
+  .dlg__stage { padding-bottom: 235px; }
+  .dlg__actor { height: 38vh; }
+}

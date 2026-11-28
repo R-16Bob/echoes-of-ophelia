@@ -23,9 +23,15 @@ export function titleScreen(game, app) {
         { class: 'title__menu' },
         h(
           'button',
-          { class: 'btn btn--primary btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.newGame() },
-          h('span', {}, '推 开 铁 门'),
-          h('span', { class: 'faint' }, 'NEW GAME'),
+          { class: 'btn btn--primary btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.startPrologue() },
+          h('span', {}, '序 章 · 西 馆 的 午 后'),
+          h('span', { class: 'faint' }, 'PROLOGUE'),
+        ),
+        h(
+          'button',
+          { class: 'btn btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.newGame() },
+          h('span', {}, '正 篇'),
+          h('span', { class: 'faint' }, 'ARCHIVE'),
         ),
         h(
           'button',
@@ -76,7 +82,7 @@ export function titleScreen(game, app) {
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.11'),
+        h('span', {}, 'DEMO 0.12'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),
@@ -102,7 +108,7 @@ export function prologueScreen(game, app) {
   return h(
     'div',
     { class: 'screen curtain' },
-    h('div', { class: 'curtain__art' }, h('img', { src: 'assets/images/title_bg.svg', alt: '' })),
+    h('div', { class: 'curtain__art' }, h('img', { src: 'assets/images/title_bg.png', alt: '' })),
     h(
       'div',
       { class: 'curtain__body fade-up' },
@@ -226,7 +232,7 @@ export function creditsScreen(game, app) {
           prose([
             '《残响学园》是一款以文字为主的跑团式生存恐怖游戏。',
             '小女孩爱丽丝来到三年前废弃的圣艾格尼丝女子学校，寻找失踪的好友奥菲莉亚。她要在这栋楼里活到天亮，然后带她一起离开。',
-            '本 DEMO 包含序章、三个可探索区域、两场首领战，以及跨周目保留的图鉴。天台、更多敌人、装备与结局仍在制作中。',
+            '本 DEMO 为「西馆的午后」序章：一段双人探索、一场分离、一场必败的幻影战。正篇（原 DEMO）仍可在标题菜单进入，作为归档内容保留。',
           ]),
           h('hr', { class: 'rule' }),
           h('div', { class: 'kicker' }, '插画位'),

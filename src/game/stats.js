@@ -62,7 +62,13 @@ export function collectMods(state) {
     if (def) addMods(mods, def.mods);
   }
   for (const id of state.talents) addMods(mods, getTalent(id).mods);
-  for (const entry of state.cards) addMods(mods, getCard(entry.id).mods);
+  for (const entry of state.cards) {
+    if (entry && entry.mods) addMods(mods, entry.mods);
+    else {
+      const def = getCard(entry.id);
+      if (def) addMods(mods, def.mods);
+    }
+  }
 
   return mods;
 }

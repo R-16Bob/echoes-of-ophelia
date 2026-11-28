@@ -2,19 +2,22 @@
 
 import { h } from '../dom.js';
 import { art, hud, chapter, bar, hoverTip } from '../common.js';
+import { prologueHud } from './prologue.js';
 import { TURN_TIME } from '../../game/combat.js';
 import { modText, DAMAGE_TYPES } from '../../data/equipment.js';
+import { ATTR_NAME } from '../../game/stats.js';
 
 export function combatScreen(game, app) {
   const combat = game.combat;
   if (!combat) return h('div', {});
+  const prologueMode = game.mode === 'prologue';
   const enemy = combat.enemy;
   const finished = combat.finished;
   const basic = combat.actions[0] || null;
   return h(
     'div',
     { class: 'screen' },
-    hud(game),
+    prologueMode ? prologueHud(game) : hud(game),
     h(
       'div',
       { class: 'stage stage--full' },
@@ -42,7 +45,7 @@ export function combatScreen(game, app) {
                   'div',
                   { class: 'enemy__stats' },
                   h('span', {}, 'POW ', h('b', {}, String(enemy.pow))),
-                  h('span', {}, 'HP ', h('b', {}, `${combat.enemyHp} / ${enemy.maxHp}`)),
+                  h('span', {}, prologueMode ? '稳态 ' : 'HP ', h('b', {}, `${combat.enemyHp} / ${enemy.maxHp}`)),
                   enemy.weakness
                     ? h(
                         'span',
@@ -119,8 +122,8 @@ export function combatScreen(game, app) {
               h(
                 'div',
                 { class: 'battle-bars' },
-                bar('hp', game.state.hp, game.maxHp, { label: '爱丽丝 · HP' }),
-                bar('san', game.state.san, game.maxSan, { label: '爱丽丝 · SAN' }),
+                bar('hp', game.state.hp, game.maxHp, { label: prologueMode ? '爱丽丝 · 体力' : '爱丽丝 · HP' }),
+                bar('san', game.state.san, game.maxSan, { label: prologueMode ? '爱丽丝 · 心' : '爱丽丝 · SAN' }),
                 h('div', { class: 'stat-line' }, h('span', {}, '武器'), h('b', {}, `${combat.weapon.name} · ${DAMAGE_TYPES[combat.weapon.damageType]?.name || '—'}`)),
                 h('div', { class: 'stat-line' }, h('span', {}, '伤害加成'), h('b', {}, `+${game.mods().dmgBonus}`)),
                 h(
@@ -257,12 +260,16 @@ function actionBody(game, combat, app) {
             },
             action.kind === 'switch'
               ? action.disabledReason || '切换武器并立即普攻 · 最后行动'
-              : action.sureHit
-                ? '下一次攻击必定命中'
-                : action.kind === 'buff'
-                  ? `命中 +${action.hitBonus || 0}% · 可叠加`
-                  : `伤害 ${action.damage}`,
-            action.kind === 'switch' || action.kind === 'buff'
+              : action.kind === 'special'
+                ? `${ATTR_NAME[action.attr] || action.attr} 检定 · 成功可安抚`
+                : action.kind === 'finish'
+                  ? '处决 · 无视剩余时间'
+                  : action.sureHit
+                    ? '下一次攻击必定命中'
+                    : action.kind === 'buff'
+                      ? `命中 +${action.hitBonus || 0}% · 可叠加`
+                      : `伤害 ${action.damage}`,
+            action.kind === 'switch' || action.kind === 'buff' || action.kind === 'special' || action.kind === 'finish'
               ? ''
               : `（${action.breakdown.weaponBase}+${action.breakdown.attr}+${action.breakdown.gear}${action.breakdown.weak ? `+${action.breakdown.weak}` : ''}）`,
             action.execute ? ` · 处决 <${Math.round(action.execute.threshold * 100)}%` : '',
@@ -377,12 +384,18 @@ function actionBody(game, combat, app) {
 
 function finishBody(game, combat) {
   const win = combat.victory;
+  const story = combat.result === 'story';
+  const text = story
+    ? '你听见自己的呼吸变得很轻。走廊在眼前慢慢变暗，可那句话还留在原处。'
+    : win
+      ? combat.enemy.defeat || '它不再动了。'
+      : '爱丽丝再也没能站起来。';
   return [
     h(
       'div',
-      { class: `outcome ${win ? '' : 'outcome--fail'}`.trim() },
-      h('div', { class: 'outcome__roll' }, h('b', {}, win ? '战斗胜利' : '战斗失败')),
-      h('div', { class: 'prose' }, h('p', {}, win ? combat.enemy.defeat || '它不再动了。' : '爱丽丝再也没能站起来。')),
+      { class: `outcome ${win || story ? '' : 'outcome--fail'}`.trim() },
+      h('div', { class: 'outcome__roll' }, h('b', {}, story ? '画面暗了下去' : win ? '战斗胜利' : '战斗失败')),
+      h('div', { class: 'prose' }, h('p', {}, text)),
     ),
     h(
       'div',
@@ -390,7 +403,7 @@ function finishBody(game, combat) {
       h(
         'button',
         { class: 'btn btn--primary', onclick: () => game.finishCombat() },
-        win ? '收起武器' : '……',
+        story ? '睁开眼睛' : win ? '收起武器' : '……',
       ),
     ),
   ];

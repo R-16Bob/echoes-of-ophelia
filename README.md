@@ -28,7 +28,7 @@ node server.mjs --port 5000
 
 ```powershell
 npm test              # 先跑规则断言，再跑 6 局自动试玩
-npm run verify        # 只跑规则断言（49 项）
+npm run verify        # 只跑规则断言（125 项）
 npm run sim -- 20     # 指定自动试玩局数
 ```
 
@@ -41,7 +41,15 @@ npm run sim -- 20     # 指定自动试玩局数
 | 参数 | 界面 |
 | --- | --- |
 | `?dev=title` | 标题 |
-| `?dev=prologue&page=2` | 序章第 3 页 |
+| `?dev=prologue&page=2` | 正篇归档的旧序章第 3 页 |
+| `?dev=prologue-dialogue&line=3` | 新序章对话（可指定行） |
+| `?dev=prologue-map&progress=18` | 西馆地图 |
+| `?dev=prologue-event` / `prologue-outcome` | 序章事件 / 结算 |
+| `?dev=prologue-battle&enemy=cat` | 序章战斗（cat / doll / firstwork / phantom） |
+| `?dev=prologue-cards&erosion=1` | 残响二选一（强制侵蚀） |
+| `?dev=prologue-shop` | 保健室贩卖机 |
+| `?dev=prologue-tasks` | 序章任务面板 |
+| `?dev=prologue-ending` | 序章 ED |
 | `?dev=map` | 校园地图 |
 | `?dev=explore` | 区域探索 |
 | `?dev=event&id=hall_mirror` | 指定事件卡 |
@@ -285,6 +293,22 @@ OurGame/
 4. **顶栏修正**：移除顶栏硬币（侧栏角色信息已经显示），HP / SAN / XP 恢复三等分同一行，齿轮仍在最右侧。
 
 平衡基线（v0.11）：`npm run verify` 108/108；`npm test` 6 局 4–6 局到达结局、0 卡死。
+
+---
+
+## v0.12 新序章「西馆的午后」
+
+原 DEMO 更名为「正篇」并在标题菜单保留为归档内容；标题第一项进入新的序章 DEMO，两者共用系统、存档版本升到 2（旧档作废）。
+
+1. **双人 → 独自**：约四分之三流程与奥菲莉亚同行，25% 进度前在保健室拿到球棒；50% 时「最初之作」的剧情战斗后两人分开，进入独自探索（BGM 切到 piano21）。
+2. **新的战斗规则**：敌人有「稳态」阈值；打空稳态会崩解，可处决。黑猫物理免疫，只能用 CHAR「抚摸」送走；人偶崩解后可处决；幻影崩解后回满并进入第二阶段，第二次崩解直接进入剧情。
+3. **残响（抽 2 选 1）**：思念分为蓝 / 红，攒满 5 点触发；侵蚀卡常驻、觉醒卡持续 3 回合（事件与战斗回合都会递减）。
+4. **任务**：主线「两个人的回忆」（5 条）、支线「手工社的成员们」（5 条）；线索按任务分类，首次进入保健室解锁支线，侧栏「任务」随时查看进度。
+5. **对话组件**：全屏双立绘 + 底部文本框，点击推进、右上角跳过；旁白第二人称、对话第一人称。立绘使用 `alice_CA_0.png` / `ophelia_CA_0.png`。
+6. **BGM 映射**：探索 healing02、普通战斗 piano22、贩卖机 healing15、温馨 / 回忆 healing10、独处 piano21、强敌 piano32、ED neorock46。
+7. **调试**：`?dev=prologue-*` 可直接查看对话、地图、事件、残响、商店、任务、战斗、ED；`verify` 的 125 项里包含序章初始状态、任务、战斗、存档与完整通关。
+
+平衡基线（v0.12）：`npm run verify` 125/125；`npm test` 正篇 2–6 局均能到达结局、0 卡死；序章完整流程可通关。
 
 ---
 

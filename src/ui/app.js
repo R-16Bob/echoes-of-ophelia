@@ -11,6 +11,16 @@ import { gameOverScreen, endingScreen } from './screens/end.js';
 import { panelFor } from './screens/panel.js';
 import { buildScreen } from './screens/build.js';
 import { testResultScreen } from './screens/test.js';
+import {
+  prologueDialogueScreen,
+  prologueMapScreen,
+  prologueEventScreen,
+  prologueOutcomeScreen,
+  prologueCardsScreen,
+  prologueShopScreen,
+  prologueEndingScreen,
+  prologueGameOverScreen,
+} from './screens/prologue.js';
 import { modalsOverlay } from './modals.js';
 import { logDrawer, logToggle, showLog } from './log.js';
 import { audio } from '../audio/index.js';
@@ -132,6 +142,22 @@ export class App {
         return titleScreen(game, this);
       case 'prologue':
         return prologueScreen(game, this);
+      case 'pro-dialogue':
+        return prologueDialogueScreen(game, this);
+      case 'pro-map':
+        return prologueMapScreen(game, this);
+      case 'pro-event':
+        return prologueEventScreen(game, this);
+      case 'pro-outcome':
+        return prologueOutcomeScreen(game, this);
+      case 'pro-cards':
+        return prologueCardsScreen(game, this);
+      case 'pro-shop':
+        return prologueShopScreen(game, this);
+      case 'pro-ending':
+        return prologueEndingScreen(game, this);
+      case 'pro-gameover':
+        return prologueGameOverScreen(game, this);
       case 'map':
         return mapScreen(game, this);
       case 'explore':
@@ -176,7 +202,10 @@ export class App {
     }
 
     this.root.append(this.baseScreen());
-    this.audio.sync(game, bgmEventFor(game));
+    const bgm = game.mode === 'prologue' && game.state && game.state.pro
+      ? game.state.pro.bgm || 'prologueExplore'
+      : bgmEventFor(game);
+    this.audio.sync(game, bgm);
 
     if (showLog(game)) {
       this.root.append(logToggle(game, this));

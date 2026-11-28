@@ -392,3 +392,67 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 - **天台未开放**：数据与解锁条件已就位（旧校徽钥匙），事件待写。
 - **战斗没有敌方技能组**：目前是固定的 HP/SAN 循环 pattern，够用且好调。
 - **美术半正式**：标题、爱丽丝、奥菲莉亚已换成正式图，其余插图仍是占位 SVG，方便之后整批替换。
+
+---
+
+## 9. 序章「西馆的午后」（v0.12）
+
+序章与正篇共用引擎，但流程由独立的 `Prologue` 控制器驱动：`Game.mode` 为 `'main' | 'prologue'`，`Game.prologue` 持有序章状态，所有进度存在 `state.pro` 里，因此存档只是一段普通 JSON。
+
+### 9.1 状态与阶段
+
+`state.pro` 关键字段：
+
+| 字段 | 说明 |
+| --- | --- |
+| `phase` | `dialogue / map / event / outcome / shop / battle / cards / ending / gameover` |
+| `scene` | 当前剧情场景与行号 |
+| `progress` | 西馆探索度 0–100 |
+| `duo` | 双人态 / 独自态 |
+| `tasks` | `{ main: { unlocked, clues[] }, club: { unlocked, clues[] } }` |
+| `yearning` | 思念计数与颜色；满 5 抽残响 |
+| `flags` | 一次性剧情/战斗标记 |
+| `decks` | 双人 / 独自的事件池 |
+| `eventId` `outcome` `cardChoices` `shopStock` | 当前界面数据 |
+| `bgm` | 当前场景曲目（`AUDIO_EVENTS` 的 id） |
+
+阶段推进：
+
+1. `a1_gate` 对话 → 地图；
+2. 探索事件累计到 **10%** 触发黑猫教学战，**20%** 触发手工社门口剧情，**25%** 进入保健室（安全屋 + 贩卖机，拿到球棒）；
+3. **32%** 人偶战，**50%** 「最初之作」剧情战，两人分开，转独自态；
+4. 独自态 **75%** 回忆场景，**100%** 幻影战（必败），进入 ED。
+
+`a3_after` 之后接 `a4_alone`；`finishScene()` 的 `next` 可以是任意场景 id 或 `map`。
+
+### 9.2 数据表
+
+| 路径 | 内容 |
+| --- | --- |
+| `src/data/prologue/script.js` | 场景、旁白/对话、BGM、下一节点 |
+| `src/data/prologue/events.js` | 双人 / 独自事件卡与 effects |
+| `src/data/prologue/enemies.js` | `breakThreshold` / `special` / `onBreak` / `regather` / `phase2` |
+| `src/data/prologue/cards.js` | 侵蚀卡（常驻）与觉醒卡（回合数） |
+| `src/data/prologue/meta.js` | 任务目标、剧情线索、贩卖机库存、初始配置 |
+
+事件 `effects` 支持 `hp / san / coins / candy / item / clue / task`；`task: 'club'` 会推进支线。
+
+### 9.3 战斗差异
+
+- **稳态**：敌人 HP 显示为「稳态」。`breakThreshold` 为 0 时沿用正篇的 HP 归零胜利；序章敌人显式给出阈值。
+- **崩解与处决**：HP 低于阈值时进入崩解；`executable` 的敌人可用 `finish` 处决（D12 ≤ 6 + 等级 + 属性/2 − POW）。
+- **特殊行动**：`special` 技能不造成伤害，按属性检定；黑猫的 `抚摸` 成功即送走。
+- **再凝聚**：幻影第一次崩解回满并进入二阶段，固定扣心并强制给一张侵蚀；第二次崩解直接进入剧情，不判胜负。
+- **物理免疫**：`immunePhysical` 且无弱点时，普通攻击只显示落空。
+- **双人兜底**：双人态 HP 归零停在 1、心归零停在 2，并写日志。
+
+### 9.4 残响与任务
+
+- 每次事件结算积思念：受伤加红，否则蓝；满 5 点进入 `cards`，从「觉醒 / 侵蚀」两类中各抽一张二选一。觉醒卡持续 3 回合，事件与战斗回合都会递减。
+- 任务进度来自线索：`addClue()` 会同时写入对应任务；主线 5 条、支线 5 条，首次在保健室解锁支线。
+
+### 9.5 存档与调试
+
+- 存档版本升到 **2**，旧档自动作废；`buildSaveEntry()` 会写 `mode` 与 `state.pro.progress`，读档时 `Prologue.restore()` 恢复阶段与界面。
+- 序章允许存档的界面：`map / event / outcome / shop`；战斗、残局、ED 不允许。
+- `?dev=prologue-dialogue&line=N`、`prologue-map&progress=18`、`prologue-event`、`prologue-outcome`、`prologue-battle&enemy=cat`、`prologue-cards&erosion=1`、`prologue-shop`、`prologue-tasks`、`prologue-ending` 可直接检查各个界面。
