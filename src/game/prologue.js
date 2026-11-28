@@ -329,8 +329,6 @@ export class Prologue {
     const branch = ok ? choice.success || choice : choice.fail || choice;
     const effects = branch.effects || {};
     this.game.logEvent('choice', `选择「${choice.label}」`);
-    const hurt = (effects.hp || 0) < 0 || (effects.san || 0) < 0;
-    this.gainYearning(!ok || hurt ? 'red' : 'blue', 1);
     const lines = this.applyEffects(effects);
     const text = branch.text || choice.text || '';
     this.p.outcome = {
@@ -352,8 +350,9 @@ export class Prologue {
       lines.push(`HP ${effects.hp > 0 ? '+' : ''}${effects.hp}`);
     }
     if (typeof effects.san === 'number') {
-      this.game.changeSan(effects.san);
-      lines.push(`心 ${effects.san > 0 ? '+' : ''}${effects.san}`);
+      const san = effects.san < 0 ? Math.max(-3, effects.san) : effects.san;
+      this.game.changeSan(san);
+      lines.push(`心 ${san > 0 ? '+' : ''}${san}`);
     }
     if (typeof effects.coins === 'number') {
       this.game.addCoins(effects.coins);
@@ -390,6 +389,7 @@ export class Prologue {
     p.outcome = null;
     p.phase = 'map';
     if (p.yearning.count >= 5) {
+      p.cardsResume = null;
       this.offerCards();
       return;
     }
@@ -410,6 +410,15 @@ export class Prologue {
       y.red -= 1;
       y.blue += 1;
     }
+  }
+
+  /** 战斗回合结束时调用；满 5 点立刻抽残响，抽完回到战斗。 */
+  checkYearning() {
+    if (!this.p || this.p.yearning.count < 5) return false;
+    if (this.p.phase !== 'combat') return false;
+    this.p.cardsResume = 'combat';
+    this.offerCards();
+    return true;
   }
 
   offerCards(forcedErosion = false) {
@@ -441,6 +450,12 @@ export class Prologue {
     y.red = 0;
     y.blue = 0;
     this.p.cardChoices = [];
+    if (this.p.cardsResume === 'combat') {
+      this.p.cardsResume = null;
+      this.p.phase = 'combat';
+      this.game.setScreen('combat');
+      return;
+    }
     this.p.phase = 'map';
     if (this.p.afterCards) {
       const next = this.p.afterCards;
@@ -633,6 +648,7 @@ export class Prologue {
         break;
     }
     if (this.p.yearning.count >= 5) {
+      this.p.cardsResume = null;
       this.p.afterCards = next;
       this.offerCards();
       return;

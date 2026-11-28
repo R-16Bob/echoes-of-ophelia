@@ -261,6 +261,11 @@ function previewPrologue(app, view, params) {
         p.yearning.count = p.yearning.red + p.yearning.blue;
       }
       pro.toMap();
+      if (params.has('log')) {
+        game.logEvent('event', '事件「裁缝台」');
+        game.logEvent('choice', '选择「顺着线头找」');
+        game.logEvent('combat', '遭遇「手工社的人偶」');
+      }
       break;
     case 'prologue-event':
       pro.explore();
@@ -295,5 +300,6 @@ function previewPrologue(app, view, params) {
     default:
       return;
   }
+  if (params.get('log') === '1') app.logOpen = true;
   game.emit();
 }

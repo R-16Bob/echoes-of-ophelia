@@ -476,7 +476,6 @@ export class Combat {
         this.push('enemy', '「不是说好要一直在一起吗。」');
         const sanLoss = Math.min(5, Math.max(0, this.state.san - 1));
         this.game.changeSan(-sanLoss);
-        if (this.game.prologue) this.game.prologue.gainYearning('red', 1);
         this.push('enemy', `那句话直接落进心里——心 -${sanLoss}。`);
         this.game.prologue.grantErosion();
         if (this.game.dead) this.lose();
@@ -564,9 +563,6 @@ export class Combat {
     } else {
       const dmg = Math.max(0, value - this.game.mods().dmgTaken);
       this.game.changeSan(-dmg);
-      if (dmg > 0 && this.game.mode === 'prologue' && this.game.prologue) {
-        this.game.prologue.gainYearning('red', 1);
-      }
       this.damageTaken += dmg;
       this.push('enemy', `${this.enemy.name}发出一种不属于人的声音——SAN -${dmg}。`);
       if (this.game.log) this.game.logEvent('damage', `${this.enemy.name} → SAN -${dmg}`);
@@ -585,6 +581,9 @@ export class Combat {
     this.round += 1;
     if (this.round > 12) {
       this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
+    }
+    if (this.game.mode === 'prologue' && this.game.prologue) {
+      this.game.prologue.checkYearning();
     }
   }
 

@@ -405,6 +405,25 @@ ok('战斗集满思念会抽残响', cardFight.screen === 'pro-cards' && cardFig
 cardFight.prologue.chooseCard(cardFight.state.pro.cardChoices[0]);
 ok('抽完残响回到战斗后的剧情', cardFight.screen === 'pro-dialogue' && cardFight.state.pro.scene.id === 'b1_after');
 
+const midFight = new Game(8642);
+midFight.startPrologue();
+midFight.prologue.skipDialogue();
+midFight.prologue.startBattle('cat');
+midFight.prologue.gainYearning('red', 5);
+midFight.combat.enemyAct();
+ok('敌人行动结束时思念满 5 立刻抽残响', midFight.screen === 'pro-cards');
+midFight.prologue.chooseCard(midFight.state.pro.cardChoices[0]);
+ok('战斗中抽完残响立刻回到同一场战斗', midFight.screen === 'combat' && midFight.combat && midFight.state.pro.phase === 'combat');
+
+const capSan = new Game(9753);
+capSan.startPrologue();
+capSan.prologue.skipDialogue();
+capSan.state.san = 20;
+capSan.state.pro.yearning = { red: 0, blue: 0, count: 0 };
+capSan.prologue.applyEffects({ san: -4 });
+ok('事件心伤害封顶 3 点', capSan.state.san === 17);
+ok('思念点数等于实际心伤害', capSan.state.pro.yearning.red === 3 && capSan.state.pro.yearning.count === 3);
+
 const { showLog } = await import('../src/ui/log.js');
 ok('序章地图显示事件日志', showLog({ screen: 'pro-map', state: {} }) === true);
 

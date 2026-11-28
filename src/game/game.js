@@ -564,6 +564,7 @@ export class Game {
     s.san = clamp(s.san + delta, 0, this.maxSan);
     const diff = s.san - before;
     if (diff !== 0) this.logEvent(diff < 0 ? 'damage' : 'heal', `SAN ${diff > 0 ? '+' : ''}${diff}（${s.san} / ${this.maxSan}）`);
+    if (diff < 0 && this.mode === 'prologue' && this.prologue) this.prologue.gainYearning('red', -diff);
     if (diff > 0 && this.mode === 'prologue' && this.prologue) this.prologue.sootheYearning();
     if (s.san <= 0 && this.mode === 'prologue' && this.state.pro && this.state.pro.duo) {
       s.san = 2;

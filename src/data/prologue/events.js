@@ -407,7 +407,7 @@ export const ALONE_EVENTS = {
         },
         fail: {
           text: '你看了太久。镜子里的人开始对你笑，而你没有笑。',
-          effects: { san: -4 },
+          effects: { san: -3 },
         },
       },
       {
