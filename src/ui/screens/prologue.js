@@ -8,6 +8,7 @@ import { artOf } from '../../data/art.js';
 import { ATTRS, ATTR_NAME } from '../../game/stats.js';
 import { getPrologueCard } from '../../data/prologue/cards.js';
 import { PROLOGUE_TASKS, TASK_LABELS } from '../../data/prologue/meta.js';
+import { resolveClue } from '../../data/clues.js';
 import { ITEMS } from '../../data/equipment.js';
 
 const TASK_ORDER = ['main', 'club'];
@@ -632,8 +633,8 @@ export function prologueEndingScreen(game, app) {
             h('span', { class: 'delta' }, `探索度 ${pro.progress}%`),
             h('span', { class: 'delta' }, `体力 ${state.hp} / ${game.maxHp}`),
             h('span', { class: 'delta' }, `心 ${state.san} / ${game.maxSan}`),
-            h('span', { class: 'delta delta--up' }, `主线 ${pro.tasks.main.clues.length} / ${pro.taskGoal('main')}`),
-            h('span', { class: 'delta delta--up' }, `支线 ${pro.tasks.club.clues.length} / ${pro.taskGoal('club')}`),
+            h('span', { class: 'delta delta--up' }, `主线 ${pro.tasks.main.clues.length} / 10`),
+            h('span', { class: 'delta delta--up' }, `支线 ${pro.tasks.club.clues.length} / 5`),
           ),
           h(
             'div',
@@ -684,7 +685,7 @@ export function prologueTasksPanel(game, app) {
       const def = PROLOGUE_TASKS[id];
       const data = pro.tasks[id];
       if (!data || !data.unlocked) return null;
-      const clues = game.state.clues.filter((clue) => clue.task === id);
+      const clues = game.state.clues.map(resolveClue).filter((clue) => clue && clue.task === id);
       return h(
         'div',
         { class: 'task' },

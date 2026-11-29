@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.12`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本）
+- 版本：`0.13.13`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -20,7 +20,7 @@ node server.mjs          # 或双击 start-game.bat
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 213/213
+npm run verify           # 规则断言，当前 219/219
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
 npm run build:site       # 打包 dist/，用于静态托管
@@ -72,8 +72,9 @@ main.js
 | `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED 与 after 场景 |
 | `src/data/prologue/events.js` | 随机事件 `DUO_EVENTS`（13 张）、`ALONE_EVENTS`（6 张）、`getPrologueEvent(id)` |
 | `src/data/prologue/enemies.js` | `PROLOGUE_ENEMIES`、`getPrologueEnemy(id)`；cat/doll/firstwork(+crawler phase2)/phantom |
-| `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（6，含 `encouragement`）、`makeCardInstance` |
+| `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（8，含 `encouragement`）、`makeCardInstance`（只返回 id + 运行时计数） |
 | `src/data/prologue/meta.js` | 任务 `PROLOGUE_TASKS`、固定线索 `STORY_CLUES`、商店 `PROLOGUE_SHOP_STOCK`、固定剧情卡 `PROLOGUE_MILESTONES`、初始配置 `PROLOGUE_START` |
+| `src/data/clues.js` | 线索定义 registry：汇总 `STORY_CLUES` 与正篇/序章事件里的 `clue`，导出 `getClueDef(id)` / `resolveClue(entry)` |
 
 ### 控制器与引擎
 
@@ -82,9 +83,9 @@ main.js
 | `src/game/prologue.js` | 序章全部流程：对话、地图、探索、事件、检定、思念、残响、任务、商店、战斗路由、ED、存档载荷 |
 | `src/game/game.js` | `mode`、`startPrologue()`、存档、`changeHp/changeSan` 的双人兜底、`finishCombat` 序章分支、死亡页分支 |
 | `src/game/combat.js` | 通用战斗；序章扩展：稳态/崩解、处决、抚摸、抔杯、切手技、幻影再凝聚、战斗内抽残响 |
-| `src/game/stats.js` | 属性/装备/卡牌修正汇总；`sanRegen`；序章卡实例 |
+| `src/game/stats.js` | 属性/装备/卡牌修正汇总；`sanRegen`；按 id 解析序章卡定义 |
 | `src/game/checks.js` | 1d12 检定；`rollCheck(rng,state,attr,diff,bonus)` |
-| `src/game/save.js` | `SAVE_VERSION = 2`、三档、自动档 |
+| `src/game/save.js` | `SAVE_VERSION = 2`、三档、自动档、导出/导入备份包 |
 
 ### 界面
 
@@ -362,7 +363,9 @@ a1_gate: {
 - 序章自动存档点：
   - 离开商店（拿到球棒后）；
   - 遇袭战后（`firstwork` 后）。
-- 存档内容包含整个 `state`（含 `state.pro`）、RNG、`event/safe`；读档恢复 `mode/screen/phase`。
+- 存档内容：`state`（含 `state.pro`）、RNG、`event/safe`；读档恢复 `mode/screen/phase`。
+- 静态内容只存 id：`state.cards` 只保留 `{ id, rounds?, battles? }`，名称/文本/修正按 `getPrologueCard(id)` / `getCard(id)` 取；`state.clues` 只保留 `{ id }`，标题/正文/任务归属按 `getClueDef(id)` 取；`state.pro.shopStock` 只保留 `{ id, sold }`，读档时用 `PROLOGUE_SHOP_STOCK` 补回价格与文案。`buildSaveEntry()` 里的 `leanState()` 会同时压掉旧档里的全量字段。
+- 旧档兼容：旧存档里的完整 card/clue 字段会被忽略，仍按 id 应用当前定义；`SAVE_VERSION` 不因这次精简而升级。
 - 标题「继续游戏」取手动档与自动档中最新的一档。
 - 标题界面有「导出存档 / 导入存档」：导出把三个手动档 + 自动档写成一个 JSON 备份包（`echoes-of-ophelia.save-bundle`，带 `saveVersion`）；导入会校验包格式与版本，覆盖当前浏览器里的手动档与自动档，已有存档时二次确认。
 - `localStorage` 按源隔离：换域名、换端口或换协议都会看不到旧档；备份包是跨浏览器、跨设备搬运存档的唯一方式。线上部署必须固定正式域名，不要用每次发布都会变的预览域名。
@@ -454,7 +457,7 @@ a1_gate: {
 
 ### 验证覆盖
 
-`scripts/verify.mjs` 目前 213 项，关键分组：
+`scripts/verify.mjs` 目前 219 项，关键分组：
 
 - 序章开场：对话、空手、满心、无专长/饰品。
 - 跳过 A1 → 地图、任务 0/10、无初始主线线索。
@@ -486,6 +489,8 @@ a1_gate: {
 - 打包：`npm run build:site` 生成的 `dist/` 只含运行文件，并带 `_headers`。
 - 旧专长机制：直觉失败叠 +1/+2、倔强每场第一次留 1 HP、清醒的间隙每场第一次心伤 -1。
 - 序章存档/读档、模式恢复。
+- 存档只存 id：卡牌只留 `{id, rounds?, battles?}`、线索只留 `{id}`、商店只留 `{id, sold}`；旧档全量字段会被 `leanState()` 压掉。
+- 读档按 id 补回商店价格/文案；线索面板按当前定义显示标题/正文。
 - 固定种子完整通关：球棒、支线线索、ED。
 - 序章地图事件日志可见。
 
@@ -623,4 +628,4 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 
 ---
 
-*最后更新：v0.13.12（`bb94d5c`）。下一任如果只改一件事：先补事件和美术，别再动结算公式。*
+*最后更新：v0.13.13（`64873b2`）。下一任如果只改一件事：先补事件和美术，别再动结算公式。*

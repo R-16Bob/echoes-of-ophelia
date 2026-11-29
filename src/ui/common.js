@@ -108,7 +108,7 @@ export function rail(game, app) {
       { class: 'rail__portrait' },
       art('alice', { ratio: 'portrait' }),
       h('div', { class: 'rail__name' }, h('b', {}, '爱丽丝'), h('span', {}, `LV.${state.level}`)),
-      h('div', { class: 'rail__sub' }, `硬币 ${state.coins} · 线索 ${state.clues.length} · 疯狂 ${state.cards.filter((c) => c.kind === 'madness').length}`),
+      h('div', { class: 'rail__sub' }, `硬币 ${state.coins} · 线索 ${state.clues.length} · 疯狂 ${state.cards.filter((c) => getCard(c.id)?.kind === 'madness').length}`),
     ),
     h(
       'div',

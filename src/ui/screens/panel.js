@@ -7,6 +7,8 @@ import { SLOT_LABEL, DAMAGE_TYPES, modText, getEquip, ITEMS } from '../../data/e
 import { getSkill, UNIVERSAL_SKILLS } from '../../data/skills.js';
 import { getTalent } from '../../data/talents.js';
 import { getCard } from '../../data/cards.js';
+import { getPrologueCard } from '../../data/prologue/cards.js';
+import { resolveClue } from '../../data/clues.js';
 import { CODEX_CATEGORIES, getCodexCategory } from '../../data/codex.js';
 import { formatSaveTime, formatPlayTime } from '../../game/save.js';
 import { prologueTasksPanel } from './prologue.js';
@@ -215,20 +217,24 @@ export function characterPanel(game, app) {
               'div',
               { class: 'clues' },
               s.cards.map((entry) => {
-                const def = entry.name ? entry : getCard(entry.id);
+                // 实例只有 id 与运行时计数，文本/修正从当前定义取。
+                const def = game.mode === 'prologue'
+                  ? getPrologueCard(entry.id) || getCard(entry.id)
+                  : getCard(entry.id) || getPrologueCard(entry.id);
                 if (!def) return null;
-                const kindLabel = entry.kind === 'madness'
+                const rounds = entry.rounds ?? def.rounds;
+                const kindLabel = def.kind === 'madness'
                   ? '疯狂'
-                  : entry.kind === 'erosion'
+                  : def.kind === 'erosion'
                     ? '侵蚀'
-                    : entry.kind === 'awakening'
-                      ? entry.permanentDuo
+                    : def.kind === 'awakening'
+                      ? def.permanentDuo
                         ? '觉醒 · 陪伴'
-                        : entry.battles
-                          ? '觉醒'
-                          : `觉醒 ${entry.rounds ? `${entry.rounds}回合` : ''}`
+                        : rounds
+                          ? `觉醒 ${rounds}回合`
+                          : '觉醒'
                       : '美德';
-                const kindClass = entry.kind === 'madness' || entry.kind === 'erosion' ? 'tag--warn' : 'tag--talent';
+                const kindClass = def.kind === 'madness' || def.kind === 'erosion' ? 'tag--warn' : 'tag--talent';
                 return h(
                   'div',
                   { class: 'clue clue--hover tip-host' },
@@ -992,14 +998,15 @@ export function cluesPanel(game, app) {
     'div',
     { class: 'clues' },
     clues.length
-      ? clues.map((clue) =>
-          h(
+      ? clues.map((entry) => {
+          const clue = resolveClue(entry);
+          return h(
             'div',
             { class: 'clue' },
             h('div', { class: 'clue__title' }, clue.title || '线索'),
             h('div', { class: 'clue__text' }, clue.text || ''),
-          ),
-        )
+          );
+        })
       : emptyRow('还没有找到任何线索。'),
   );
   return modalPanel('线索', body, closeFoot(app));

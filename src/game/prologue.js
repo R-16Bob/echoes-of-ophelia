@@ -13,6 +13,7 @@ import {
   PROLOGUE_MILESTONES,
 } from '../data/prologue/meta.js';
 import { getPrologueCard, makeCardInstance, EROSION_CARDS, AWAKENING_CARDS } from '../data/prologue/cards.js';
+import { getClueDef } from '../data/clues.js';
 import { getEquip, ITEMS } from '../data/equipment.js';
 import { audio } from '../audio/index.js';
 
@@ -88,6 +89,13 @@ export class Prologue {
     this.state = this.game.state;
     this.state.mode = 'prologue';
     this.game.mode = 'prologue';
+    // 商店状态只存 id/sold，价格与文案从当前定义补回。
+    if (Array.isArray(this.p.shopStock)) {
+      this.p.shopStock = this.p.shopStock.map((entry) => {
+        const def = PROLOGUE_SHOP_STOCK.find((goods) => goods.id === entry.id);
+        return def ? { ...def, sold: Boolean(entry.sold) } : entry;
+      });
+    }
     const phase = this.p.phase;
     this.game.setScreen(phase === 'dialogue' ? 'pro-dialogue' : this.screenForPhase(phase));
   }
@@ -541,20 +549,23 @@ export class Prologue {
     const card = makeCardInstance(id);
     if (!card) return;
     this.state.cards.push(card);
-    this.game.logEvent('clue', `侵蚀「${card.name}」留在了身上。`);
+    const def = getPrologueCard(card.id);
+    this.game.logEvent('clue', `侵蚀「${def ? def.name : card.id}」留在了身上。`);
   }
 
   /** 战斗结束时结算觉醒：持续到「下一场战斗」，用掉一场就消失。 */
   expireBattleCards() {
     const kept = [];
     for (const card of this.state.cards) {
-      if (card.kind !== 'awakening' || card.permanentDuo) {
+      const def = getPrologueCard(card.id);
+      // 只消耗按场次计数的觉醒；按回合计数的（如「先知微光」）交给 tickCardRounds。
+      if (!def || def.kind !== 'awakening' || def.permanentDuo || def.battles == null) {
         kept.push(card);
         continue;
       }
-      card.battles = (card.battles ?? 1) - 1;
-      if (card.battles > 0) kept.push(card);
-      else this.game.logEvent('system', `觉醒「${card.name}」消散了。`);
+      const battles = (card.battles ?? def.battles) - 1;
+      if (battles > 0) kept.push({ ...card, battles });
+      else this.game.logEvent('system', `觉醒「${def.name}」消散了。`);
     }
     this.state.cards = kept;
   }
@@ -576,11 +587,14 @@ export class Prologue {
   addClue(clue) {
     if (!clue || !clue.id) return false;
     if (this.state.clues.some((c) => c.id === clue.id)) return false;
-    this.state.clues.push({ ...clue });
-    const task = this.p.tasks[clue.task];
+    // 存档只记 id；标题、正文、任务归属都从定义表解析。
+    const known = getClueDef(clue.id);
+    const def = known || clue;
+    this.state.clues.push(known ? { id: clue.id } : { ...clue });
+    const task = this.p.tasks[def.task];
     if (task && !task.clues.includes(clue.id)) task.clues.push(clue.id);
-    if (clue.task === 'club') this.p.tasks.club.unlocked = true;
-    this.game.logEvent('clue', `线索「${clue.title}」`);
+    if (def.task === 'club') this.p.tasks.club.unlocked = true;
+    this.game.logEvent('clue', `线索「${def.title}」`);
     this.game.addXp(10);
     return true;
   }

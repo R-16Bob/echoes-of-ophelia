@@ -6,6 +6,13 @@ import { getTalent } from '../data/talents.js';
 import { getCard } from '../data/cards.js';
 import { getPrologueCard } from '../data/prologue/cards.js';
 
+function cardDef(state, id) {
+  const prologue = state.mode === 'prologue' || Boolean(state.pro);
+  return prologue
+    ? getPrologueCard(id) || getCard(id)
+    : getCard(id) || getPrologueCard(id);
+}
+
 export const ATTRS = [
   { key: 'str', name: '力量', abbr: 'STR', desc: '推开、抬起、硬碰硬' },
   { key: 'dex', name: '敏捷', abbr: 'DEX', desc: '闪避、潜入、逃' },
@@ -66,11 +73,9 @@ export function collectMods(state) {
   }
   for (const id of state.talents) addMods(mods, getTalent(id).mods);
   for (const entry of state.cards) {
-    if (entry && entry.mods) addMods(mods, entry.mods);
-    else {
-      const def = getCard(entry.id);
-      if (def) addMods(mods, def.mods);
-    }
+    // 存档只记 id；修正表始终以定义为准。
+    const def = cardDef(state, entry.id);
+    if (def) addMods(mods, def.mods);
   }
 
   return mods;
@@ -170,7 +175,7 @@ export function modSources(state) {
     if (def && def.mods) list.push({ label: def.name, kind: '专长', mods: def.mods });
   }
   for (const entry of state.cards || []) {
-    const def = getCard(entry.id) || getPrologueCard(entry.id);
+    const def = cardDef(state, entry.id);
     if (def && def.mods) list.push({ label: def.name, kind: '残响', mods: def.mods });
   }
   return list;

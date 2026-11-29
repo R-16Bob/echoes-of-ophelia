@@ -40,6 +40,12 @@ export const STORY_CLUES = {
     title: '铜铃',
     text: '门房的铜铃。铃舌上缠着一小截红线，是手工社常用的那种。',
   },
+  b2: {
+    id: 'c_doll_broken',
+    task: 'club',
+    title: '拆开的人偶',
+    text: '人偶的线头被拆开后，里面掉出一张手工社的名单。名单上少了一个人。',
+  },
   a4: {
     id: 'm_baton',
     task: 'main',

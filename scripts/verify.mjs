@@ -11,7 +11,7 @@ const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
 const { prologueHud, prologueCardsScreen } = await import('../src/ui/screens/prologue.js');
-const { characterPanel } = await import('../src/ui/screens/panel.js');
+const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
 const {
   applySaveBundle,
@@ -433,6 +433,28 @@ ok('送走黑猫后获得铃铛项圈', pro.state.inventory.some((e) => e.id ===
 pro.equipItem('bell_collar');
 ok('铃铛项圈提供幸运与免伤', pro.maxSan === 20 && pro.mods().attr.luk === 1 && pro.mods().firstHitWard === 12);
 
+const leanSave = new Game(9091);
+leanSave.startPrologue();
+leanSave.prologue.skipDialogue();
+leanSave.state.cards.push({ id: 'tremor', name: '旧卡名', text: '旧文本', mods: { dmgBonus: 9 } });
+leanSave.state.clues.push({ id: 'm_gate', title: '旧标题', text: '旧正文', task: 'main' });
+leanSave.state.pro.shopStock = [{ id: 'candy', price: 99, label: '旧价格', sold: true }];
+const leanEntry = leanSave.buildSaveEntry();
+const leanCards = leanEntry.state.cards;
+const leanClues = leanEntry.state.clues;
+const leanShop = leanEntry.state.pro.shopStock;
+ok(
+  '存档卡牌只保留 id 与运行时计数',
+  leanCards.every((card) => Object.keys(card).every((key) => ['id', 'rounds', 'battles'].includes(key)))
+    && !leanCards.some((card) => card.name || card.text || card.mods),
+);
+ok('存档线索只保留 id', leanClues.every((clue) => Object.keys(clue).length === 1 && clue.id));
+ok('存档商店只保留 id 与售出状态', leanShop.every((goods) => Object.keys(goods).every((key) => ['id', 'sold'].includes(key))));
+ok('线索面板按 id 显示当前标题', textOf(cluesPanel(leanSave, {})).includes('铁门上的刻痕'));
+leanSave.state.pro.shopStock = [{ id: 'candy', sold: true }];
+leanSave.prologue.restore();
+ok('读档按 id 补回商店价格与文案', leanSave.state.pro.shopStock[0].price === 2 && leanSave.state.pro.shopStock[0].label === '水果糖');
+
 const dodgeGame = new Game(6666);
 dodgeGame.startPrologue();
 dodgeGame.prologue.skipDialogue();
@@ -558,7 +580,7 @@ ok(
   panelText.includes('修正一览')
     && panelText.includes('HP 受伤修正 +1')
     && panelText.includes('心受伤修正 +1')
-    && panelText.includes('心治疗加成 +1')
+    && panelText.includes('心治疗加成')
     && panelText.includes('PER 检定 +1')
     && panelText.includes('STR 检定'),
 );
@@ -1006,6 +1028,7 @@ for (let step = 0; step < 200; step += 1) {
 ok('序章可以完整通关', flow.screen === 'pro-ending' && flow.state.pro.progress === 100);
 ok('序章会自动获得球棒', flow.state.equipment.weapon === 'baseball_bat');
 ok('序章会记录支线线索', flow.prologue.taskProgress('club') > 0);
+ok('序章流程拿到的线索也只存 id', flow.state.clues.every((clue) => Object.keys(clue).length === 1));
 
 for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.name}${r.detail ? `  (${r.detail})` : ''}`);
 const failed = results.filter((r) => !r.pass).length;

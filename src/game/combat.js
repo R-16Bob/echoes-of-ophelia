@@ -12,6 +12,7 @@ import { getEquip } from '../data/equipment.js';
 import { getEnemy } from '../data/enemies.js';
 import { getSkill } from '../data/skills.js';
 import { getAttr, getWeapon, attrDamageBonus, attrTimeFactor, modSources } from './stats.js';
+import { getPrologueCard } from '../data/prologue/cards.js';
 import { audio } from '../audio/index.js';
 
 export { attrDamageBonus, attrTimeFactor };
@@ -714,13 +715,14 @@ export class Combat {
   tickCardRounds() {
     const kept = [];
     for (const card of this.state.cards || []) {
-      if (card.permanentDuo || !card.rounds) {
+      const def = getPrologueCard(card.id);
+      if (!def || def.permanentDuo || !def.rounds) {
         kept.push(card);
         continue;
       }
-      card.rounds -= 1;
-      if (card.rounds > 0) kept.push(card);
-      else this.game.logEvent('system', `觉醒「${card.name}」散去了。`);
+      const rounds = (card.rounds ?? def.rounds) - 1;
+      if (rounds > 0) kept.push({ ...card, rounds });
+      else this.game.logEvent('system', `觉醒「${def.name}」散去了。`);
     }
     this.state.cards = kept;
   }

@@ -6,6 +6,7 @@ import { clamp, deepClone } from '../core/util.js';
 import { ALICE } from '../data/character.js';
 import { AREAS, AREA_ORDER, SAFE_STOPS, getArea, nextStop, passedStop } from '../data/areas.js';
 import { getEvent } from '../data/events.js';
+import { getClueDef } from '../data/clues.js';
 import { TALENT_LIST, getTalent } from '../data/talents.js';
 import { drawCard, getCard, CARDS_PER_THRESHOLD } from '../data/cards.js';
 
@@ -30,6 +31,33 @@ import {
 
 const SETTINGS_KEY = 'alice.settings.v1';
 const DEFAULT_SETTINGS = { showRolls: true, bgmVolume: 60, sfxVolume: 70, muted: false };
+
+/**
+ * 存档只保留会变化的状态与 id。
+ * 卡牌文本、修正、线索标题等静态内容在读取时按 id 查当前定义，
+ * 这样改文案不会让旧存档继续显示旧内容。
+ */
+function leanState(source) {
+  const state = deepClone(source);
+  if (Array.isArray(state.cards)) {
+    state.cards = state.cards.map((card) => {
+      const lean = { id: card.id };
+      if (card.rounds != null) lean.rounds = card.rounds;
+      if (card.battles != null) lean.battles = card.battles;
+      return lean;
+    });
+  }
+  if (Array.isArray(state.clues)) {
+    state.clues = state.clues.map((clue) => ({ id: clue.id }));
+  }
+  if (state.pro && Array.isArray(state.pro.shopStock)) {
+    state.pro.shopStock = state.pro.shopStock.map((goods) => ({
+      id: goods.id,
+      sold: Boolean(goods.sold),
+    }));
+  }
+  return state;
+}
 
 function loadSettings() {
   try {
@@ -360,7 +388,7 @@ export class Game {
       progress: pro ? pro.progress : runtime ? runtime.progress : 0,
       screen: this.screen,
       rng: this.rng.save(),
-      state: deepClone(state),
+      state: leanState(state),
       event: this.event ? deepClone(this.event) : null,
       safe: this.safe ? deepClone(this.safe) : null,
       ...extra,
@@ -639,7 +667,7 @@ export class Game {
       this.logEvent('card', `${def.kind === 'madness' ? '疯狂' : '美德'}卡「${def.name}」`);
       this.unlockCodex(card.kind === 'madness' ? 'madness' : 'virtue', card.id);
       if (card.kind === 'madness') {
-        s.cards.push({ id: card.id, kind: card.kind });
+        s.cards.push({ id: card.id });
       } else {
         // 美德是一次性的：立刻结算回复，其余效果存成待消耗的临时加成。
         const once = def.once || {};
@@ -736,8 +764,10 @@ export class Game {
   addClue(clue) {
     if (!clue || !clue.id) return false;
     if (this.state.clues.some((c) => c.id === clue.id)) return false;
-    this.state.clues.push({ ...clue });
-    this.logEvent('clue', `线索「${clue.title}」`);
+    const known = getClueDef(clue.id);
+    const def = known || clue;
+    this.state.clues.push(known ? { id: clue.id } : { ...clue });
+    this.logEvent('clue', `线索「${def.title}」`);
     audio.sfx('clue');
     // 看清了一件事，恐惧就退后一点。
     this.changeSan(1);
@@ -1166,9 +1196,8 @@ export class Game {
   get madnessCards() {
     if (!this.state) return [];
     return this.state.cards
-      .filter((card) => card.kind === 'madness')
       .map((card) => ({ ...card, def: getCard(card.id) }))
-      .filter((card) => card.def);
+      .filter((card) => card.def && card.def.kind === 'madness');
   }
 
   /** 心理咨询：由玩家指定移除哪一张疯狂卡，每次安全屋只做一次。 */
@@ -1179,7 +1208,7 @@ export class Game {
       this.notify('这次心理咨询已经做过了。');
       return;
     }
-    const index = this.state.cards.findIndex((card) => card.id === cardId && card.kind === 'madness');
+    const index = this.state.cards.findIndex((card) => card.id === cardId && getCard(card.id)?.kind === 'madness');
     if (index < 0) return;
     if (this.state.coins < safe.therapyCost) {
       this.notify('硬币不够。校工把抽屉又推回去了。');

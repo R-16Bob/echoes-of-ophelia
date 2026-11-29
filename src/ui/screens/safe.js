@@ -4,6 +4,7 @@ import { h } from '../dom.js';
 import { art, stage, chapter, hud, hoverTip } from '../common.js';
 import { ITEMS, getEquip, modText } from '../../data/equipment.js';
 import { SHOP_GREETING, SAFE_ROOM_INTRO, SHOP_GOODS } from '../../data/shop.js';
+import { getCard } from '../../data/cards.js';
 
 export function safeScreen(game, app) {
   const safe = game.safe;
@@ -166,7 +167,7 @@ export function safeScreen(game, app) {
 }
 
 function madnessCount(game) {
-  return game.state.cards.filter((card) => card.kind === 'madness').length;
+  return game.state.cards.filter((card) => getCard(card.id)?.kind === 'madness').length;
 }
 
 function effectTags(mods) {

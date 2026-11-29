@@ -79,8 +79,8 @@ export const AWAKENING_CARDS = {
     name: '掌心余烬', // 原：余温（避开与「余温未散」重名，同时强化与她的羁绊）
     en: 'PALM EMBER',
     text: '掌心里还留着她指尖的温度。你把手紧贴在胸口，让这点微光替你挡住寒意。',
-    mods: { sanOnHeal: 1, sanDmgTaken: -1 },
-    effectText: '治疗 +1 · 心伤 -1（至下一场战斗）',
+    mods: { sanDmgTaken: -1 },
+    effectText: '心伤 -1（至下一场战斗）',
     battles: 1,
     solo: true,
   },
@@ -157,17 +157,11 @@ export function getPrologueCard(id) {
 export function makeCardInstance(id) {
   const def = getPrologueCard(id);
   if (!def) return null;
+  // 实例只保留会变的运行时状态；名称、文本、修正一律按 id 查定义。
+  // 这样改卡面文案不会让旧存档继续显示旧内容。
   return {
     id: def.id,
-    kind: def.kind,
-    name: def.name,
-    mods: def.mods,
     rounds: def.kind === 'awakening' ? def.rounds || null : null,
     battles: def.kind === 'awakening' ? def.battles ?? null : null,
-    permanentDuo: Boolean(def.permanentDuo),
-    solo: Boolean(def.solo),
-    enemyId: def.enemyId || null,
-    text: def.text,
-    effectText: def.effectText,
   };
 }
