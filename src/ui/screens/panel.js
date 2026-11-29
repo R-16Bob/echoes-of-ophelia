@@ -125,7 +125,7 @@ function summaryRows(game, report) {
     row('感知检定代价', m.perCheckHpCost ? `HP -${m.perCheckHpCost}` : '—'),
 
     group('恢复与资源'),
-    row('击退回心', mod(m.sanOnKill)),
+    row('击败回心', mod(m.sanOnKill)),
     row('每回合回心', m.sanRegen ? `+${m.sanRegen}` : '—'),
     row('每回合掉心', drain),
     row('硬币加成', mod(m.coinBonus)),

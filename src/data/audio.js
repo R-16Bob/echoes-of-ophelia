@@ -184,7 +184,7 @@ export const SFX_EVENTS = {
   },
   card: {
     label: '抽卡',
-    src: 'assets/audio/se/maou_se_jingle08.mp3',
+    src: 'assets/audio/se/maou_se_sound15.mp3',
     volume: 0.42, priority: 8, maxConcurrent: 1,
     synth: { type: 'sine', freq: 220, to: 440, dur: 0.5, gain: 0.12 },
   },
