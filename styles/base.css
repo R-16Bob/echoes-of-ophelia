@@ -385,6 +385,9 @@ a { color: var(--mint); }
 .title__sub { font-family: var(--serif); font-size: clamp(14px, 1.5vw, 17px); letter-spacing: 0.34em; color: var(--text-dim); }
 .title__menu { display: flex; flex-direction: column; gap: 8px; width: min(330px, 100%); margin-top: 10px; }
 .title__menu .btn { background: rgba(8, 11, 15, 0.6); border-color: rgba(42, 52, 64, 0.8); }
+.title__tools { display: flex; gap: 8px; }
+.title__tools .btn { flex: 1; font-size: 11px; letter-spacing: 0.16em; }
+.title__flash { margin-top: 8px; font-size: 11px; letter-spacing: 0.08em; color: var(--mint); }
 .title__meta { display: flex; align-items: center; gap: 18px; margin-top: 12px; font-size: 10.5px; letter-spacing: 0.2em; color: var(--text-faint); }
 .title__right { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; padding: clamp(20px, 4vw, 60px); }
 .title__note {

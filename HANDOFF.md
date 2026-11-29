@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.11`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃）
+- 版本：`0.13.12`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -20,13 +20,14 @@ node server.mjs          # 或双击 start-game.bat
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 207/207
+npm run verify           # 规则断言，当前 213/213
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
+npm run build:site       # 打包 dist/，用于静态托管
 ```
 
 - 目录：`F:\DSHWorkSpace\OurGame`
-- 零依赖：原生 ES Module + 静态服务器，没有构建步骤、没有框架、没有 npm 依赖。
+- 零依赖：原生 ES Module + 静态服务器，没有打包器、框架或 npm 依赖；开发时直接 `node server.mjs`，部署时用 `npm run build:site` 复制出 `dist/`。
 - 资源：BGM/SE 在 `assets/audio/`，立绘在 `assets/images/`。
 
 ---
@@ -363,6 +364,9 @@ a1_gate: {
   - 遇袭战后（`firstwork` 后）。
 - 存档内容包含整个 `state`（含 `state.pro`）、RNG、`event/safe`；读档恢复 `mode/screen/phase`。
 - 标题「继续游戏」取手动档与自动档中最新的一档。
+- 标题界面有「导出存档 / 导入存档」：导出把三个手动档 + 自动档写成一个 JSON 备份包（`echoes-of-ophelia.save-bundle`，带 `saveVersion`）；导入会校验包格式与版本，覆盖当前浏览器里的手动档与自动档，已有存档时二次确认。
+- `localStorage` 按源隔离：换域名、换端口或换协议都会看不到旧档；备份包是跨浏览器、跨设备搬运存档的唯一方式。线上部署必须固定正式域名，不要用每次发布都会变的预览域名。
+- `SAVE_VERSION` 升级会让旧档失效，导入前先确认备份包的 `saveVersion` 与当前一致。
 
 ### 6.9 音频
 
@@ -385,6 +389,14 @@ a1_gate: {
 - `LOG_SCREENS` 含 `pro-map/pro-event/pro-outcome/pro-shop/pro-milestone`。
 - 序章记录：`openEvent` 事件、`choose` 选择、`startBattle` 遭遇、`changeSan` 伤害、线索、商店等。
 - 地图右下角按钮，或 L 键；抽屉显示最近 100 条。
+
+### 6.11 打包与部署
+
+- `npm run build:site` 执行 `scripts/build-site.mjs`，把 `index.html`、`src/`、`styles/`、`assets/` 复制到 `dist/`，并写 `_headers`（html/js/css no-cache，assets 缓存一天）；`dist/` 已加入 `.gitignore`。
+- 当前产物：95 个文件、约 34.7MB；不要发布 `Design/`、`shots/`、`scripts/`、`tests/`。
+- Cloudflare Pages：构建命令 `node scripts/build-site.mjs`，输出目录 `dist`；GitHub Pages 需公开仓库，`_headers` 不生效。
+- 本地预览打包结果：在 `dist/` 里执行 `node ..\server.mjs --port 4179`（`server.mjs` 按 `process.cwd()` 找根目录）。
+- `server.mjs` 的 MIME 表已补 `.mp3/.ogg/.wav/.m4a`，本地/E2E 检查音频不会再是 `application/octet-stream`。
 
 ---
 
@@ -442,7 +454,7 @@ a1_gate: {
 
 ### 验证覆盖
 
-`scripts/verify.mjs` 目前 207 项，关键分组：
+`scripts/verify.mjs` 目前 213 项，关键分组：
 
 - 序章开场：对话、空手、满心、无专长/饰品。
 - 跳过 A1 → 地图、任务 0/10、无初始主线线索。
@@ -470,6 +482,8 @@ a1_gate: {
 - 序章商店 v2：初始 6 硬币、糖 2 / 绷带 3 / 球棒 0；0 元球棒自动装备；免费接水与休息各一次。
 - 战斗硬币：黑猫 2 / 人偶 3 / 最初之作 5；拾荒者每场额外 +1；温柔的手只加成 HP。
 - 回收：泛用商品可卖，专属饰品不进回收池。
+- 标题界面：导出包包含手动档、导入能恢复档位、损坏包与版本不匹配被拒；标题有导出/导入按钮。
+- 打包：`npm run build:site` 生成的 `dist/` 只含运行文件，并带 `_headers`。
 - 旧专长机制：直觉失败叠 +1/+2、倔强每场第一次留 1 HP、清醒的间隙每场第一次心伤 -1。
 - 序章存档/读档、模式恢复。
 - 固定种子完整通关：球棒、支线线索、ED。
@@ -601,9 +615,12 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 | 抽卡后回地图 | `cardsResume`/`afterCards` 是否被清空；`chooseCard` 分支 |
 | 崩解后敌人不动 | `skipTurn` 是否只清一次；`enemyAct` 是否还有 `broken` 直接 return |
 | 存档读不回来 | `SAVE_VERSION` 是否一致；phase 是否在 canSave 白名单 |
+| 导入存档失败 | 备份包 `kind`/`saveVersion` 是否匹配；文件是否超过 2MB；是否被浏览器隐私模式拒绝写入 |
+| 打包后页面空白 | `dist/` 是否包含 `index.html`/`src/`/`styles/`/`assets/`；是否在 `dist/` 目录起服务器 |
+| 本地音频 404 或类型错 | `server.mjs` MIME 表；文件是否在 `assets/audio/` |
 | BGM 不对 | `scene.bgm` / `p.bgm` / `startBattle` 的敌人分流 |
 | 日志没按钮 | `LOG_SCREENS` 是否含当前 screen；App 是否挂载 `showLog` |
 
 ---
 
-*最后更新：v0.13.11（`b588612`）。下一任如果只改一件事：先补事件和美术，别再动结算公式。*
+*最后更新：v0.13.12（`5adabe3`）。下一任如果只改一件事：先补事件和美术，别再动结算公式。*

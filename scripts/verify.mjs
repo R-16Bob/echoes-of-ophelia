@@ -12,6 +12,14 @@ const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
 const { prologueHud, prologueCardsScreen } = await import('../src/ui/screens/prologue.js');
 const { characterPanel } = await import('../src/ui/screens/panel.js');
+const { titleScreen } = await import('../src/ui/screens/meta.js');
+const {
+  applySaveBundle,
+  blankSaves,
+  createSaveBundle,
+  parseSaveBundle,
+  writeSaves,
+} = await import('../src/game/save.js');
 
 const results = [];
 function ok(name, cond, detail = '') {
@@ -347,6 +355,36 @@ autoGame.state.hp = 3;
 ok('读档可以读取自动存档', autoGame.loadGame('auto') === true && autoGame.state.hp !== 3);
 ok('剧情代码可调用自动存档接口', autoGame.autoSave('custom') === true && autoGame.getAutoSave().trigger === 'custom');
 ok('删除自动存档', autoGame.deleteSave('auto') === true && autoGame.getAutoSave() === null);
+
+// ── 存档导出 / 导入 ────────────────────────────────────
+const exportGame = new Game();
+exportGame.newGame({ skipPrologue: true });
+exportGame.state.hp = 7;
+exportGame.enterArea('gate');
+exportGame.saveGame(2);
+const saveBundle = createSaveBundle();
+ok(
+  '存档导出包含手动档',
+  saveBundle.kind === 'echoes-of-ophelia.save-bundle' && saveBundle.count >= 1 && Boolean(saveBundle.saves[2]),
+);
+const parsedBundle = parseSaveBundle(JSON.stringify(saveBundle));
+ok('存档备份可以被解析', parsedBundle.ok === true && parsedBundle.manualCount >= 1);
+writeSaves(blankSaves());
+ok(
+  '存档导入恢复档位',
+  applySaveBundle(parsedBundle) === true && exportGame.loadGame(2) === true && exportGame.state.hp === 7,
+);
+ok('损坏的存档包被拒绝', parseSaveBundle('not json').ok === false);
+ok(
+  '版本不匹配的存档包被拒绝',
+  parseSaveBundle(JSON.stringify({ ...saveBundle, saveVersion: 999 })).ok === false,
+);
+const fakeTitle = titleScreen({ latestSave: () => null }, { ui: { titleFlash: '' } });
+ok(
+  '标题界面提供存档导出/导入',
+  textOf(fakeTitle).includes('导 出 存 档') && textOf(fakeTitle).includes('导 入 存 档'),
+);
+exportGame.deleteSave(2);
 
 // ── 序章：西馆的午后 ─────────────────────────────────────
 const pro = new Game();

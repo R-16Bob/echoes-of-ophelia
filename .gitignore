@@ -2,6 +2,9 @@
 node_modules/
 .pnpm-store/
 
+# 静态站点打包产物
+dist/
+
 # 浏览器临时目录（截图脚本用）
 .chrome-*/
 .chrome-tmp*/

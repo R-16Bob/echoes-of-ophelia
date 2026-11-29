@@ -2,6 +2,13 @@
 
 import { clear } from './dom.js';
 import { Game } from '../game/game.js';
+import {
+  applySaveBundle,
+  createSaveBundle,
+  parseSaveBundle,
+  readAutoSave,
+  readSaves,
+} from '../game/save.js';
 import { titleScreen, prologueScreen, rulesScreen, creditsScreen } from './screens/meta.js';
 import { mapScreen, exploreScreen } from './screens/map.js';
 import { eventScreen, outcomeScreen } from './screens/event.js';
@@ -44,6 +51,7 @@ export class App {
       confirmSaveSlot: null,
       confirmDeleteSlot: null,
       titleConfirm: false,
+      titleFlash: '',
     };
     this.logOpen = false;
     this.game.subscribe(() => this.render());
@@ -128,6 +136,95 @@ export class App {
     this.ui.saveFlash = ok ? `已删除${label}。` : '这个位置没有存档。';
     this.ui.confirmDeleteSlot = null;
     this.render();
+  }
+
+  // ── 存档导出 / 导入 ──────────────────────────────────
+
+  setTitleFlash(message) {
+    this.ui.titleFlash = message;
+    this.render();
+    clearTimeout(this._titleFlashTimer);
+    if (message) {
+      this._titleFlashTimer = setTimeout(() => {
+        if (this.ui.titleFlash === message) {
+          this.ui.titleFlash = '';
+          if (this.game.screen === 'title') this.render();
+        }
+      }, 6000);
+    }
+  }
+
+  exportSaves() {
+    const bundle = createSaveBundle();
+    if (!bundle.count) {
+      this.setTitleFlash('没有可导出的存档。');
+      return;
+    }
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+    const text = JSON.stringify(bundle, null, 2);
+    const blob = new Blob([text], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `echoes-of-ophelia-saves-${stamp}.json`;
+    link.style.display = 'none';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    this.setTitleFlash(`已导出 ${bundle.count} 个档位。`);
+  }
+
+  chooseImportSaves() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.display = 'none';
+    document.body.append(input);
+    input.addEventListener('change', () => {
+      const file = input.files && input.files[0];
+      input.remove();
+      if (file) this.importSaves(file);
+    });
+    input.addEventListener('cancel', () => input.remove());
+    input.click();
+  }
+
+  async importSaves(file) {
+    if (file.size > 2 * 1024 * 1024) {
+      this.setTitleFlash('这个文件太大了，不像存档备份。');
+      return;
+    }
+    let raw;
+    try {
+      raw = await file.text();
+    } catch {
+      this.setTitleFlash('读取文件失败，请再试一次。');
+      return;
+    }
+    const parsed = parseSaveBundle(raw);
+    if (!parsed.ok) {
+      this.setTitleFlash(parsed.error);
+      return;
+    }
+
+    const hasExisting = Object.values(readSaves()).some(Boolean) || Boolean(readAutoSave());
+    if (hasExisting && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      const confirmed = window.confirm('导入会覆盖当前浏览器里的手动档与自动档，继续吗？');
+      if (!confirmed) {
+        this.setTitleFlash('已取消导入。');
+        return;
+      }
+    }
+
+    if (!applySaveBundle(parsed)) {
+      this.setTitleFlash('浏览器拒绝写入存档，请检查隐私模式或存储空间。');
+      return;
+    }
+    const parts = [];
+    if (parsed.manualCount) parts.push(`${parsed.manualCount} 个手动档`);
+    if (parsed.hasAuto) parts.push('自动档');
+    this.setTitleFlash(`已导入：${parts.join(' + ') || '存档'}。`);
   }
 
   setCodexTab(tabId) {

@@ -632,8 +632,8 @@ export function prologueEndingScreen(game, app) {
             h('span', { class: 'delta' }, `探索度 ${pro.progress}%`),
             h('span', { class: 'delta' }, `体力 ${state.hp} / ${game.maxHp}`),
             h('span', { class: 'delta' }, `心 ${state.san} / ${game.maxSan}`),
-            h('span', { class: 'delta delta--up' }, `主线 ${pro.tasks.main.clues.length} / 5`),
-            h('span', { class: 'delta delta--up' }, `支线 ${pro.tasks.club.clues.length} / 5`),
+            h('span', { class: 'delta delta--up' }, `主线 ${pro.tasks.main.clues.length} / ${pro.taskGoal('main')}`),
+            h('span', { class: 'delta delta--up' }, `支线 ${pro.tasks.club.clues.length} / ${pro.taskGoal('club')}`),
           ),
           h(
             'div',

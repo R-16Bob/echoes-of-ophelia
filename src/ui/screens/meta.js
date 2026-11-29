@@ -49,6 +49,20 @@ export function titleScreen(game, app) {
             : 'NO SAVE'),
         ),
         h(
+          'div',
+          { class: 'title__tools' },
+          h(
+            'button',
+            { class: 'btn btn--small btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.exportSaves() },
+            '导 出 存 档',
+          ),
+          h(
+            'button',
+            { class: 'btn btn--small btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.chooseImportSaves() },
+            '导 入 存 档',
+          ),
+        ),
+        h(
           'button',
           { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openBuild() },
           h('span', {}, '角 色 设 定'),
@@ -79,10 +93,11 @@ export function titleScreen(game, app) {
           h('span', { class: 'faint' }, 'ABOUT'),
         ),
       ),
+      app.ui.titleFlash ? h('div', { class: 'title__flash' }, app.ui.titleFlash) : null,
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.13.11'),
+        h('span', {}, 'DEMO 0.13.12'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),
