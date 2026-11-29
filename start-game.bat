@@ -1,4 +1,5 @@
 @echo off
+@rem Keep this file UTF-8 without BOM and CRLF; LF breaks cmd parsing.
 chcp 65001 >nul
 cd /d "%~dp0"
 echo.
