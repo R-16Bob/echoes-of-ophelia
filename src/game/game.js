@@ -30,7 +30,7 @@ import {
 } from './save.js';
 
 const SETTINGS_KEY = 'alice.settings.v1';
-const DEFAULT_SETTINGS = { showRolls: true, bgmVolume: 60, sfxVolume: 70, muted: false };
+const DEFAULT_SETTINGS = { showRolls: true, textScale: 'md', bgmVolume: 60, sfxVolume: 70, muted: false };
 
 /**
  * 存档只保留会变化的状态与 id。

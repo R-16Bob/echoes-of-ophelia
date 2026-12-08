@@ -1,6 +1,6 @@
 // 应用外壳：把 Game 的状态映射成界面。
 
-import { clear } from './dom.js';
+import { patchChildren } from './dom.js';
 import { Game } from '../game/game.js';
 import {
   applySaveBundle,
@@ -65,6 +65,8 @@ export class App {
       if (sfxId) this.audio.sfx(sfxId);
       const opener = target && target.closest ? target.closest('[data-open-panel]') : null;
       if (opener) this.openPanel(opener.dataset.openPanel);
+      // 点遮罩空白处关闭弹窗：走委托，遮罩元素才能在多次渲染间保持不变。
+      if (target && target.classList && target.classList.contains('overlay')) this.closePanel();
     });
     this.render();
   }
@@ -283,47 +285,53 @@ export class App {
 
   render() {
     const game = this.game;
+    // 字号档位：所有 font-size 走 rem，改根字号即可整体缩放。
+    const root = typeof document !== 'undefined' ? document.documentElement : null;
+    if (root && root.dataset) root.dataset.text = game.settings.textScale === 'lg' ? 'lg' : 'md';
     if (game.screen !== 'safe') this.ui.therapy = false;
     if (game.screen !== 'combat') this.ui.switchPicker = false;
-    clear(this.root);
+
+    const view = document.createDocumentFragment();
 
     if (this.ui.panel === 'build') {
-      this.root.append(buildScreen(game, this));
+      view.append(buildScreen(game, this));
+      patchChildren(this.root, view);
       this.audio.sync(game, 'title');
       return;
     }
     if (this.ui.panel === 'rules') {
-      this.root.append(rulesScreen(game, this));
+      view.append(rulesScreen(game, this));
+      patchChildren(this.root, view);
       return;
     }
     if (this.ui.panel === 'credits') {
-      this.root.append(creditsScreen(game, this));
+      view.append(creditsScreen(game, this));
+      patchChildren(this.root, view);
       return;
     }
 
-    this.root.append(this.baseScreen());
+    view.append(this.baseScreen());
     const bgm = game.mode === 'prologue' && game.state && game.state.pro
       ? game.state.pro.bgm || 'prologueExplore'
       : bgmEventFor(game);
     this.audio.sync(game, bgm);
 
     if (showLog(game)) {
-      this.root.append(logToggle(game, this));
-      if (this.logOpen) this.root.append(logDrawer(game, this));
+      view.append(logToggle(game, this));
+      if (this.logOpen) view.append(logDrawer(game, this));
     }
 
     if (PANELS.has(this.ui.panel)) {
       const overlay = panelFor(game, this, this.ui.panel);
       if (overlay) {
         overlay.classList.add('overlay');
-        overlay.addEventListener('click', (event) => {
-          if (event.target === overlay) this.closePanel();
-        });
-        this.root.append(overlay);
+        view.append(overlay);
       }
     }
 
     const modals = modalsOverlay(game);
-    if (modals) this.root.append(modals);
+    if (modals) view.append(modals);
+
+    patchChildren(this.root, view);
   }
 }

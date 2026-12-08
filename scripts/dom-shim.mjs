@@ -7,9 +7,24 @@ class DomNode {
     this._events = {};
     this._attrs = {};
   }
+  get nodeType() {
+    return 1;
+  }
+  get attributes() {
+    return Object.entries(this._attrs).map(([name, value]) => ({ name, value }));
+  }
   appendChild(child) {
     child.parentNode = this;
     this.childNodes.push(child);
+    return child;
+  }
+  insertBefore(child, ref) {
+    if (!ref) return this.appendChild(child);
+    const at = this.childNodes.indexOf(ref);
+    if (at < 0) return this.appendChild(child);
+    if (child.parentNode && child.parentNode !== this) child.remove();
+    this.childNodes.splice(at, 0, child);
+    child.parentNode = this;
     return child;
   }
   append(...kids) {
@@ -34,9 +49,13 @@ class DomNode {
   getAttribute(key) {
     return this._attrs[key];
   }
+  removeAttribute(key) {
+    delete this._attrs[key];
+  }
   remove() {
     if (!this.parentNode) return;
     this.parentNode.childNodes = this.parentNode.childNodes.filter((n) => n !== this);
+    this.parentNode = null;
   }
 }
 
@@ -44,6 +63,15 @@ class DomText extends DomNode {
   constructor(text) {
     super();
     this.textContent = String(text);
+  }
+  get nodeType() {
+    return 3;
+  }
+  get data() {
+    return this.textContent;
+  }
+  set data(value) {
+    this.textContent = String(value);
   }
 }
 
@@ -56,6 +84,26 @@ class DomElement extends DomNode {
     this.style = {};
     this._text = '';
     this._html = null;
+  }
+  get nodeName() {
+    return this.tagName;
+  }
+  get attributes() {
+    const list = Object.entries(this._attrs).map(([name, value]) => ({ name, value }));
+    if (this.className) list.unshift({ name: 'class', value: this.className });
+    return list;
+  }
+  setAttribute(key, value) {
+    if (key === 'class') this.className = String(value);
+    else this._attrs[key] = String(value);
+  }
+  getAttribute(key) {
+    if (key === 'class') return this.className || undefined;
+    return this._attrs[key];
+  }
+  removeAttribute(key) {
+    if (key === 'class') this.className = '';
+    else delete this._attrs[key];
   }
   set textContent(value) {
     this._text = String(value);

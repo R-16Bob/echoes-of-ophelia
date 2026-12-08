@@ -45,6 +45,7 @@ export function applyPreview(app) {
   if (!view || !PREVIEW_VIEWS.includes(view)) return false;
 
   const game = app.game;
+  if (params.get('text') === 'lg') game.settings.textScale = 'lg';
   if (params.get('tips') === '1' && typeof document !== 'undefined') {
     document.body.classList.add('show-tips');
   }

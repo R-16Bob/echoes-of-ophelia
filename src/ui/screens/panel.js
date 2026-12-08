@@ -171,7 +171,7 @@ export function characterPanel(game, app) {
           return h(
             'div',
             { class: 'attr-cell' },
-            h('span', {}, `${attr.abbr} ${attr.name}`),
+            h('span', { class: 'attr-cell__label' }, h('i', {}, attr.abbr), h('em', {}, attr.name)),
             h('b', {}, String(value)),
             value !== base ? h('small', {}, `${base} → ${value}`) : null,
           );
@@ -792,6 +792,28 @@ export function settingsPanel(game, app) {
         },
         h('span', { class: 'toggle__dot' }),
         h('span', { class: 'toggle__label' }, game.settings.showRolls ? '开' : '关'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'settings__row' },
+      h(
+        'div',
+        { class: 'settings__text' },
+        h('b', {}, '放大字号'),
+        h('p', { class: 'list__desc' }, '把全部界面文字整体放大一档，适合看不清小字的时候。布局会跟着变宽，不用缩放浏览器。'),
+      ),
+      h(
+        'button',
+        {
+          class: `toggle ${game.settings.textScale === 'lg' ? 'toggle--on' : ''}`.trim(),
+          role: 'switch',
+          'aria-checked': String(game.settings.textScale === 'lg'),
+          dataset: { sfx: 'settings' },
+          onclick: () => game.setSetting('textScale', game.settings.textScale === 'lg' ? 'md' : 'lg'),
+        },
+        h('span', { class: 'toggle__dot' }),
+        h('span', { class: 'toggle__label' }, game.settings.textScale === 'lg' ? '开' : '关'),
       ),
     ),
     audioRow(game, '背景音乐', 'bgmVolume'),

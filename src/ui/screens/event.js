@@ -10,7 +10,7 @@ export function eventScreen(game, app) {
   const def = game.area;
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     hud(game),
     stage(
       game,
@@ -79,7 +79,7 @@ export function outcomeScreen(game, app) {
   const check = outcome.check;
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     hud(game),
     stage(
       game,

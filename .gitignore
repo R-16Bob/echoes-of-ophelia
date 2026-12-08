@@ -5,12 +5,16 @@ node_modules/
 # 静态站点打包产物
 dist/
 
-# 浏览器临时目录（截图脚本用）
+# 浏览器临时目录（截图脚本用；profile 应写在 $TEMP，这里只是兜底）
 .chrome-*/
 .chrome-tmp*/
+.cache/
 
 # 开发用截图：体积较大，不入库
 shots/
+
+# 协作工具的本地工作区数据（记忆、会话），不入库
+.workbuddy/
 
 # 图片生成的候选素材，不入库
 dsh-image-gen/

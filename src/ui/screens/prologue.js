@@ -193,7 +193,7 @@ export function prologueMilestoneScreen(game, app) {
   const m = p.milestone || { title: '某个时刻', en: 'STORY EVENT', text: [], label: '继续' };
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     prologueHud(game),
     prologueStage(
       game,
@@ -211,7 +211,7 @@ export function prologueMilestoneScreen(game, app) {
             h('div', { class: 'scene-title' }, h('small', {}, m.en || 'STORY EVENT'), m.title),
             h('span', { class: 'tag tag--warn' }, '故事'),
           ),
-          h('div', { class: 'scene-art' }, art('event_default', { ratio: '21x9' }), h('div', { class: 'scene-art__label' }, m.en || '')),
+          h('div', { class: 'scene-art' }, art('event_default', { ratio: '21x9' })),
           prose(m.text || []),
           h(
             'div',
@@ -321,7 +321,7 @@ export function prologueEventScreen(game, app) {
   if (!event) return prologueMapScreen(game, app);
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     prologueHud(game),
     prologueStage(
       game,
@@ -339,7 +339,7 @@ export function prologueEventScreen(game, app) {
             h('div', { class: 'scene-title' }, h('small', {}, event.en || 'EVENT'), event.title),
             h('span', { class: 'tag' }, pro.duo ? '双人' : '独自'),
           ),
-          h('div', { class: 'scene-art' }, art('event_default', { ratio: '16x9' }), h('div', { class: 'scene-art__label' }, event.en || '')),
+          h('div', { class: 'scene-art' }, art('event_default', { ratio: '16x9' })),
           prose(event.text),
           h(
             'div',
@@ -375,7 +375,7 @@ export function prologueOutcomeScreen(game, app) {
   if (!outcome) return prologueMapScreen(game, app);
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     prologueHud(game),
     prologueStage(
       game,
@@ -612,7 +612,7 @@ export function prologueEndingScreen(game, app) {
   const pro = state.pro;
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     prologueHud(game),
     h(
       'div',

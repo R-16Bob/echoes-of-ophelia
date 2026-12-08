@@ -1,6 +1,6 @@
 {
   "name": "echoes-of-ophelia",
-  "version": "0.13.13",
+  "version": "0.13.15",
   "private": true,
   "type": "module",
   "description": "残响学园 · 爱丽丝的寻人笔记 —— 文字向肉鸽生存恐怖 DEMO",
@@ -10,6 +10,7 @@
     "verify": "node scripts/verify.mjs",
     "build:site": "node scripts/build-site.mjs",
     "test": "node scripts/verify.mjs && node scripts/smoke.mjs 6",
+    "shot": "node scripts/shot.mjs",
     "sim": "node scripts/smoke.mjs 20",
     "balance": "node scripts/balance.mjs 12"
   }

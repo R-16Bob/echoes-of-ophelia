@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.13`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容）
+- 版本：`0.13.15`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪））
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -43,6 +43,13 @@ npm run build:site       # 打包 dist/，用于静态托管
 3. **中文文件一律用 `edit` / `write` 工具修改。** 不要用 PowerShell `Set-Content` / `(Get-Content -Raw)` 重写，之前把 README 和 package.json 的 UTF-8 写坏过一次。控制台显示乱码不代表文件坏了，用 read 工具确认。
 4. 不要引入依赖或构建工具；保持 `file://` 之外只需 `node server.mjs` 就能跑。
 5. 改动后至少跑 `npm run verify`。涉及主篇回归时再跑 `npm test`。
+6. **字号一律写 `rem`，不要再写 `px`。** 根字号 16px（`html`），「设置 → 放大字号」把根字号抬到 18.5px，所有界面靠这一条整体缩放。写死 px 的元素不会跟着放大。
+7. **低对比度的「氛围文字」是读出问题的主要来源。** 正文 `--text`、次要 `--text-dim`、装饰 `--text-faint` 三级对 `--bg-0` 分别是 16.4 / 10.5 / 6.7 比 1；新增文字颜色前先对照这个标准，别再用 `#5f6b64` 那种 3.6:1 的灰绿。禁用态不要靠 `opacity` 压暗（会把「为什么点不了」也一起压没）。
+8. **渲染是增量对齐，不是整棵重建。** `App.render()` 把新树交给 `patchChildren()` 逐节点合并：元素实例、`<img>` 加载状态、滚动位置都会保留。所以：
+   - 不要靠「每次渲染都是新节点」来重置状态（例如手动清空输入框、靠重建重播动画）；需要重播动画就显式加类或改 `dataset`。
+   - 给元素加事件监听请走 `h()` 的 `onClick` 等属性（会记进 `el.__on` 并在下次渲染时替换），**不要**在 `append` 之后手动 `addEventListener`，否则重复渲染会叠加监听。
+   - 遮罩层的点击关闭走 `App` 根节点的委托（`class="overlay"`），不要再给遮罩单独绑事件。
+9. **新界面要能用 1366×768 的笔记本看完。** 可视高度约 620px 才是真实笔记本浏览器的高度（不是 768）。整屏界面根节点加 `screen--fit`，正文区自己滚、按钮留在屏幕上；见 §6.12。
 
 ---
 
@@ -393,7 +400,30 @@ a1_gate: {
 - 序章记录：`openEvent` 事件、`choose` 选择、`startBattle` 遭遇、`changeSan` 伤害、线索、商店等。
 - 地图右下角按钮，或 L 键；抽屉显示最近 100 条。
 
-### 6.11 打包与部署
+### 6.11 视觉与可读性（v0.13.14）
+
+- **字号全部是 `rem`**：`html { font-size: 16px }`，`html[data-text="lg"] { font-size: 18.5px }`。`App.render()` 每次按 `game.settings.textScale`（`md` / `lg`）写根节点的 `data-text`。设置面板「放大字号」把它改值。
+- 换算后的档位：对话/正文 19px（`.dlg__text`、`.prose`）、选项 17px、说明与线索 13.5px、装饰英文 12px。**没有低于 12px 的可用文字**，最小一档只给英文小标签。
+- 颜色：`--text #e3e9e2`、`--text-dim #b2beb5`、`--text-faint #8b9790`、`--bone #f2ece0`；`--blood` 提到 `#c2555c`（4.58:1），`--line` 提到 `#353f4c`（分隔线能看见）。背景仍是 `--bg-0 #05060a`——恐怖感来自暗背景、暗角、噪点，不靠把字压暗。
+- 禁用态不整体透明：`.btn:disabled` / `.choice:disabled` 用显式浅色文字，`.skill:disabled` 保留 0.62。
+- 立绘：非说话方 `opacity .58 / brightness .74`（原 .45 / .65，几乎看不见人）。
+- 角色卡属性格改成 `STR · 力量` 两段（`.attr-cell__label`），窄栏下自动换行而不是把「力量」拆成两行。
+- 预览：`?dev=prologue-dialogue&text=lg` 可直接看放大档（`preview.js` 支持 `text=lg`）。
+
+### 6.12 分辨率适配与增量渲染（v0.13.15）
+
+**为什么**:之前只按宽度做响应式，按 2K 屏幕调的尺寸在 1366×768 笔记本上会「事件看不全、战斗要往下拉」。真实笔记本可视高度约 620px（浏览器 UI 占掉 148px），才是要适配的基准。
+
+- **一屏适配**：`screen--fit`（`styles/base.css` 末尾）。`height: 100dvh` + 整屏不滚，`.stage` 成为唯一滚动容器；`.scene-panel` 变成纵向 flex：标题固定、插画按视口压（`min(clamp(200px,26vw,360px),36vh)`）、`.prose` 自己滚并带下沿渐隐、`.choices` 永远贴底。
+- **战斗**（`screen--combat`）：`.combat__main` / `.combat__side` 各自成滚动区；矮窗下敌人面板压成一条（`.enemy__desc` 两行截断、意图改成一行 flex）、技能卡固定三列两行，保证「每回合都要点的技能」始终在视口里。
+- **左栏**：`≤820px` 高时立绘按 `vh` 封顶——正篇是 `.rail__portrait .art`，序章是整块 `.rail__face`，两个变体都要管。
+- **高度分档**：`≤900px`（笔记本）、`≤820px`（左栏/立绘）、`≤760px`（矮窗再压留白）、`≤780px`（战斗专项）。**不要再加宽度断点来做这件事**，桌面就是要适配高度。
+- **右下角「事件日志」是 fixed 的**：一屏贴合后会给它留空——`screen--fit` 的 stage 底部 padding 56px、战斗侧栏 padding-bottom 44px，矮窗下按钮本身也收小（`log.css`）。改这两处前先确认两者没重新叠上。
+- **增量渲染**：`src/ui/dom.js` 的 `patchChildren()` 按 `标签+class` 匹配旧节点（class 变了按标签兜底），逐节点同步属性、事件、表单值。弹窗因此不再重建 → `fadeIn`/`modalIn` 不会重播，点开关不再闪。
+- **自查方法**：`npm run shot -- <url> <宽> <高> <输出.png>` 按精确视口截图（`scripts/shot.mjs`，走 CDP 的 `Emulation.setDeviceMetricsOverride`）。不要用 `chrome --screenshot --window-size`：窗口边框会吃掉约 148px 高度，1366×768 实际只剩 1366×620。
+- **Chrome 的 profile 目录不许写进项目根目录**：`scripts/shot.mjs` 已把 `--user-data-dir` 指到系统临时目录并在退出时删掉。以前用临时命令调试时把它写成项目内的 `.chrome-probe-*`，攒了 70 个共 1.2GB，把根目录弄脏了。要临时起 Chrome 也照这个来：profile 放 `$TEMP`，用完删。
+
+### 6.13 打包与部署
 
 - `npm run build:site` 执行 `scripts/build-site.mjs`，把 `index.html`、`src/`、`styles/`、`assets/` 复制到 `dist/`，并写 `_headers`（html/js/css no-cache，assets 缓存一天）；`dist/` 已加入 `.gitignore`。
 - 当前产物：95 个文件、约 34.7MB；不要发布 `Design/`、`shots/`、`scripts/`、`tests/`。
@@ -498,6 +528,7 @@ a1_gate: {
 
 ```
 ?dev=prologue-dialogue&line=1
+?dev=prologue-dialogue&line=1&text=lg   # 放大字号档
 ?dev=prologue-map&progress=18&alone=1&red=2&blue=1&log=1
 ?dev=prologue-milestone
 ?dev=prologue-event

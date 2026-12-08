@@ -37,7 +37,7 @@ export function gameOverScreen(game, app) {
 export function endingScreen(game, app) {
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit' },
     hud(game),
     h(
       'div',

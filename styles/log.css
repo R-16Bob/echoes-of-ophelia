@@ -10,7 +10,7 @@
   gap: 8px;
   padding: 9px 14px;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 0.844rem;
   letter-spacing: 0.14em;
   color: var(--text-dim);
   background: rgba(8, 12, 16, 0.92);
@@ -22,7 +22,7 @@
 .log-toggle.is-open { color: var(--mint); border-color: rgba(143, 224, 182, 0.45); }
 .log-toggle b {
   font-family: var(--serif);
-  font-size: 12px;
+  font-size: 0.844rem;
   color: var(--mint);
   font-weight: 400;
 }
@@ -53,8 +53,8 @@
   padding: 18px 18px 14px;
   border-bottom: 1px solid var(--line);
 }
-.log-drawer__title { font-family: var(--serif); font-size: 17px; color: var(--text); letter-spacing: 0.1em; }
-.log-drawer__sub { margin-top: 4px; font-family: var(--sans); font-size: 10px; letter-spacing: 0.12em; color: var(--text-faint); }
+.log-drawer__title { font-family: var(--serif); font-size: 1.156rem; color: var(--text); letter-spacing: 0.1em; }
+.log-drawer__sub { margin-top: 4px; font-family: var(--sans); font-size: 0.75rem; letter-spacing: 0.12em; color: var(--text-faint); }
 .log-drawer__body { flex: 1; overflow-y: auto; padding: 10px 0; }
 .log-drawer__empty { padding: 32px 18px; font-family: var(--serif); color: var(--text-faint); text-align: center; }
 .log-entry {
@@ -65,13 +65,13 @@
   padding: 7px 18px;
   border-left: 2px solid transparent;
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 0.844rem;
   line-height: 1.55;
   color: var(--text-dim);
 }
 .log-entry:nth-child(odd) { background: rgba(255, 255, 255, 0.015); }
-.log-entry__n { font-family: var(--serif); font-size: 10px; color: var(--text-faint); }
-.log-entry__kind { font-size: 10px; letter-spacing: 0.08em; color: var(--text-faint); }
+.log-entry__n { font-family: var(--serif); font-size: 0.75rem; color: var(--text-faint); }
+.log-entry__kind { font-size: 0.75rem; letter-spacing: 0.08em; color: var(--text-faint); }
 .log-entry--damage { border-left-color: rgba(196, 92, 100, 0.6); }
 .log-entry--damage .log-entry__kind { color: var(--blood); }
 .log-entry--heal { border-left-color: rgba(143, 224, 182, 0.45); }
@@ -88,7 +88,7 @@
   padding: 10px 18px 16px;
   border-top: 1px solid var(--line);
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: 0.75rem;
   letter-spacing: 0.1em;
   color: var(--text-faint);
 }
@@ -100,4 +100,15 @@
 @media (max-width: 760px) {
   .log-toggle { right: 12px; bottom: 12px; padding: 8px 11px; }
   .log-entry { grid-template-columns: 30px 40px minmax(0, 1fr); padding: 7px 14px; }
+}
+
+/* 矮屏：日志开关收小，别压住界面右下角的内容 */
+@media (max-height: 820px) {
+  .log-toggle {
+    right: 10px;
+    bottom: 10px;
+    padding: 6px 10px;
+    font-size: 0.781rem;
+    letter-spacing: 0.1em;
+  }
 }

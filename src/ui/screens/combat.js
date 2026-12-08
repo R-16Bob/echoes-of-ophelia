@@ -24,7 +24,7 @@ export function combatScreen(game, app) {
   };
   return h(
     'div',
-    { class: 'screen' },
+    { class: 'screen screen--fit screen--combat' },
     prologueMode ? prologueHud(game) : hud(game),
     h(
       'div',
