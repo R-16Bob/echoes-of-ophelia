@@ -415,9 +415,12 @@
 .attr-cell b { font-family: var(--mono); font-size: 1.5rem; font-weight: 500; color: var(--bone); }
 .attr-cell small { display: block; font-size: 0.75rem; color: var(--mint); margin-top: 2px; }
 
-/* ---------- 战斗 ---------- */
-.combat { display: grid; grid-template-columns: minmax(0, 1fr) 336px; gap: 16px; align-items: start; }
-.combat__main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+/* ---------- 战斗 ----------
+   左叙述、右行动：文字游戏的重点是描述，所以叙述拿最大的一块面积；
+   玩家每回合要点的技能放在右列，视线不用在屏幕上乱跑。 */
+.combat { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: stretch; }
+.combat--solo { grid-template-columns: minmax(0, 1fr); }
+.combat__main { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
 
 .enemy { display: grid; grid-template-columns: 260px minmax(0, 1fr); background: var(--panel); border: 1px solid var(--line-2); }
 .enemy__art { position: relative; overflow: hidden; }
@@ -441,10 +444,17 @@
 .enemy__intent { margin-top: 2px; font-size: 0.813rem; color: var(--text-dim); border-left: 2px solid var(--blood-2); padding-left: 9px; }
 
 .arena { background: var(--panel); border: 1px solid var(--line-2); }
-.arena__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-2); }
-.arena__title { font-size: 0.781rem; letter-spacing: 0.28em; color: var(--text-faint); text-transform: uppercase; }
-.arena__round { font-family: var(--mono); font-size: 0.781rem; color: var(--text-dim); }
+.arena__head { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--line-2); }
+.arena__title { font-size: 0.781rem; letter-spacing: 0.28em; color: var(--text-faint); text-transform: uppercase; white-space: nowrap; }
+.arena__round { margin-left: auto; font-family: var(--mono); font-size: 0.781rem; color: var(--text-dim); white-space: nowrap; }
+.arena__hit { display: flex; align-items: baseline; gap: 5px; font-size: 0.781rem; color: var(--text-dim); letter-spacing: 0.03em; white-space: nowrap; }
+.arena__hit b { font-family: var(--mono); font-size: 0.906rem; font-weight: 500; color: var(--mint); }
+.arena__card { flex: 0 0 auto; margin-left: auto; }
 .arena__body { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+
+/* 战斗叙述：撑满左列剩余高度，自己滚，永远停在最新一条 */
+.arena--story { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.arena--story > .log--story { flex: 1 1 auto; min-height: 0; }
 
 .timeline { display: flex; flex-direction: column; gap: 6px; }
 .timeline__head { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.813rem; letter-spacing: 0.14em; color: var(--text-dim); }
@@ -470,34 +480,37 @@
 }
 .timeline__ticks { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.75rem; color: var(--text-dim); }
 
-.skills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-/* 宽屏且高度充裕时排成一行，避免出现 5+1 的落单卡片 */
-@media (min-width: 1240px) and (min-height: 820px) {
-  .skills { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
+/* 行动列：两列铺开，六个技能一眼看全；行内「名字 + 耗时」在上、效果在下 */
+.skills { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; min-height: 0; overflow-y: auto; padding: 10px 12px; }
 .skill {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 11px 12px;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 11px 8px 12px;
   border: 1px solid var(--line-2);
-  background: rgba(255, 255, 255, 0.02);
+  border-left: 2px solid var(--line);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.022), transparent 70%);
   text-align: left;
   cursor: pointer;
-  transition: 0.2s;
+  transition: 0.18s var(--ease);
 }
-.skill:hover:not(:disabled) { border-color: var(--mint-2); background: rgba(143, 224, 182, 0.06); }
-.skill:disabled { opacity: 0.62; cursor: not-allowed; }
+.skill:hover:not(:disabled) { border-color: var(--line); border-left-color: var(--mint); background: rgba(143, 224, 182, 0.07); }
+.skill:disabled { opacity: 0.55; cursor: not-allowed; }
 .skill__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.skill__name { font-size: 1rem; color: var(--text); letter-spacing: 0.05em; }
-.skill__cost { font-family: var(--mono); font-size: 0.813rem; color: var(--gold); }
-.skill__desc { font-size: 0.813rem; color: var(--text-dim); line-height: 1.65; }
-.skill__meta { font-family: var(--mono); font-size: 0.781rem; color: var(--mint); }
+.skill__name { font-size: 0.969rem; color: var(--text); letter-spacing: 0.05em; }
+.skill__cost { flex: 0 0 auto; font-family: var(--mono); font-size: 0.813rem; color: var(--gold); }
+.skill__desc {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.skill__meta { font-family: var(--mono); font-size: 0.75rem; color: var(--mint); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .queue { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 30px; }
 .queue__chip {
@@ -516,7 +529,19 @@
 .queue__chip b { font-family: var(--mono); font-weight: 500; color: var(--text); }
 .queue__hint { font-size: 0.781rem; color: var(--text-faint); letter-spacing: 0.1em; }
 
-.combat__side { display: flex; flex-direction: column; gap: 14px; }
+/* ---------- 行动列 ---------- */
+.combat__side { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.panel--action { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.panel--action > .panel__head { flex: 0 0 auto; }
+.panel--items { flex: 0 0 auto; }
+.panel--items .queue { padding: 10px 14px; }
+.panel__meta { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.1em; color: var(--text-faint); }
+/* 执行按钮钉在右下角：多出来的高度留给说明，按钮永远在同一个位置 */
+.combat__hint { margin-top: auto; }
+.rest-row--execute { flex: 0 0 auto; }
+.rest-row--execute .btn { white-space: nowrap; }
+.rest-row--execute .btn .faint { margin-left: 7px; font-size: 0.719rem; letter-spacing: 0.12em; }
+
 .log { max-height: 360px; overflow-y: auto; padding: 4px 16px 12px; display: flex; flex-direction: column; gap: 7px; }
 .log__line { font-size: 0.813rem; line-height: 1.7; color: var(--text-dim); border-left: 1px solid var(--line-2); padding-left: 9px; animation: logIn 0.35s var(--ease) both; }
 .log__line b { color: var(--text); font-weight: 500; }
@@ -524,10 +549,28 @@
 .log__line--miss { border-left-color: #3a3f44; color: var(--text-faint); }
 .log__line--hurt { border-left-color: var(--blood-2); color: #d9aeae; }
 .log__line--sys { border-left-color: var(--gold); color: #cdbb95; }
-@keyframes logIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 
-.battle-bars { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
-.battle-bars .stat-line { font-size: 0.844rem; letter-spacing: 0.06em; }
+/* 战斗叙述：主视觉。正文用衬线、行距放宽，最新一条加左缘高亮 */
+.log--story { max-height: none; padding: 14px 20px 18px; gap: 11px; }
+.log--story .log__line {
+  font-family: var(--serif);
+  font-size: 1.031rem;
+  line-height: 1.95;
+  color: #ccd6d0;
+  border-left: 2px solid var(--line-2);
+  padding-left: 12px;
+}
+.log--story .log__line--miss { color: #9aa6a0; }
+.log--story .log__line--hurt { color: #e0b4b4; }
+.log--story .log__line--sys { color: #d3c2a0; }
+.log--story .log__line:last-child {
+  color: var(--bone);
+  border-left-color: var(--mint);
+  background: linear-gradient(90deg, rgba(143, 224, 182, 0.06), transparent 62%);
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+@keyframes logIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 
 /* ---------- 弹窗 ---------- */
 .modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(3, 5, 8, 0.78); backdrop-filter: blur(7px); animation: fadeIn 0.22s var(--ease); }
@@ -697,8 +740,7 @@
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1180px) {
-  .map, .safe, .combat { grid-template-columns: minmax(0, 1fr); }
-  .combat__side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .map, .safe { grid-template-columns: minmax(0, 1fr); }
   .enemy { grid-template-columns: 210px minmax(0, 1fr); }
 }
 @media (max-width: 1080px) {
@@ -711,7 +753,6 @@
   .map__grid { grid-template-columns: minmax(0, 1fr); }
   .enemy { grid-template-columns: minmax(0, 1fr); }
   .enemy__art .art { min-height: 150px; border-right: 0; border-bottom: 1px solid var(--line-2); }
-  .combat__side { grid-template-columns: minmax(0, 1fr); }
   .talent-grid { grid-template-columns: minmax(0, 1fr); }
   .attr-pick { grid-template-columns: repeat(3, 1fr); }
   .rail { grid-template-columns: minmax(0, 1fr); }
@@ -898,13 +939,12 @@
    放不下的部分交给正文区 / 侧栏自己滚。
    ============================================================ */
 
-/* ---------- 战斗：两栏各自成滚动区，技能栏不会顶出视口 ---------- */
+/* ---------- 战斗：左列叙述自滚、右列行动自滚，互不挤压 ---------- */
 .screen--combat .stage__main > .chapter { flex: 0 0 auto; }
 .screen--combat .combat { flex: 1 1 auto; min-height: 0; align-items: stretch; }
-.screen--combat .combat__main { min-height: 0; overflow-y: auto; padding-right: 2px; }
-.screen--combat .combat__side { min-height: 0; overflow-y: auto; padding-right: 2px; padding-bottom: 44px; }
-.screen--combat .combat__side > .panel:last-child { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.screen--combat .log { flex: 1 1 auto; min-height: 60px; max-height: none; }
+.screen--combat .combat__main { min-height: 0; overflow: hidden; padding-right: 2px; }
+.screen--combat .combat__side { min-height: 0; overflow: hidden; padding-bottom: 42px; }
+.screen--combat .log--story { flex: 1 1 auto; min-height: 60px; max-height: none; }
 
 /* ---------- ≤900px 可视高：笔记本 ---------- */
 @media (max-height: 900px) {
@@ -956,7 +996,6 @@
   .arena__head { padding: 8px 12px; }
   .arena__body { padding: 9px 12px; gap: 9px; }
   .timeline__track { height: 18px; }
-  .battle-bars { padding: 10px 12px; gap: 6px; }
 }
 
 /* ---------- ≤780px：战斗专项（敌人压成一条，技能排两行） ----------
@@ -987,21 +1026,56 @@
   }
   .screen--combat .enemy__intent-now { font-size: 0.781rem; }
   .screen--combat .enemy__intent .bar--steady { flex: 1 1 120px; }
-  .screen--combat .skills { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .screen--combat .skill { padding: 6px 9px; gap: 2px; }
-  .screen--combat .skill__name { font-size: 0.938rem; }
-  .screen--combat .skill__desc {
-    font-size: 0.75rem;
-    line-height: 1.5;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
   .screen--combat .skill__meta { font-size: 0.75rem; }
   .screen--combat .arena__head { padding: 7px 12px; }
   .screen--combat .arena__body { padding: 8px 12px; gap: 8px; }
   .screen--combat .timeline { gap: 4px; }
   .screen--combat .timeline__ticks { font-size: 0.688rem; }
   .screen--combat .timeline__track { height: 16px; }
+}
+
+/* ---------- 行动列：矮窗下收描述，保证六个技能都看得见 ----------
+   技能描述不会丢，完整文本挂在按钮的 title 上。 */
+@media (max-height: 720px) {
+  .skills { padding: 8px 10px; gap: 5px; }
+  .skill { padding: 7px 10px; }
+  .skill__desc { display: none; }
+  .panel--items .queue { padding: 8px 12px; }
+}
+
+/* ---------- 窄屏：行动列回到单列，叙述仍占主位 ---------- */
+@media (max-width: 1180px) {
+  .combat { grid-template-columns: minmax(0, 1fr) 330px; }
+}
+@media (max-width: 900px) {
+  .combat { grid-template-columns: minmax(0, 1fr); }
+  .screen--combat .combat__side { padding-bottom: 6px; }
+  .combat__hint { margin-top: 0; }
+}
+
+/* ---------- 矮窗：说明让位给技能与执行按钮 ----------
+   620 高的笔记本上，六个技能 + 执行按钮必须同时可见；说明只是辅助。 */
+@media (max-height: 760px) {
+  .combat__hint { display: none; }
+  .rest-row--execute { margin-top: auto; }
+  .panel--items .panel__head { padding: 7px 13px; }
+  .panel--items .queue { padding: 8px 12px; gap: 5px; }
+  .queue__chip { padding: 3px 8px; font-size: 0.75rem; }
+  .rest-row--execute .btn { padding-block: 9px; }
+  .arena__body { padding: 10px 14px; }
+}
+
+/* ---------- 战斗结束：单列铺满，结算内容居中，别在底部留一大块空洞 ---------- */
+.combat--solo .arena { flex: 1 1 auto; display: flex; flex-direction: column; }
+.combat--solo .arena__body { flex: 1 1 auto; justify-content: center; align-items: center; gap: 22px; }
+.combat--solo .arena__body > .outcome { width: 100%; max-width: 760px; }
+.combat--solo .arena__body > .rest-row { width: 100%; max-width: 320px; }
+
+/* ---------- 矮窗：七个行动（含处决）也要排得下，卡片再压一档 ---------- */
+@media (max-height: 720px) {
+  .skills { padding: 6px 10px; }
+  .skill { padding: 4px 9px; }
+  .skill__name { font-size: 0.906rem; }
+  .skill__meta { font-size: 0.719rem; }
+  .panel--action .panel__head { padding: 9px 13px; }
 }

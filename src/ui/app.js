@@ -332,6 +332,12 @@ export class App {
     const modals = modalsOverlay(game);
     if (modals) view.append(modals);
 
+    // 战斗叙述要停在最新一条：增量渲染不会重建节点，所以这里手动跟到底部。
+    // 只有玩家本来就贴着底部时才跟，往上翻看旧记录时不要抢滚动条。
+    const story = this.root.querySelector('.log--story');
+    const atBottom = story ? story.scrollHeight - story.scrollTop - story.clientHeight < 80 : false;
     patchChildren(this.root, view);
+    const storyNext = this.root.querySelector('.log--story');
+    if (storyNext && (atBottom || !story)) storyNext.scrollTop = storyNext.scrollHeight;
   }
 }

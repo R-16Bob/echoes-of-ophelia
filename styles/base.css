@@ -338,7 +338,7 @@ a { color: var(--mint); }
 .hud__id { display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
 .hud__id .name { font-family: var(--serif); font-size: 1.094rem; letter-spacing: 0.16em; color: var(--bone); }
 .hud__id .area { font-size: 0.781rem; letter-spacing: 0.2em; color: var(--text-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hud__bars { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 620px; }
+.hud__bars { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; max-width: 780px; }
 .hud__xpgroup { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .hud__xpgroup .hud__coins { align-self: end; padding-bottom: 2px; }
 .hud__gear { background: transparent; color: var(--text-dim); font-size: 1.031rem; }
