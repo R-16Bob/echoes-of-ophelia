@@ -106,27 +106,6 @@ export function prologueStage(game, app, main) {
   return h('div', { class: 'stage' }, prologueRail(game, app), main);
 }
 
-export function taskStrip(game) {
-  const pro = game.state.pro;
-  if (!pro) return null;
-  return h(
-    'div',
-    { class: 'tasks-strip' },
-    TASK_ORDER.map((id) => {
-      const task = PROLOGUE_TASKS[id];
-      const data = pro.tasks[id];
-      if (!data || !data.unlocked) return null;
-      return h(
-        'div',
-        { class: 'tasks-strip__item' },
-        h('span', { class: `tag ${id === 'main' ? 'tag--talent' : 'tag--item'}` }, TASK_LABELS[id]),
-        h('b', {}, task.title),
-        h('span', { class: 'faint' }, `${data.clues.length} / ${task.goal}`),
-      );
-    }),
-  );
-}
-
 // ── 对话 ─────────────────────────────────────────────
 
 export function prologueDialogueScreen(game, app) {
@@ -188,12 +167,15 @@ function nextStepText(game) {
   const node = ctl.currentNode();
   if (!node) return '西馆里已经没有别的动静了。';
   const room = getRoom(node.room);
+  const far = !ctl.canReach(node.room);
   if (ctl.storyReady(node.room)) {
-    return `「${room.name}」里有动静——过去看看。`;
+    return far ? `「${room.name}」里有动静——先回走廊，再过去看看。` : `「${room.name}」里有动静——过去看看。`;
   }
   const per = pro.duo ? 6 : 10;
   const left = Math.max(1, Math.ceil((node.at - pro.progress) / per));
-  return `在「${room.name}」再调查约 ${left} 次 → ${node.title}`;
+  return far
+    ? `先回走廊，再到「${room.name}」调查约 ${left} 次 → ${node.title}`
+    : `在「${room.name}」再调查约 ${left} 次 → ${node.title}`;
 }
 
 function planRoom(game, app, id, selectedId) {
@@ -205,11 +187,13 @@ function planRoom(game, app, id, selectedId) {
   const stats = ctl.roomCardStats(id);
   const story = ctl.storyReady(id);
   const advance = ctl.advanceRoom() === id;
+  const far = state === 'open' && !here && !ctl.canReach(id);
   let meta;
   if (state === 'sealed') meta = '已封门';
   else if (state === 'locked') meta = '锁着';
   else if (def.safehouse) meta = '安全屋';
-  else if (story) meta = '有动静';
+  else if (story) meta = far ? '有动静 · 要先回走廊' : '有动静';
+  else if (far) meta = '要先回走廊';
   else if (!stats.total) meta = '只有通用事件';
   else meta = `专属 ${stats.seen} / ${stats.total}`;
   return h(
@@ -250,20 +234,37 @@ function roomAction(game, id) {
   if (def.safehouse) {
     return { label: '只能在剧情里进去', hint: '保健室是歇脚的地方，不会抽事件卡', disabled: true, primary: false };
   }
-  if (story && here) {
-    return { label: '进去看看', hint: '这里有动静', disabled: false, primary: true };
-  }
-  if (!here) {
+  if (here) {
+    if (story) return { label: '进去看看', hint: '这里有动静', disabled: false, primary: true };
     return {
-      label: story ? `穿过走廊去${def.name}` : `穿过走廊去${def.name}`,
-      hint: '路上会抽一张走廊事件卡',
+      label: `调查${def.name}`,
+      hint: advance ? '在这里调查会推进探索度' : '在这里调查不推进探索度，但能找到线索和物资',
       disabled: false,
       primary: true,
     };
   }
+  if (!ctl.canReach(id)) {
+    return {
+      label: '要先回到走廊',
+      hint: `从这里没有门直通${def.name}`,
+      disabled: true,
+      primary: false,
+    };
+  }
+  if (ctl.needsCorridor(id)) {
+    return {
+      label: '移动到走廊',
+      hint: '穿过走廊会抽一张走廊事件卡',
+      disabled: false,
+      primary: true,
+    };
+  }
+  // 已经站在走廊：推门就是，不用再抽卡。
   return {
-    label: `调查${def.name}`,
-    hint: advance ? '在这里调查会推进探索度' : '在这里调查不推进探索度，但能找到线索和物资',
+    label: story ? `去${def.name}看看` : `去${def.name}调查`,
+    hint: story
+      ? '走廊就在身后，过去不会抽事件卡'
+      : advance ? '走廊就在身后，不会抽卡；在这里调查会推进探索度' : '走廊就在身后，不会抽卡；在这里调查不推进探索度',
     disabled: false,
     primary: true,
   };
@@ -357,7 +358,6 @@ export function prologueMapScreen(game, app) {
                 h('b', {}, clues.length ? clues.map((clue) => clue.title).join('、') : '还没有线索'),
               ),
             ),
-            taskStrip(game),
             h(
               'div',
               { class: 'room-detail__foot' },
@@ -371,11 +371,6 @@ export function prologueMapScreen(game, app) {
                 },
                 h('span', {}, action.label),
                 action.hint ? h('span', { class: 'btn__hint' }, action.hint) : null,
-              ),
-              h(
-                'button',
-                { class: 'btn btn--quiet btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openSaves('save') },
-                '存档',
               ),
             ),
           ),

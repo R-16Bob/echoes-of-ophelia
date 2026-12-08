@@ -143,14 +143,6 @@
 .room-detail__foot .btn--quiet { align-items: center; }
 .room-detail__foot .btn--quiet .btn__hint { text-align: center; }
 
-.tasks-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-.tasks-strip__item {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 11px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.015);
-  font-size: 0.844rem;
-}
-.tasks-strip__item b { font-weight: 500; color: var(--text); }
-
 /* ── 事件 ─────────────────────────────────── */
 .event-panel__tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .screen--fit .scene-art--slim { height: min(clamp(120px, 16vw, 210px), 22vh); }

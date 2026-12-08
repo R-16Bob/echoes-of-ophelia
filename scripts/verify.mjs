@@ -397,16 +397,28 @@ pro.prologue.skipDialogue();
 ok('序章开场后进入地图', pro.screen === 'pro-map');
 ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0);
 ok('序章任务进度可读', pro.prologue.taskProgress('main') === 0);
-// 换房间要穿过走廊：路上那张卡不涨探索度，到了推进房间调查才涨。
+// 走廊是枢纽：从房间里出发只能先走回走廊（抽一张走廊卡），站在走廊时推门进别的房间不抽卡。
+ok('从门厅只能走回走廊', pro.prologue.canReach('hall') && !pro.prologue.canReach('council'));
+pro.prologue.explore('council');
+ok('不连通的房间不能直接走', pro.screen === 'pro-map' && pro.state.pro.eventId === null);
 pro.prologue.explore('hall');
 ok('序章可以抽事件', pro.screen === 'pro-event' && Boolean(pro.prologue.event()));
-ok('序章穿过走廊抽的是走廊的卡', pro.state.pro.eventRoom === 'hall' && pro.state.pro.travel === 'hall');
+ok('序章走回走廊抽的是走廊的卡', pro.state.pro.eventRoom === 'hall' && pro.state.pro.travel === 'hall');
 const firstPick = pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok);
 pro.prologue.choose(firstPick);
 ok('序章事件进入结算', pro.screen === 'pro-outcome');
 const beforeProgress = pro.state.pro.progress;
 pro.prologue.continueOutcome();
-ok('序章穿过走廊不涨探索度', pro.state.pro.progress === beforeProgress && pro.state.pro.room === 'hall');
+ok('序章走回走廊不涨探索度', pro.state.pro.progress === beforeProgress && pro.state.pro.room === 'hall');
+ok('站在走廊可以直达别的房间', pro.prologue.canReach('gate') && !pro.prologue.needsCorridor('gate'));
+pro.prologue.explore('gate');
+ok('从走廊去别的房间不抽走廊卡', pro.state.pro.room === 'gate' && pro.state.pro.travel === null && pro.state.pro.eventRoom === 'gate');
+pro.prologue.choose(pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok));
+pro.prologue.continueOutcome();
+ok('在非推进房间调查不涨探索度', pro.state.pro.progress === beforeProgress && pro.state.pro.room === 'gate');
+pro.prologue.explore('hall');
+pro.prologue.choose(pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok));
+pro.prologue.continueOutcome();
 pro.prologue.explore('hall');
 pro.prologue.choose(pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok));
 pro.prologue.continueOutcome();
@@ -1020,9 +1032,10 @@ for (let step = 0; step < 200; step += 1) {
   if (flow.screen === 'pro-ending') break;
   if (flow.screen === 'pro-dialogue') flow.prologue.skipDialogue();
   else if (flow.screen === 'pro-map') {
-    // 跟着流程走：剧情就绪就去触发，否则去推进房间调查。
+    // 跟着流程走：剧情就绪就去触发，否则去推进房间调查；不连通就先回走廊。
     const node = flow.prologue.currentNode();
-    flow.prologue.explore(node ? node.room : flow.state.pro.room);
+    const want = node ? node.room : flow.state.pro.room;
+    flow.prologue.explore(flow.prologue.canReach(want) ? want : 'hall');
   } else if (flow.screen === 'pro-milestone') flow.prologue.enterMilestone();
   else if (flow.screen === 'pro-event') {
     const event = flow.prologue.event();

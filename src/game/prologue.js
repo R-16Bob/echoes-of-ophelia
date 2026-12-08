@@ -3,7 +3,8 @@
 //
 // 探索规则（详见 data/prologue/flow.js 与 rooms.js）：
 //   · 房间是探索单元：每间房有自己的专属事件卡，抽完由全馆通用的泛用池兜底。
-//   · 换房间必须穿过走廊，路上抽一张走廊事件卡。
+//   · 走廊是枢纽：从房间里出发只能先走回走廊（路上抽一张走廊卡），
+//     站在走廊时推门进别的房间不再抽卡；不连通的房间之间不能直接走。
 //   · 探索度闸门：只有当前剧情节点的「推进房间」里的调查才涨探索度，
 //     涨到节点阈值就封顶；到点后那间房挂出剧情标记，玩家自己走进去才触发固定剧情。
 
@@ -368,10 +369,26 @@ export class Prologue {
     while (recent.length > RECENT_LIMIT) recent.shift();
   }
 
+  /** 当前房间和目标之间有没有门。走廊是枢纽：从房间里出发，只能先走回走廊。 */
+  canReach(target) {
+    const p = this.p;
+    if (!p || !target || target === p.room) return true;
+    const from = getRoom(p.room);
+    if (!from) return true;
+    return (from.links || []).includes(target);
+  }
+
+  /** 走过去要不要先穿过走廊：只有「从房间里走进走廊」才算。 */
+  needsCorridor(target) {
+    const def = getRoom(target);
+    return Boolean(def && def.hub && target !== this.p.room);
+  }
+
   /**
    * 调查一间房。
    * · 目标就是当前房间 → 抽这间房的事件卡（剧情就绪时改触发固定剧情）。
-   * · 目标是别的房间   → 先穿过走廊抽一张走廊卡，结算后才算到达。
+   * · 目标要从走廊中转   → 先抽一张走廊卡，结算后才算到达。
+   * · 已经站在走廊       → 直接推门进去，不抽卡。
    */
   explore(roomId) {
     const p = this.p;
@@ -380,28 +397,24 @@ export class Prologue {
     const def = getRoom(target);
     if (!def || def.safehouse) return;
     if (this.roomState(target) !== 'open') return;
+    if (!this.canReach(target)) {
+      this.game.notify('从这里走不到那里——先移动到走廊。');
+      return;
+    }
 
+    if (this.needsCorridor(target)) {
+      // 走回走廊：路上抽一张走廊事件卡，结算后才算到。
+      p.travel = target;
+      this.drawInto('hall');
+      return;
+    }
+
+    p.room = target;
     if (this.storyReady(target)) {
-      if (target !== p.room) {
-        // 剧情在别的房间：先走过去。
-        this.travelTo(target);
-        return;
-      }
       this.triggerNode(this.currentNode());
       return;
     }
-
-    if (target !== p.room) {
-      this.travelTo(target);
-      return;
-    }
     this.drawInto(target);
-  }
-
-  /** 穿过走廊去另一间房：路上抽一张走廊事件卡，结算后才算到达。 */
-  travelTo(target) {
-    this.p.travel = target;
-    this.drawInto('hall');
   }
 
   drawInto(roomId) {

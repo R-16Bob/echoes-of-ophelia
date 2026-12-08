@@ -231,9 +231,12 @@ a1_gate: {
 ### 6.2 地图与探索
 
 - 地图是平面图 + 右侧详情。点击房间只改变选中（`app.selectProRoom`），点右侧按钮才真正行动。
+- **走廊是枢纽**（`rooms.js` 的 `hub: true` + `links`）：
+  - `canReach(target)`：当前房间的 `links` 里有没有目标；没有就是「从这里没有门直通」，按钮置灰，只能先回走廊；
+  - `needsCorridor(target)`：目标就是走廊本身时才抽卡——从房间里「移动到走廊」抽一张走廊卡（`p.travel = 'hall'`，结算后才算到）；
+  - 已经站在走廊时去别的房间直接 `p.room = target`，**不抽卡**，落地后按下面的规则继续。
 - `Prologue.explore(roomId)`：
   - 目标就是当前房间 → `drawInto(roomId)`：先抽该房间**专属卡**（`isRoomExclusive` 且未抽过），抽完抽**泛用池**（`rooms: '*'` 或包含该房间），泛用池用 `p.recent` 滑动窗口（6 张）去重；
-  - 目标是别的房间 → `travelTo()`：先抽一张**走廊**卡，结算后才算到达；
   - 该房间 `storyReady()` → 触发固定剧情（`triggerNode`），不抽卡。
 - **探索度闸门**：`continueOutcome()` 只在「没有在移动」且「当前房间 === `currentNode().room`」时才涨进度，且不超过节点 `at`。其它房间的调查只给线索、道具和代价。
 - 保健室是安全屋（`safehouse: true`），不抽卡，只能在剧情里进入；离开即封门（`flags.infirmarySealed`），离开后直接站到走廊，不再抽卡。
@@ -635,6 +638,7 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 | `Prologue.start()` | 同上 | 初始化 `state.pro`、进 A1 |
 | `Prologue.playScene/skipDialogue/finishScene` | 同上 | 对话流程 |
 | `Prologue.currentNode/advanceRoom/storyReady/triggerNode` | 同上 | 流程节点与探索度闸门 |
+| `Prologue.canReach/needsCorridor` | 同上 | 房间连通与「要不要穿过走廊」 |
 | `Prologue.roomState/roomLockHint/roomCardStats` | 同上 | 房间状态与专属卡进度 |
 | `Prologue.openMilestone/enterMilestone` | 同上 | 固定剧情卡 |
 | `Prologue.explore/openEvent/choose` | 同上 | 探索与事件 |
