@@ -397,13 +397,20 @@ pro.prologue.skipDialogue();
 ok('序章开场后进入地图', pro.screen === 'pro-map');
 ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0);
 ok('序章任务进度可读', pro.prologue.taskProgress('main') === 0);
-pro.prologue.explore();
+// 换房间要穿过走廊：路上那张卡不涨探索度，到了推进房间调查才涨。
+pro.prologue.explore('hall');
 ok('序章可以抽事件', pro.screen === 'pro-event' && Boolean(pro.prologue.event()));
-pro.prologue.choose(0);
+ok('序章穿过走廊抽的是走廊的卡', pro.state.pro.eventRoom === 'hall' && pro.state.pro.travel === 'hall');
+const firstPick = pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok);
+pro.prologue.choose(firstPick);
 ok('序章事件进入结算', pro.screen === 'pro-outcome');
 const beforeProgress = pro.state.pro.progress;
 pro.prologue.continueOutcome();
-ok('序章结算推进探索度', pro.state.pro.progress > beforeProgress);
+ok('序章穿过走廊不涨探索度', pro.state.pro.progress === beforeProgress && pro.state.pro.room === 'hall');
+pro.prologue.explore('hall');
+pro.prologue.choose(pro.prologue.event().choices.findIndex((c) => pro.prologue.choiceAvailable(c).ok));
+pro.prologue.continueOutcome();
+ok('序章在推进房间调查才涨探索度', pro.state.pro.progress > beforeProgress);
 
 pro.prologue.startBattle('cat');
 ok('序章进入战斗', pro.screen === 'combat' && pro.combat.enemy.id === 'cat');
@@ -1013,10 +1020,15 @@ for (let step = 0; step < 200; step += 1) {
   if (flow.screen === 'pro-ending') break;
   if (flow.screen === 'pro-dialogue') flow.prologue.skipDialogue();
   else if (flow.screen === 'pro-map') {
-    flow.state.pro.progress = Math.min(100, flow.state.pro.progress + 12);
-    flow.prologue.explore();
+    // 跟着流程走：剧情就绪就去触发，否则去推进房间调查。
+    const node = flow.prologue.currentNode();
+    flow.prologue.explore(node ? node.room : flow.state.pro.room);
   } else if (flow.screen === 'pro-milestone') flow.prologue.enterMilestone();
-  else if (flow.screen === 'pro-event') flow.prologue.choose(0);
+  else if (flow.screen === 'pro-event') {
+    const event = flow.prologue.event();
+    const pick = event.choices.findIndex((c) => flow.prologue.choiceAvailable(c).ok);
+    flow.prologue.choose(pick >= 0 ? pick : 0);
+  }
   else if (flow.screen === 'pro-outcome') flow.prologue.continueOutcome();
   else if (flow.screen === 'pro-cards') flow.prologue.chooseCard(flow.state.pro.cardChoices[0]);
   else if (flow.screen === 'pro-shop') flow.prologue.leaveShop();

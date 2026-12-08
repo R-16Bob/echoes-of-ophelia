@@ -1,12 +1,22 @@
 // 序章「西馆的午后」控制器。
 // 复用 Game 的角色数值、检定、战斗与存档，但流程、事件、任务与界面都是独立的。
+//
+// 探索规则（详见 data/prologue/flow.js 与 rooms.js）：
+//   · 房间是探索单元：每间房有自己的专属事件卡，抽完由全馆通用的泛用池兜底。
+//   · 换房间必须穿过走廊，路上抽一张走廊事件卡。
+//   · 探索度闸门：只有当前剧情节点的「推进房间」里的调查才涨探索度，
+//     涨到节点阈值就封顶；到点后那间房挂出剧情标记，玩家自己走进去才触发固定剧情。
 
 import { Rng, randomSeed } from '../core/rng.js';
 import { getAttr, getPerCheckHpCost } from './stats.js';
-import { rollCheck, DIFFICULTY } from './checks.js';
+import { rollCheck } from './checks.js';
 import { Combat } from './combat.js';
 import { getPrologueEnemy } from '../data/prologue/enemies.js';
-import { getPrologueEvent, DUO_EVENTS, ALONE_EVENTS } from '../data/prologue/events.js';
+import {
+  PROLOGUE_EVENTS, getPrologueEvent, eventFitsRoom, isRoomExclusive,
+} from '../data/prologue/events.js';
+import { getRoom } from '../data/prologue/rooms.js';
+import { PROLOGUE_FLOW } from '../data/prologue/flow.js';
 import { getScene } from '../data/prologue/script.js';
 import {
   PROLOGUE_TASKS, STORY_CLUES, PROLOGUE_SHOP_STOCK, PROLOGUE_START,
@@ -14,10 +24,14 @@ import {
 } from '../data/prologue/meta.js';
 import { getPrologueCard, makeCardInstance, EROSION_CARDS, AWAKENING_CARDS } from '../data/prologue/cards.js';
 import { getClueDef } from '../data/clues.js';
-import { getEquip, ITEMS } from '../data/equipment.js';
+import { getEquip, getThing, ITEMS } from '../data/equipment.js';
+import { getTalent } from '../data/talents.js';
 import { audio } from '../audio/index.js';
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+
+/** 泛用池的滑动窗口：最近抽过的这几张不重复抽。 */
+const RECENT_LIMIT = 6;
 
 function shuffled(rng, list) {
   return rng.shuffle(list.slice());
@@ -64,14 +78,19 @@ export class Prologue {
         club: { unlocked: false, clues: [] },
       },
       yearning: { blue: 0, red: 0, count: 0 },
-      duoDeck: shuffled(game.rng, Object.keys(DUO_EVENTS)),
-      aloneDeck: shuffled(game.rng, Object.keys(ALONE_EVENTS)),
+      room: 'gate',
+      rooms: {},
+      done: [],
+      travel: null,
+      recent: [],
       eventId: null,
+      eventRoom: null,
       choice: null,
       outcome: null,
       cardChoices: [],
       afterCards: null,
       shopDone: false,
+      shopVisits: 0,
       shopStock: clone(PROLOGUE_SHOP_STOCK),
       bgm: 'prologueWarm',
     };
@@ -89,15 +108,42 @@ export class Prologue {
     this.state = this.game.state;
     this.state.mode = 'prologue';
     this.game.mode = 'prologue';
+    const p = this.p;
     // 商店状态只存 id/sold，价格与文案从当前定义补回。
-    if (Array.isArray(this.p.shopStock)) {
-      this.p.shopStock = this.p.shopStock.map((entry) => {
+    if (Array.isArray(p.shopStock)) {
+      p.shopStock = p.shopStock.map((entry) => {
         const def = PROLOGUE_SHOP_STOCK.find((goods) => goods.id === entry.id);
         return def ? { ...def, sold: Boolean(entry.sold) } : entry;
       });
     }
-    const phase = this.p.phase;
+    this.migrate();
+    const phase = p.phase;
     this.game.setScreen(phase === 'dialogue' ? 'pro-dialogue' : this.screenForPhase(phase));
+  }
+
+  /** 旧存档没有房间与流程字段：按旧标记尽量还原，缺失的补默认值。 */
+  migrate() {
+    const p = this.p;
+    if (!p.room) p.room = 'gate';
+    if (!p.rooms || typeof p.rooms !== 'object') p.rooms = {};
+    if (!Array.isArray(p.recent)) p.recent = [];
+    if (p.travel === undefined) p.travel = null;
+    if (p.eventRoom === undefined) p.eventRoom = null;
+    if (typeof p.shopVisits !== 'number') p.shopVisits = p.shopDone ? 1 : 0;
+    if (!Array.isArray(p.done)) {
+      const f = p.flags || {};
+      const done = [];
+      if (f.cat) done.push('cat');
+      if (f.a2 || f.club) done.push('infirmary');
+      if (f.club && p.progress >= 30) done.push('key');
+      if (f.doll) done.push('doll');
+      if (f.attack) done.push('firstwork');
+      if (f.memory) done.push('memory');
+      if (p.progress >= 100) done.push('phantom');
+      p.done = PROLOGUE_FLOW.map((node) => node.id).filter((id) => done.includes(id));
+      if (f.a2) p.flags.infirmaryOpen = true;
+      if (f.a2 || f.club) p.flags.infirmarySealed = true;
+    }
   }
 
   screenForPhase(phase) {
@@ -182,9 +228,7 @@ export class Prologue {
     this.p.scene = null;
     switch (next) {
       case 'shop':
-        this.p.phase = 'shop';
-        this.p.bgm = 'prologueShop';
-        this.game.setScreen('pro-shop');
+        this.openShop();
         break;
       case 'battleCat':
         this.startBattle('cat');
@@ -216,6 +260,76 @@ export class Prologue {
     const clue = STORY_CLUES[key];
     if (clue) this.addClue(clue);
     if (sceneId === 'a2_infirmary') this.p.tasks.club.unlocked = true;
+    // 独自回到保健室时，床头那根球棒已经在手里了。
+    if (sceneId === 'a4_alone') this.p.flags.baton = true;
+  }
+
+  // ── 房间 ─────────────────────────────────────────────
+
+  roomRuntime(id) {
+    const rooms = this.p.rooms;
+    if (!rooms[id]) rooms[id] = { seen: [] };
+    return rooms[id];
+  }
+
+  /** 'open' | 'locked' | 'sealed' */
+  roomState(id) {
+    const def = getRoom(id);
+    if (!def) return 'locked';
+    const p = this.p;
+    if (def.seal && p.flags[def.seal.flag]) return 'sealed';
+    const unlock = def.unlock;
+    if (!unlock) return 'open';
+    if (unlock.flag && !p.flags[unlock.flag]) return 'locked';
+    if (unlock.item && !this.state.inventory.some((entry) => entry.id === unlock.item)) return 'locked';
+    return 'open';
+  }
+
+  roomLockHint(id) {
+    const def = getRoom(id);
+    if (!def) return '';
+    if (this.roomState(id) === 'sealed') return def.seal ? def.seal.hint : '';
+    return def.unlock ? def.unlock.hint : '';
+  }
+
+  /** 这间房当前阶段能抽到的卡（已按双人 / 独自过滤）。 */
+  deckFor(roomId) {
+    const duo = Boolean(this.p.duo);
+    return Object.values(PROLOGUE_EVENTS).filter((event) => {
+      if (duo && event.duo === false) return false;
+      if (!duo && event.duo === true) return false;
+      return eventFitsRoom(event, roomId);
+    });
+  }
+
+  /** 房间专属卡的抽取进度：{ total, seen } */
+  roomCardStats(roomId) {
+    const exclusive = this.deckFor(roomId).filter((event) => isRoomExclusive(event, roomId));
+    const seen = this.roomRuntime(roomId).seen;
+    return {
+      total: exclusive.length,
+      seen: exclusive.filter((event) => seen.includes(event.id)).length,
+    };
+  }
+
+  // ── 流程 ─────────────────────────────────────────────
+
+  /** 下一个还没触发的剧情节点。 */
+  currentNode() {
+    const done = this.p.done || [];
+    return PROLOGUE_FLOW.find((node) => !done.includes(node.id)) || null;
+  }
+
+  /** 只有在这间房调查才涨探索度。 */
+  advanceRoom() {
+    const node = this.currentNode();
+    return node ? node.room : null;
+  }
+
+  /** 探索度已经涨到阈值，这间房的固定剧情正在等人进去。 */
+  storyReady(roomId) {
+    const node = this.currentNode();
+    return Boolean(node && node.room === roomId && this.p.progress >= node.at);
   }
 
   // ── 地图 / 探索 ──────────────────────────────────────
@@ -225,100 +339,137 @@ export class Prologue {
     this.p.phase = 'map';
     this.p.bgm = this.p.duo ? 'prologueExplore' : 'prologueAlone';
     this.game.setScreen('pro-map');
-    queueMicrotask(() => {
-      if (this.game.screen === 'pro-map') this.checkMilestones();
-    });
   }
 
-  nextThreshold() {
-    const p = this.p;
-    if (p.duo) {
-      if (!p.flags.cat && p.progress < 10) return 10;
-      if (!p.flags.club && p.progress < 20) return 20;
-      if (!p.flags.a2 && p.progress < 25) return 25;
-      if (!p.flags.doll && p.progress < 32) return 32;
-      if (!p.flags.attack && p.progress < 50) return 50;
-      return 50;
-    }
-    if (!p.flags.memory && p.progress < 75) return 75;
-    return 100;
+  drawCard(roomId) {
+    const pool = this.deckFor(roomId);
+    if (!pool.length) return null;
+    const seen = this.roomRuntime(roomId).seen;
+    const fresh = pool.filter((event) => isRoomExclusive(event, roomId) && !seen.includes(event.id));
+    if (fresh.length) return fresh[this.game.rng.int(0, fresh.length - 1)];
+    // 专属抽完：由泛用池兜底，滑动窗口内不重复。
+    const recent = this.p.recent || [];
+    let general = pool.filter((event) => !isRoomExclusive(event, roomId) && !recent.includes(event.id));
+    if (!general.length) general = pool.filter((event) => !isRoomExclusive(event, roomId));
+    if (!general.length) general = pool;
+    return general[this.game.rng.int(0, general.length - 1)];
   }
 
-  checkMilestones() {
+  markSeen(id, roomId) {
+    const event = getPrologueEvent(id);
     const p = this.p;
-    if (!p || p.phase !== 'map') return false;
-    if (p.duo && !p.flags.cat && p.progress >= 10) {
-      p.flags.cat = true;
-      p.progress = 10;
-      this.openMilestone('b1_cat');
-      return true;
-    }
-    if (p.duo && !p.flags.club && p.progress >= 20) {
-      p.flags.club = true;
-      p.progress = 20;
-      this.p.tasks.club.unlocked = true;
-      this.openMilestone('c1_club');
-      return true;
-    }
-    if (p.duo && !p.flags.a2 && p.progress >= 25) {
-      p.flags.a2 = true;
-      p.progress = 25;
-      this.openMilestone('a2_infirmary');
-      return true;
-    }
-    if (p.duo && !p.flags.doll && p.progress >= 32) {
-      p.flags.doll = true;
-      p.progress = 32;
-      this.openMilestone('b2_doll');
-      return true;
-    }
-    if (p.duo && !p.flags.attack && p.progress >= 50) {
-      p.flags.attack = true;
-      p.progress = 50;
-      this.openMilestone('a3_attack');
-      return true;
-    }
-    if (!p.duo && !p.flags.memory && p.progress >= 75) {
-      p.flags.memory = true;
-      p.progress = 75;
-      this.openMilestone('a5_memory');
-      return true;
-    }
-    if (!p.duo && p.progress >= 100) {
-      this.openMilestone('d1_phantom');
-      return true;
-    }
-    return false;
-  }
-
-  explore() {
-    const p = this.p;
-    if (!p || p.phase !== 'map') return;
-    if (p.progress >= 100) {
-      this.openMilestone('d1_phantom');
+    if (isRoomExclusive(event, roomId)) {
+      const runtime = this.roomRuntime(roomId);
+      if (!runtime.seen.includes(id)) runtime.seen.push(id);
       return;
     }
-    const deckKey = p.duo ? 'duoDeck' : 'aloneDeck';
-    if (!p[deckKey].length) {
-      p[deckKey] = shuffled(this.game.rng, Object.keys(p.duo ? DUO_EVENTS : ALONE_EVENTS));
-    }
-    const id = p[deckKey].shift();
-    this.openEvent(id);
+    const recent = p.recent || (p.recent = []);
+    recent.push(id);
+    while (recent.length > RECENT_LIMIT) recent.shift();
   }
 
-  openEvent(id) {
+  /**
+   * 调查一间房。
+   * · 目标就是当前房间 → 抽这间房的事件卡（剧情就绪时改触发固定剧情）。
+   * · 目标是别的房间   → 先穿过走廊抽一张走廊卡，结算后才算到达。
+   */
+  explore(roomId) {
+    const p = this.p;
+    if (!p || p.phase !== 'map') return;
+    const target = roomId || p.room;
+    const def = getRoom(target);
+    if (!def || def.safehouse) return;
+    if (this.roomState(target) !== 'open') return;
+
+    if (this.storyReady(target)) {
+      if (target !== p.room) {
+        // 剧情在别的房间：先走过去。
+        this.travelTo(target);
+        return;
+      }
+      this.triggerNode(this.currentNode());
+      return;
+    }
+
+    if (target !== p.room) {
+      this.travelTo(target);
+      return;
+    }
+    this.drawInto(target);
+  }
+
+  /** 穿过走廊去另一间房：路上抽一张走廊事件卡，结算后才算到达。 */
+  travelTo(target) {
+    this.p.travel = target;
+    this.drawInto('hall');
+  }
+
+  drawInto(roomId) {
+    const card = this.drawCard(roomId);
+    if (card) this.openEvent(card.id, roomId);
+  }
+
+  triggerNode(node) {
+    const p = this.p;
+    if (!node) return;
+    if (!p.done.includes(node.id)) p.done.push(node.id);
+    if (node.flags) node.flags.forEach((flag) => { p.flags[flag] = true; });
+    if (node.tasks) node.tasks.forEach((id) => { if (p.tasks[id]) p.tasks[id].unlocked = true; });
+    if (node.grant) this.applyGrant(node.grant);
+    this.game.logEvent('story', `剧情「${node.title}」`);
+    this.openMilestone(node.milestone);
+  }
+
+  applyGrant(grant) {
+    if (grant.item) {
+      this.giveItem(grant.item);
+      const def = getThing(grant.item);
+      this.game.logEvent('item', `获得「${def ? def.name : grant.item}」`);
+    }
+    if (grant.candy) this.giveItem('candy', grant.candy);
+    if (grant.coins) this.game.addCoins(grant.coins);
+  }
+
+  openEvent(id, roomId) {
     const event = getPrologueEvent(id);
     if (!event) return;
-    this.p.eventId = id;
-    this.p.choice = null;
-    this.p.outcome = null;
-    this.p.phase = 'event';
+    const p = this.p;
+    p.eventId = id;
+    p.eventRoom = roomId || p.room;
+    p.choice = null;
+    p.outcome = null;
+    p.phase = 'event';
+    this.markSeen(id, p.eventRoom);
     this.game.logEvent('event', `事件「${event.title}」`);
     this.game.setScreen('pro-event');
   }
 
+  /** 选项是否可用（持有道具 / 武器 / 专长 / 残响）。 */
   choiceAvailable(choice) {
-    return Boolean(choice);
+    const req = choice && choice.requires;
+    if (!req) return { ok: true };
+    const s = this.state;
+    if (req.item) {
+      const ok = s.inventory.some((entry) => entry.id === req.item);
+      const def = getThing(req.item);
+      return ok ? { ok: true } : { ok: false, reason: `需要持有「${req.label || (def ? def.name : req.item)}」` };
+    }
+    if (req.weapon) {
+      const ok = s.equipment.weapon === req.weapon;
+      const def = getEquip(req.weapon);
+      return ok ? { ok: true } : { ok: false, reason: `需要装备「${req.label || (def ? def.name : req.weapon)}」` };
+    }
+    if (req.talent) {
+      const ok = s.talents.includes(req.talent);
+      const def = getTalent(req.talent);
+      return ok ? { ok: true } : { ok: false, reason: `需要专长「${req.label || (def ? def.name : req.talent)}」` };
+    }
+    if (req.card) {
+      const ok = s.cards.some((card) => card.id === req.card);
+      const def = getPrologueCard(req.card);
+      return ok ? { ok: true } : { ok: false, reason: `需要残响「${req.label || (def ? def.name : req.card)}」` };
+    }
+    return { ok: true };
   }
 
   choose(index) {
@@ -326,6 +477,11 @@ export class Prologue {
     if (!event) return;
     const choice = event.choices[index];
     if (!choice) return;
+    const availability = this.choiceAvailable(choice);
+    if (!availability.ok) {
+      this.game.notify(availability.reason);
+      return;
+    }
     this.p.choice = index;
     let ok = true;
     let check = null;
@@ -393,6 +549,12 @@ export class Prologue {
       const def = getEquip(effects.item) || ITEMS[effects.item];
       lines.push(`获得「${def ? def.name : effects.item}」`);
     }
+    if (effects.consume) {
+      this.game.consumeItem(effects.consume);
+      const def = getThing(effects.consume);
+      lines.push(`用掉了「${def ? def.name : effects.consume}」`);
+    }
+    if (effects.flag) this.p.flags[effects.flag] = true;
     if (effects.clue) {
       this.addClue(effects.clue);
       lines.push(`线索「${effects.clue.title}」`);
@@ -409,9 +571,17 @@ export class Prologue {
     if (!p) return;
     p.steps += 1;
     const gain = p.duo ? this.game.rng.int(5, 7) : 10;
-    p.progress = Math.min(100, p.progress + gain);
-    p.lastGain = gain;
+    const node = this.currentNode();
+    // 探索度闸门：只有「调查当前房间」且这间房正是推进房间时才涨，并且不超过节点阈值。
+    const advancing = !p.travel && node && p.room === node.room;
+    p.lastGain = advancing ? Math.min(gain, node.at - p.progress) : 0;
+    if (advancing) p.progress = Math.min(node.at, p.progress + gain);
+    if (p.travel) {
+      p.room = p.travel;
+      p.travel = null;
+    }
     p.eventId = null;
+    p.eventRoom = null;
     p.outcome = null;
     p.phase = 'map';
     if (p.yearning.count >= 5) {
@@ -594,6 +764,9 @@ export class Prologue {
     const task = this.p.tasks[def.task];
     if (task && !task.clues.includes(clue.id)) task.clues.push(clue.id);
     if (def.task === 'club') this.p.tasks.club.unlocked = true;
+    // 记下这条线索是在哪间房拿到的，地图详情里按房间回看。
+    const rooms = this.p.clueRooms || (this.p.clueRooms = {});
+    rooms[clue.id] = this.p.eventRoom || this.p.room;
     this.game.logEvent('clue', `线索「${def.title}」`);
     this.game.addXp(10);
     return true;
@@ -632,6 +805,24 @@ export class Prologue {
       this.state.inventory.push({ id, uses: uses || item.maxUses || 1 });
     }
     return true;
+  }
+
+  /** 保健室是安全屋：只补给，不抽事件卡。第二次进来时补货。 */
+  openShop() {
+    const p = this.p;
+    if (p.shopVisits >= 1) {
+      // 独自段那次：补货，但球棒已经在床头上，不再摆出来。
+      p.shopStock = clone(PROLOGUE_SHOP_STOCK)
+        .filter((goods) => goods.id !== 'baseball_bat')
+        .map((goods) => ({ ...goods, sold: false }));
+      p.flags.shopWater = false;
+      p.flags.shopRest = false;
+    }
+    p.shopVisits += 1;
+    p.room = 'infirmary';
+    p.phase = 'shop';
+    p.bgm = 'prologueShop';
+    this.game.setScreen('pro-shop');
   }
 
   buy(goodsId) {
@@ -695,7 +886,10 @@ export class Prologue {
       }
     }
     p.shopDone = true;
-    this.p.phase = 'map';
+    // 保健室离开即封门；出门就是走廊，歇脚之后不再抽卡。
+    p.flags.infirmarySealed = true;
+    p.room = 'hall';
+    p.phase = 'map';
     this.game.autoSave('prologue');
     const scene = getScene('a2_after');
     if (scene && !p.flags.a2after) {

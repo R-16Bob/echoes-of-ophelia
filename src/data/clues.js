@@ -3,7 +3,7 @@
 // 这样改文案不会让旧存档继续显示旧文本。
 
 import { EVENTS } from './events.js';
-import { DUO_EVENTS, ALONE_EVENTS } from './prologue/events.js';
+import { DUO_EVENTS, ALONE_EVENTS, GENERAL_EVENTS } from './prologue/events.js';
 import { STORY_CLUES } from './prologue/meta.js';
 
 const CLUE_DEFS = new Map();
@@ -30,6 +30,7 @@ for (const clue of Object.values(STORY_CLUES || {})) register(clue);
 walk(EVENTS);
 walk(DUO_EVENTS);
 walk(ALONE_EVENTS);
+walk(GENERAL_EVENTS);
 
 export function getClueDef(id) {
   return CLUE_DEFS.get(id) || null;

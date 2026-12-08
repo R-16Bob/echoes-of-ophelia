@@ -185,6 +185,9 @@ export function requiresTag(choice) {
     const def = getEquip(req.weapon);
     return h('span', { class: 'tag tag--item' }, `武器 · ${def ? def.name : req.weapon}`);
   }
+  if (req.card) {
+    return h('span', { class: 'tag tag--talent' }, `残响 · ${req.label || req.card}`);
+  }
   return null;
 }
 

@@ -77,7 +77,9 @@ main.js
 | 文件 | 内容 |
 |---|---|
 | `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED 与 after 场景 |
-| `src/data/prologue/events.js` | 随机事件 `DUO_EVENTS`（13 张）、`ALONE_EVENTS`（6 张）、`getPrologueEvent(id)` |
+| `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
+| `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
+| `src/data/prologue/events.js` | 事件卡 `DUO_EVENTS`（15 张）、`ALONE_EVENTS`（8 张）、`GENERAL_EVENTS`（7 张泛用）、`getPrologueEvent(id)`、`eventFitsRoom`、`isRoomExclusive` |
 | `src/data/prologue/enemies.js` | `PROLOGUE_ENEMIES`、`getPrologueEnemy(id)`；cat/doll/firstwork(+crawler phase2)/phantom |
 | `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（8，含 `encouragement`）、`makeCardInstance`（只返回 id + 运行时计数） |
 | `src/data/prologue/meta.js` | 任务 `PROLOGUE_TASKS`、固定线索 `STORY_CLUES`、商店 `PROLOGUE_SHOP_STOCK`、固定剧情卡 `PROLOGUE_MILESTONES`、初始配置 `PROLOGUE_START` |
@@ -131,7 +133,7 @@ dialogue ──▶ map ──┬─▶ milestone ──▶ dialogue ──▶ ma
 - `screenForPhase()` 把 phase 映射到 `pro-map/pro-event/...`。
 - `playScene(id)` → `pro-dialogue`；`skipDialogue()` 直接到场景末尾并 `finishScene()`。
 - `finishScene()` 按 `scene.next` 分流：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 其它场景 id。
-- `toMap()` 会 `queueMicrotask(checkMilestones)`，所以地图渲染后会自动撞剧情。
+- `toMap()` 不再自动触发剧情。探索度到点后，对应房间在地图上挂「有动静」标记，玩家自己走进去调查时 `explore()` 用固定剧情代替事件卡（见 `storyReady()` / `triggerNode()`）。
 - `openMilestone(sceneId)` 先给一张事件卡（`pro-milestone`），玩家点固定选项后 `enterMilestone()` 才进对话。这是用户要求的「固定剧情先出卡」。
 
 ### 固定节点
@@ -140,12 +142,13 @@ dialogue ──▶ map ──┬─▶ milestone ──▶ dialogue ──▶ ma
 |---|---|---|---|
 | 开场 | — | A1 校门 | 地图 |
 | 10% | `flags.cat` | 学生会室门口的黑猫 | 抚摸两次 → b1_after；掉落「铃铛项圈」 |
-| 20% | `flags.club` | 手工社门口 | c1_club；解锁支线 |
-| 25% | `flags.a2` | 保健室 | A2 → 商店（离开送球棒）→ a2_after |
-| 32% | `flags.doll` | 人偶 | b2_after |
-| 50% | `flags.attack` | 遇袭（最初之作→爬虫者） | a3_after → A4 独自 |
-| 75% | `flags.memory` | 钢琴回忆 | a5_memory |
-| 100% | — | 幻影 | 必败 → ED |
+| 20% | `flags.infirmaryOpen` | 学生会室：保健室的备用钥匙 | A2 → 商店（离开送球棒）→ a2_after；保健室离开即封 |
+| 30% | 道具 `key_club` | 学生会室：失物招领箱底的钥匙 | c1_club；解锁支线与手工社 |
+| 40% | — | 手工社：缝纫台后面的声音 | 人偶战 → b2_after |
+| 50% | — | 手工社：灯灭了 | 最初之作 → a3_after → A4 独自 → 保健室第二次补给 |
+| 60% | `flags.butterfly` | 走廊：白蝶往楼上飞 | 解锁音乐教室 |
+| 75% | — | 音乐教室：钢琴声 | a5_memory |
+| 100% | — | 走廊尽头：幻影 | 必败 → ED |
 
 - 双人探索每次 +5~7%；单人 +10%。`continueOutcome()` 里加进度。
 - 里程碑会把进度夹到阈值（例如 10%），避免一次探索跳过多个节点。
@@ -163,6 +166,14 @@ state.pro = {
   steps: 0,
   duo: true,             // 双人 / 独自
   flags: {},             // cat/club/a2/doll/attack/memory/clue_* ...
+  room: 'gate',           // 当前所在房间
+  rooms: {},             // { [roomId]: { seen: [专属卡 id] } }
+  done: [],              // 已触发的 flow 节点 id
+  travel: null,          // 正在穿过走廊前往的房间
+  recent: [],            // 最近抽过的泛用卡（滑动窗口 6）
+  eventRoom: null,       // 当前事件卡所属房间（事件页顶部显示地点）
+  clueRooms: {},         // { [clueId]: roomId } 线索是在哪间房拿到的
+  shopVisits: 0,         // 保健室进入次数（第二次补货）
   tasks: {
     main: { unlocked: true, clues: [] },
     club: { unlocked: false, clues: [] },
@@ -219,13 +230,13 @@ a1_gate: {
 
 ### 6.2 地图与探索
 
-- 地图只有一条进度 + 四间房卡，不让玩家自由选房间；房间卡只作地点提示。
-- 「继续探索」→ `Prologue.explore()`：
-  - 从 `duoDeck` / `aloneDeck` 抽一张；
-  - 牌堆空时重新洗牌；
-  - 打开事件。
-- 事件结算后 `continueOutcome()`：双人 +5~7、独自 +10，然后 `toMap()`。
-- 进度到阈值时 `checkMilestones()` 先出固定剧情卡。
+- 地图是平面图 + 右侧详情。点击房间只改变选中（`app.selectProRoom`），点右侧按钮才真正行动。
+- `Prologue.explore(roomId)`：
+  - 目标就是当前房间 → `drawInto(roomId)`：先抽该房间**专属卡**（`isRoomExclusive` 且未抽过），抽完抽**泛用池**（`rooms: '*'` 或包含该房间），泛用池用 `p.recent` 滑动窗口（6 张）去重；
+  - 目标是别的房间 → `travelTo()`：先抽一张**走廊**卡，结算后才算到达；
+  - 该房间 `storyReady()` → 触发固定剧情（`triggerNode`），不抽卡。
+- **探索度闸门**：`continueOutcome()` 只在「没有在移动」且「当前房间 === `currentNode().room`」时才涨进度，且不超过节点 `at`。其它房间的调查只给线索、道具和代价。
+- 保健室是安全屋（`safehouse: true`），不抽卡，只能在剧情里进入；离开即封门（`flags.infirmarySealed`），离开后直接站到走廊，不再抽卡。
 - 序章地图右下角有「事件日志」。
 
 ### 6.3 事件与检定
@@ -258,7 +269,9 @@ a1_gate: {
 
 - 检定：1d12 ≤ 属性 + `checkBonus` − 难度修正；暗骰，默认只显示目标值（设置可关）。
 - 事件心伤害在 `Prologue.applyEffects()` 里**封顶 -3**。
-- `choiceAvailable(choice)` 目前序章没有物品/专长门槛，保留扩展位。
+- `requires: { item | weapon | talent | card, label }`：不满足时选项置灰并显示原因（`choiceAvailable()`）。泛用卡只用**非固定持有**的东西（铃铛项圈、水果糖、专长「温柔的手」），不要用保温杯或「奥菲莉亚的呢喃」——它们开局就有，会让其它选项失去意义。
+- `effects.consume` 消耗一件道具；**事件一律不给 XP**——序章 XP 只来自线索（`addClue` +10）和战斗，用来控制升级速度。
+- 事件用 `rooms` 标注所属房间：`['hall']` 是专属卡，`'*'` 是全馆通用。专属/泛用由 rooms 数量自然决定。
 - UI 只显示 `choice.hint`；不要把 `choice.text` 当提示，之前会剧透。
 
 ### 6.4 思念与残响
@@ -450,17 +463,17 @@ a1_gate: {
 
 ### 加一张随机事件
 
-1. 在 `src/data/prologue/events.js` 的 `DUO_EVENTS` / `ALONE_EVENTS` 加对象，`id` 唯一。
-2. 写 `text`（第二人称）、`choices`。
-3. 需要检定就加 `check` 和 `success/fail`；不需要就直接 `effects` + `text`。
-4. 线索用 `effects.clue`，`task` 只用 `main` / `club`。
-5. 不用改控制器；牌堆会自动包含新 id（新开档洗牌）。
+1. 在 `src/data/prologue/events.js` 的 `DUO_EVENTS` / `ALONE_EVENTS` / `GENERAL_EVENTS` 加对象，`id` 唯一。
+2. 写 `rooms`（属于哪些房间，或 `'*'`）、`text`（第二人称）、`choices`。
+3. 每个选项都写 `hint`；需要检定就加 `check` 和 `success/fail`，不需要就直接 `effects` + `text`。
+4. 线索用 `effects.clue`，`task` 只用 `main` / `club`；**不要写 `xp`**。
+5. 不用改控制器：新卡会自动进对应房间的牌堆。
 
 ### 加一段固定剧情
 
 1. `script.js` 加场景，写好 `next`。
 2. `meta.js` 的 `PROLOGUE_MILESTONES` 加同 id 的标题/正文/按钮。
-3. `prologue.js` 的 `checkMilestones()` 在合适进度调用 `openMilestone('新id')`。
+3. `flow.js` 的 `PROLOGUE_FLOW` 加一个节点：`at`（阈值）、`room`（推进房间 + 剧情发生地）、`milestone`（上面那个 id），要解锁房间就加 `flags`/`grant`。
 4. 如果要自动发线索，在 `grantStoryClue()` 的 map 里加。
 5. 要自动存档就在流程里调 `this.game.autoSave('prologue')`（仅 map/event/outcome/shop 可存）。
 
@@ -621,7 +634,8 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 | `Prologue` | `src/game/prologue.js` | 序章控制器 |
 | `Prologue.start()` | 同上 | 初始化 `state.pro`、进 A1 |
 | `Prologue.playScene/skipDialogue/finishScene` | 同上 | 对话流程 |
-| `Prologue.checkMilestones` | 同上 | 进度触发固定剧情卡 |
+| `Prologue.currentNode/advanceRoom/storyReady/triggerNode` | 同上 | 流程节点与探索度闸门 |
+| `Prologue.roomState/roomLockHint/roomCardStats` | 同上 | 房间状态与专属卡进度 |
 | `Prologue.openMilestone/enterMilestone` | 同上 | 固定剧情卡 |
 | `Prologue.explore/openEvent/choose` | 同上 | 探索与事件 |
 | `Prologue.continueOutcome` | 同上 | 推进进度、抽卡检查 |
@@ -632,7 +646,9 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 | `PROLOGUE_MILESTONES` | 同上 | 固定剧情卡数据 |
 | `PROLOGUE_TASKS` | 同上 | 任务目标 |
 | `STORY_CLUES` | 同上 | 固定线索 |
-| `DUO_EVENTS/ALONE_EVENTS` | `src/data/prologue/events.js` | 随机事件池 |
+| `DUO_EVENTS/ALONE_EVENTS/GENERAL_EVENTS` | `src/data/prologue/events.js` | 事件卡池（双人/独自/泛用） |
+| `PROLOGUE_ROOMS` | `src/data/prologue/rooms.js` | 房间定义与平面图坐标 |
+| `PROLOGUE_FLOW` | `src/data/prologue/flow.js` | 剧情节点表 |
 | `PROLOGUE_ENEMIES` | `src/data/prologue/enemies.js` | 敌人 |
 | `EROSION_CARDS/AWAKENING_CARDS` | `src/data/prologue/cards.js` | 残响 |
 | `Combat` | `src/game/combat.js` | 战斗；序章扩展集中在这里 |
@@ -659,7 +675,9 @@ Chrome headless，需要 danger-full-access（沙箱禁止 named pipes）：
 | 现象 | 先查 |
 |---|---|
 | 序章空白页 | 控制台；`sceneLength(id)` 是否传 id；`p.scene` 是否 null |
-| 到 10% 不进黑猫 | `checkMilestones` 的 flags / `toMap` 是否被调用 |
+| 到 10% 不出「有动静」 | `currentNode()` 是否已把 `cat` 算作完成；进度是否被闸门夹住；当前房间是不是推进房间 |
+| 调查不涨探索度 | 当前房间是否等于 `advanceRoom()`；是否正处在移动中（`p.travel`） |
+| 保健室进不去 / 反复进 | `flags.infirmaryOpen` / `flags.infirmarySealed`；`openShop()` 的补货分支 |
 | 满 5 不抽卡 | `changeSan` 是否真的掉心；`checkYearning` 是否在 `enemyAct` 末尾与 `execute()` 收尾；`phase` 是否 combat |
 | 抽卡后回地图 | `cardsResume`/`afterCards` 是否被清空；`chooseCard` 分支 |
 | 崩解后敌人不动 | `skipTurn` 是否只清一次；`enemyAct` 是否还有 `broken` 直接 return |

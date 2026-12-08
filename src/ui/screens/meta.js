@@ -97,7 +97,7 @@ export function titleScreen(game, app) {
       h(
         'div',
         { class: 'title__meta' },
-        h('span', {}, 'DEMO 0.13.16'),
+        h('span', {}, 'DEMO 0.14.0'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
       ),

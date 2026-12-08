@@ -225,6 +225,13 @@ export const ITEMS = {
     en: 'OLD CREST KEY',
     desc: '一把黄铜钥匙，柄是半枚校徽。齿上刻着「天台」。',
   },
+  key_club: {
+    id: 'key_club',
+    type: 'key',
+    name: '手工社钥匙',
+    en: 'CRAFT CLUB KEY',
+    desc: '从学生会室失物招领箱底翻出来的黄铜钥匙。钥匙牌上用马克笔写着「手工社」。',
+  },
   ribbon: {
     id: 'ribbon',
     type: 'key',

@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="506" viewBox="0 0 900 506">
+  <defs>
+    <linearGradient id="cCeil" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#050609"/>
+      <stop offset="1" stop-color="#0a0d12"/>
+    </linearGradient>
+    <linearGradient id="cFloor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06070a"/>
+      <stop offset="0.5" stop-color="#0c1016"/>
+      <stop offset="1" stop-color="#141b23"/>
+    </linearGradient>
+    <radialGradient id="cLamp" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#cfdcd6" stop-opacity="0.55"/>
+      <stop offset="0.25" stop-color="#cfdcd6" stop-opacity="0.2"/>
+      <stop offset="0.65" stop-color="#cfdcd6" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#cfdcd6" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cWin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8fa5a8" stop-opacity="0.42"/>
+      <stop offset="1" stop-color="#4c5d61" stop-opacity="0.12"/>
+    </linearGradient>
+    <radialGradient id="cVig" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0.55" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0.72"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="900" height="506" fill="url(#cCeil)"/>
+  <rect y="300" width="900" height="206" fill="url(#cFloor)"/>
+  <rect y="296" width="900" height="6" fill="#0d1218"/>
+
+  <rect x="86" y="72" width="150" height="176" fill="url(#cWin)"/>
+  <path d="M161 72v176M86 160h150" stroke="#0a0d12" stroke-width="5" fill="none"/>
+  <rect x="86" y="72" width="150" height="176" fill="none" stroke="#141a21" stroke-width="6"/>
+
+  <rect x="318" y="96" width="128" height="150" fill="#0d1218" stroke="#1b222b" stroke-width="3"/>
+  <g fill="#3a4650">
+    <rect x="334" y="114" width="96" height="5"/>
+    <rect x="334" y="132" width="96" height="5"/>
+    <rect x="334" y="150" width="96" height="5"/>
+    <rect x="334" y="168" width="96" height="5"/>
+    <rect x="334" y="186" width="96" height="5"/>
+    <rect x="334" y="204" width="96" height="5"/>
+  </g>
+  <rect x="334" y="222" width="96" height="5" fill="#8fe0b6" opacity="0.35"/>
+
+  <rect x="596" y="84" width="150" height="118" fill="#0b0f14" stroke="#1b222b" stroke-width="3"/>
+  <g fill="#2b353e">
+    <rect x="614" y="104" width="114" height="4"/>
+    <rect x="614" y="122" width="114" height="4"/>
+    <rect x="614" y="140" width="114" height="4"/>
+    <rect x="614" y="158" width="114" height="4"/>
+  </g>
+  <path d="M614 176h114" stroke="#b23a42" stroke-width="2" opacity="0.6" fill="none"/>
+
+  <ellipse cx="450" cy="212" rx="330" ry="150" fill="url(#cLamp)"/>
+  <path d="M450 0v74" stroke="#1b222b" stroke-width="3" fill="none"/>
+  <path d="M408 74h84l-14 16h-56z" fill="#1d252e"/>
+  <ellipse cx="450" cy="92" rx="34" ry="7" fill="#cfdcd6" opacity="0.45"/>
+
+  <g fill="#0a0e13" stroke="#182028" stroke-width="2">
+    <rect x="196" y="276" width="46" height="92"/>
+    <rect x="262" y="276" width="46" height="92"/>
+    <rect x="328" y="276" width="46" height="92"/>
+    <rect x="394" y="276" width="46" height="92"/>
+    <rect x="460" y="276" width="46" height="92"/>
+  </g>
+  <g fill="#0d131a" stroke="#182028" stroke-width="2">
+    <rect x="186" y="250" width="66" height="30"/>
+    <rect x="252" y="250" width="66" height="30"/>
+    <rect x="318" y="250" width="66" height="30"/>
+    <rect x="384" y="250" width="66" height="30"/>
+    <rect x="450" y="250" width="66" height="30"/>
+  </g>
+  <rect x="526" y="250" width="66" height="30" fill="none" stroke="#8fe0b6" stroke-width="2" opacity="0.4"/>
+  <rect x="526" y="276" width="46" height="92" fill="none" stroke="#8fe0b6" stroke-width="2" opacity="0.28"/>
+
+  <path d="M120 348h660l52 62H68z" fill="#111820" stroke="#1e2731" stroke-width="2"/>
+  <path d="M68 410h764v14H68z" fill="#0b1016"/>
+  <path d="M120 348h660" stroke="#2a3540" stroke-width="3" fill="none"/>
+  <ellipse cx="450" cy="392" rx="300" ry="34" fill="#cfdcd6" opacity="0.06"/>
+
+  <rect x="268" y="362" width="54" height="34" fill="#0c1117" stroke="#1e2731" stroke-width="2"/>
+  <rect x="352" y="366" width="86" height="24" fill="#0c1117" stroke="#1e2731" stroke-width="2"/>
+  <path d="M366 378h58" stroke="#3a4650" stroke-width="2" fill="none"/>
+  <rect x="566" y="360" width="40" height="40" fill="#0c1117" stroke="#1e2731" stroke-width="2"/>
+
+  <rect width="900" height="506" fill="url(#cVig)"/>
+</svg>

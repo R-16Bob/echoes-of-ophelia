@@ -67,60 +67,70 @@ export const PROLOGUE_SHOP_STOCK = [
 ];
 
 // 探索途中撞见的固定剧情：先给一张事件卡，再进对话。
+// 触发哪一段由 flow.js 决定；这里只负责这段剧情的卡片外观。
 export const PROLOGUE_MILESTONES = {
   b1_cat: {
-    title: '走廊里有一团灰',
-    en: 'SOMETHING IN THE HALL',
+    title: '学生会室门口的那团灰',
+    en: 'SOMETHING AT THE DOOR',
     text: [
-      '走廊中间趴着一团灰。走近了才看清，那是一只猫。',
+      '学生会室的门没有关严。门缝里趴着一团灰，走近了才看清，那是一只猫。',
       '它抬起头，眼睛在昏暗里亮了一下。尾巴尖一下一下地拍着地板。',
     ],
     label: '蹲下来看看',
   },
-  c1_club: {
-    title: '门缝里的红线',
-    en: 'THE RED THREAD',
-    text: [
-      '手工社的门虚掩着，门缝里垂着一截红线。',
-      '奥菲莉亚把耳朵贴上去，又直起身：「里面没人。至少现在没有。」',
-    ],
-    label: '推门进去',
-  },
   a2_infirmary: {
-    title: '保健室的门没锁',
-    en: 'THE INFIRMARY',
+    title: '保健室的备用钥匙',
+    en: 'THE SPARE KEY',
     text: [
-      '走廊尽头是保健室。门没锁，门牌歪了一半。',
-      '奥菲莉亚伸手推门，回头看了你一眼：「进去歇一会儿吧。」',
+      '学生会室的值日表下面压着一只信封，里面是一把备用钥匙，标签上写着「保健室」。',
+      '奥菲莉亚把钥匙在指间转了一圈：「正好。进去歇一会儿吧。」',
     ],
-    label: '跟进去',
+    label: '去保健室',
+  },
+  c1_club: {
+    title: '失物招领箱底的钥匙',
+    en: 'THE KEY AT THE BOTTOM',
+    text: [
+      '失物招领箱最底下压着一把黄铜钥匙，钥匙牌上用马克笔写着「手工社」。',
+      '奥菲莉亚把它捡起来：「她们把钥匙交给你了。」',
+    ],
+    label: '去开手工社的门',
   },
   b2_doll: {
-    title: '有人站在走廊里',
+    title: '缝纫台后面的声音',
     en: 'SOMETHING WAITING',
     text: [
-      '走廊尽头站着一个人影。它没有脸，线头从袖口垂下来。',
+      '缝纫台后面的柜门自己开了一条缝。里面站着一个和人一样高的东西，线头从袖口垂下来。',
       '奥菲莉亚把球棒塞进你手里：「拿着。我买的。」',
     ],
     label: '握紧球棒',
   },
   a3_attack: {
-    title: '走廊那头的脚步',
-    en: 'FOOTSTEPS',
+    title: '手工社的灯灭了',
+    en: 'THE LIGHTS GO OUT',
     text: [
-      '有什么东西从背后追了上来。木板被踩得一连串响。',
+      '手工社的灯忽然全灭了。黑暗里传来针线穿过布的声音，一下，又一下，越来越近。',
       '奥菲莉亚推了你一把：「跑。别回头。」',
     ],
-    label: '往前跑',
+    label: '往外跑',
+  },
+  a4_butterfly: {
+    title: '白蝶往楼上飞',
+    en: 'THE WHITE BUTTERFLY',
+    text: [
+      '一只白蝶从窗台飞起来，绕着你转了一圈，然后往走廊另一头飞去。',
+      '它飞得很慢，像在等你跟上。',
+    ],
+    label: '跟上去',
   },
   a5_memory: {
-    title: '钢琴声',
+    title: '音乐教室的钢琴声',
     en: 'THE PIANO',
     text: [
-      '独自走了很久，你听见走廊那头有人在弹琴。',
+      '音乐教室的门虚掩着。里面有人在弹琴。',
       '是那支歌。奥菲莉亚说，以后听到它，就当作她在叫你。',
     ],
-    label: '走过去',
+    label: '推门进去',
   },
   d1_phantom: {
     title: '走廊尽头',
@@ -135,6 +145,9 @@ export const PROLOGUE_MILESTONES = {
 
 export const SHOP_INTRO =
   '保健室角落有一台旧自动贩卖机，玻璃上贴着「仅限校内」。';
+
+export const SHOP_INTRO_SOLO =
+  '保健室角落那台贩卖机还亮着。你把硬币一枚一枚塞进投币口，机器响了两声。';
 
 export const PROLOGUE_START = {
   coins: 6,

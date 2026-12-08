@@ -8,6 +8,8 @@ export const ART = {
   ophelia: 'assets/images/ophelia.jpg',
   gate: 'assets/images/gate.svg',
   hall: 'assets/images/hall.svg',
+  council: 'assets/images/council.svg',
+  club: 'assets/images/club.svg',
   music: 'assets/images/music.svg',
   saferoom: 'assets/images/saferoom.svg',
   event_default: 'assets/images/event_default.svg',

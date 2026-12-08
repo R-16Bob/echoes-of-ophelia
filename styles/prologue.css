@@ -88,14 +88,61 @@
 
 /* ── 地图 ─────────────────────────────────── */
 .progress--big { height: 8px; margin: 13px 0 8px; }
-.progress__marks { position: relative; height: 16px; margin-bottom: 14px; }
-.progress__marks span {
-  position: absolute; transform: translateX(-50%);
-  font-size: 0.781rem; letter-spacing: 0.08em; color: var(--text-dim);
+.progress--nodes { overflow: visible; }
+.progress__node {
+  position: absolute; top: 50%; width: 9px; height: 9px; margin: -5px 0 0 -5px;
+  border-radius: 50%; background: #0b0f14; border: 1px solid var(--line-2);
 }
-.progress__marks span::before {
-  content: ''; position: absolute; left: 50%; top: -8px; width: 1px; height: 5px; background: var(--line-2);
+.progress__node--done { background: var(--mint); border-color: var(--mint); }
+
+.pro-map { display: grid; grid-template-columns: minmax(0, 1.38fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.screen--fit .stage__main > .pro-map { flex: 1 1 auto; min-height: 0; }
+.pro-map__plan, .pro-map__detail { padding: clamp(16px, 2vw, 24px); display: flex; flex-direction: column; min-height: 0; }
+.pro-map__next { margin-top: 10px; font-size: 0.875rem; line-height: 1.6; color: var(--text-dim); }
+
+.plan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(66px, 1fr));
+  gap: 8px;
+  margin-top: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
+.plan-room {
+  display: flex; flex-direction: column; justify-content: center; gap: 4px;
+  min-width: 0; padding: 10px 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); background: rgba(255, 255, 255, 0.012);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.plan-room:hover { border-color: var(--line-2); }
+.plan-room--selected { border-color: rgba(143, 224, 182, 0.55); background: rgba(143, 224, 182, 0.05); }
+.plan-room--here { box-shadow: inset 2px 0 0 var(--mint); }
+.plan-room--off { opacity: 0.58; }
+.plan-room--story { border-color: rgba(238, 217, 174, 0.62); background: rgba(238, 217, 174, 0.06); }
+.plan-room__head { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.plan-room__head b { font-family: var(--serif); font-size: 1.031rem; font-weight: 500; color: var(--text); }
+.plan-room__here { font-size: 0.719rem; letter-spacing: 0.12em; color: var(--mint); white-space: nowrap; }
+.plan-room__meta { font-size: 0.813rem; color: var(--text-dim); }
+.plan-room__flag { font-size: 0.719rem; letter-spacing: 0.1em; color: var(--gold); }
+
+.room-detail__head { display: flex; flex-direction: column; gap: 3px; }
+.room-detail__head small { font-size: 0.719rem; letter-spacing: 0.2em; color: var(--text-faint); }
+.room-detail__head b { font-family: var(--serif); font-size: 1.5rem; font-weight: 500; color: var(--bone); }
+.room-detail__desc { margin: 9px 0 13px; font-size: 0.875rem; line-height: 1.75; color: var(--text-dim); }
+.room-detail__rows { display: flex; flex-direction: column; gap: 7px; }
+.room-detail__row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 14px;
+  padding-bottom: 7px; border-bottom: 1px solid var(--line); font-size: 0.844rem;
+}
+.room-detail__row span { color: var(--text-faint); }
+.room-detail__row b { font-weight: 500; color: var(--text); text-align: right; overflow-wrap: anywhere; }
+.room-detail__foot { display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding-top: 14px; }
+.room-detail__foot .btn { flex-direction: column; align-items: flex-start; justify-content: center; gap: 3px; }
+.room-detail__foot .btn__hint { font-size: 0.813rem; line-height: 1.45; color: var(--text-dim); text-align: left; }
+.room-detail__foot .btn--quiet { align-items: center; }
+.room-detail__foot .btn--quiet .btn__hint { text-align: center; }
+
 .tasks-strip { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .tasks-strip__item {
   display: flex; align-items: center; gap: 8px;
@@ -103,18 +150,17 @@
   font-size: 0.844rem;
 }
 .tasks-strip__item b { font-weight: 500; color: var(--text); }
-.rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
-.room {
-  padding: 15px 17px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.012);
-  transition: border-color 0.2s ease;
-}
-.room--active { border-color: rgba(147, 228, 187, 0.6); background: rgba(147, 228, 187, 0.05); }
-.room--faint { opacity: 0.62; }
-.room__head { display: flex; justify-content: space-between; align-items: baseline; }
-.room__head b { font-family: var(--serif); font-size: 1.094rem; font-weight: 500; }
-.room__head span { font-size: 0.75rem; letter-spacing: 0.14em; color: var(--text-faint); }
-.room__desc { margin-top: 7px; font-size: 0.844rem; line-height: 1.75; color: var(--text-dim); }
-.room__now { margin-top: 8px; font-size: 0.75rem; letter-spacing: 0.16em; color: var(--mint); }
+
+/* ── 事件 ─────────────────────────────────── */
+.event-panel__tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.screen--fit .scene-art--slim { height: min(clamp(120px, 16vw, 210px), 22vh); }
+.choice__index { font-family: var(--mono); font-size: 0.844rem; color: var(--text-faint); }
+.choice__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.choice__label { font-size: 1.063rem; letter-spacing: 0.04em; color: var(--text); line-height: 1.5; }
+.choice__hint { font-size: 0.844rem; line-height: 1.5; color: var(--text-dim); }
+.choice--locked { cursor: not-allowed; }
+.choice--locked .choice__hint { color: #d98a8f; }
+.choice--locked .choice__label { color: var(--text-faint); }
 
 /* ── 残响卡 ───────────────────────────────── */
 .cards-screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 30px; }
@@ -181,9 +227,29 @@
   .dlg__actor { height: min(46vh, 420px); }
   .dlg__actor--alice { transform: translateX(12px); }
   .dlg__actor--ophelia { transform: translateX(-12px); }
-  .rooms { grid-template-columns: minmax(0, 1fr); }
+  .pro-map { grid-template-columns: minmax(0, 1fr); }
   .cards-screen__grid { flex-direction: column; }
   .pcard { width: min(340px, 88vw); min-height: 0; }
+}
+
+/* 矮屏（普通笔记本）：平面图行高与面板留白一起收，保证一屏放得下 */
+@media (max-height: 820px) {
+  .pro-map__plan, .pro-map__detail { padding: 16px 18px; }
+  .plan { grid-template-rows: repeat(4, minmax(54px, 1fr)); gap: 6px; margin-top: 10px; }
+  .pro-map__next { margin-top: 8px; }
+  .room-detail__desc { margin: 7px 0 10px; }
+  .room-detail__rows { gap: 5px; }
+  .room-detail__row { padding-bottom: 5px; }
+  .room-detail__foot { padding-top: 10px; gap: 6px; }
+}
+
+@media (max-height: 700px) {
+  .plan { grid-template-rows: repeat(4, minmax(46px, 1fr)); }
+  .plan-room { padding: 7px 10px; gap: 2px; }
+  .plan-room__head b { font-size: 0.969rem; }
+  .plan-room__meta { font-size: 0.781rem; }
+  .room-detail__head b { font-size: 1.25rem; }
+  .room-detail__foot .btn { padding: 10px 14px; }
 }
 
 @media (max-width: 560px) {

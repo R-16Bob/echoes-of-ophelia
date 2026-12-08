@@ -2,12 +2,14 @@
 
 import { h } from '../dom.js';
 import {
-  art, bar, chapter, checkTag, modalPanel, prose,
+  art, bar, chapter, checkTag, modalPanel, prose, requiresTag,
 } from '../common.js';
 import { artOf } from '../../data/art.js';
 import { ATTRS, ATTR_NAME } from '../../game/stats.js';
 import { getPrologueCard } from '../../data/prologue/cards.js';
-import { PROLOGUE_TASKS, TASK_LABELS } from '../../data/prologue/meta.js';
+import { PROLOGUE_TASKS, TASK_LABELS, SHOP_INTRO_SOLO } from '../../data/prologue/meta.js';
+import { getRoom, ROOM_ORDER } from '../../data/prologue/rooms.js';
+import { PROLOGUE_FLOW } from '../../data/prologue/flow.js';
 import { resolveClue } from '../../data/clues.js';
 import { ITEMS } from '../../data/equipment.js';
 
@@ -179,13 +181,209 @@ export function prologueDialogueScreen(game, app) {
 
 // ── 地图 ─────────────────────────────────────────────
 
-const ROOMS = [
-  { id: 'gate', name: '门厅', en: 'ENTRANCE HALL', at: 0, desc: '铁门、雨伞架、值班室。门轴还在轻轻地叫。' },
-  { id: 'hall', name: '走廊', en: 'WEST HALL', at: 10, desc: '旧公告栏、储物柜、拐角处的楼梯。墙皮一碰就掉。' },
-  { id: 'council', name: '学生会室', en: 'STUDENT COUNCIL', at: 10, desc: '一张长桌、五把椅子、墙上的值日表。第六把椅子一直空着。' },
-  { id: 'infirmary', name: '保健室', en: 'INFIRMARY', at: 25, desc: '两张床、一台贩卖机。窗台上有一圈毛。' },
-  { id: 'club', name: '手工社', en: 'CRAFT CLUB', at: 40, desc: '五把椅子、缝纫台、没做完的人偶。门缝里有红线。' },
-];
+/** 进度条下的一句话：告诉玩家现在该去哪、还差几次。 */
+function nextStepText(game) {
+  const pro = game.state.pro;
+  const ctl = game.prologue;
+  const node = ctl.currentNode();
+  if (!node) return '西馆里已经没有别的动静了。';
+  const room = getRoom(node.room);
+  if (ctl.storyReady(node.room)) {
+    return `「${room.name}」里有动静——过去看看。`;
+  }
+  const per = pro.duo ? 6 : 10;
+  const left = Math.max(1, Math.ceil((node.at - pro.progress) / per));
+  return `在「${room.name}」再调查约 ${left} 次 → ${node.title}`;
+}
+
+function planRoom(game, app, id, selectedId) {
+  const def = getRoom(id);
+  const ctl = game.prologue;
+  const pro = game.state.pro;
+  const state = ctl.roomState(id);
+  const here = pro.room === id;
+  const stats = ctl.roomCardStats(id);
+  const story = ctl.storyReady(id);
+  const advance = ctl.advanceRoom() === id;
+  let meta;
+  if (state === 'sealed') meta = '已封门';
+  else if (state === 'locked') meta = '锁着';
+  else if (def.safehouse) meta = '安全屋';
+  else if (story) meta = '有动静';
+  else if (!stats.total) meta = '只有通用事件';
+  else meta = `专属 ${stats.seen} / ${stats.total}`;
+  return h(
+    'button',
+    {
+      class: [
+        'plan-room',
+        id === selectedId ? 'plan-room--selected' : '',
+        here ? 'plan-room--here' : '',
+        state !== 'open' ? 'plan-room--off' : '',
+        story ? 'plan-room--story' : '',
+        advance && state === 'open' ? 'plan-room--advance' : '',
+      ].filter(Boolean).join(' '),
+      style: {
+        gridColumn: `${def.at.col} / span ${def.at.w || 1}`,
+        gridRow: `${def.at.row} / span ${def.at.h || 1}`,
+      },
+      dataset: { sfx: 'menu' },
+      onclick: () => app.selectProRoom(id),
+    },
+    h('div', { class: 'plan-room__head' }, h('b', {}, def.name), here ? h('span', { class: 'plan-room__here' }, '你在这里') : null),
+    h('div', { class: 'plan-room__meta' }, meta),
+    advance && state === 'open' ? h('div', { class: 'plan-room__flag' }, '推进探索度') : null,
+  );
+}
+
+function roomAction(game, id) {
+  const ctl = game.prologue;
+  const pro = game.state.pro;
+  const def = getRoom(id);
+  const state = ctl.roomState(id);
+  const here = pro.room === id;
+  const story = ctl.storyReady(id);
+  const advance = ctl.advanceRoom() === id;
+  if (state === 'sealed' || state === 'locked') {
+    return { label: ctl.roomLockHint(id), hint: '', disabled: true, primary: false };
+  }
+  if (def.safehouse) {
+    return { label: '只能在剧情里进去', hint: '保健室是歇脚的地方，不会抽事件卡', disabled: true, primary: false };
+  }
+  if (story && here) {
+    return { label: '进去看看', hint: '这里有动静', disabled: false, primary: true };
+  }
+  if (!here) {
+    return {
+      label: story ? `穿过走廊去${def.name}` : `穿过走廊去${def.name}`,
+      hint: '路上会抽一张走廊事件卡',
+      disabled: false,
+      primary: true,
+    };
+  }
+  return {
+    label: `调查${def.name}`,
+    hint: advance ? '在这里调查会推进探索度' : '在这里调查不推进探索度，但能找到线索和物资',
+    disabled: false,
+    primary: true,
+  };
+}
+
+export function prologueMapScreen(game, app) {
+  const pro = game.state.pro;
+  const ctl = game.prologue;
+  const selectedId = app.ui.proRoom && getRoom(app.ui.proRoom) ? app.ui.proRoom : pro.room;
+  const def = getRoom(selectedId);
+  const stats = ctl.roomCardStats(selectedId);
+  const action = roomAction(game, selectedId);
+  const advance = ctl.advanceRoom() === selectedId;
+  const clueRooms = pro.clueRooms || {};
+  const clues = game.state.clues
+    .map(resolveClue)
+    .filter((clue) => clue && clueRooms[clue.id] === selectedId);
+  return h(
+    'div',
+    { class: 'screen screen--fit' },
+    prologueHud(game),
+    prologueStage(
+      game,
+      app,
+      h(
+        'div',
+        { class: 'stage__main' },
+        chapter('W E S T   W I N G   ·   西 馆'),
+        h(
+          'div',
+          { class: 'pro-map' },
+          h(
+            'div',
+            { class: 'panel pro-map__plan' },
+            h(
+              'div',
+              { class: 'scene-head' },
+              h(
+                'div',
+                { class: 'scene-title' },
+                h('small', {}, pro.duo ? 'DUO · 两个人一起' : 'ALONE · 一个人'),
+                pro.duo ? '午后还没有结束' : '走廊很长',
+              ),
+              h('span', { class: 'tag tag--check' }, `探索度 ${pro.progress}%`),
+            ),
+            h(
+              'div',
+              { class: 'progress progress--big progress--nodes' },
+              h('div', { class: 'progress__fill', style: { width: `${pro.progress}%` } }),
+              PROLOGUE_FLOW.map((node) =>
+                h('div', {
+                  class: `progress__node ${pro.done.includes(node.id) ? 'progress__node--done' : ''}`.trim(),
+                  style: { left: `${node.at}%` },
+                  title: `${node.at}% · ${node.title}`,
+                }),
+              ),
+            ),
+            h('div', { class: 'pro-map__next' }, nextStepText(game)),
+            h(
+              'div',
+              { class: 'plan' },
+              ROOM_ORDER.map((id) => planRoom(game, app, id, selectedId)),
+            ),
+          ),
+          h(
+            'div',
+            { class: 'panel pro-map__detail' },
+            h(
+              'div',
+              { class: 'room-detail__head' },
+              h('small', {}, def.en),
+              h('b', {}, def.name),
+            ),
+            h('p', { class: 'room-detail__desc' }, def.desc),
+            h(
+              'div',
+              { class: 'room-detail__rows' },
+              def.safehouse
+                ? h('div', { class: 'room-detail__row' }, h('span', {}, '性质'), h('b', {}, '安全屋 · 只补给'))
+                : h('div', { class: 'room-detail__row' }, h('span', {}, '专属事件'), h('b', {}, `${stats.seen} / ${stats.total}`)),
+              h(
+                'div',
+                { class: 'room-detail__row' },
+                h('span', {}, '探索度'),
+                h('b', {}, advance ? '在这里调查会推进' : '在这里调查不推进'),
+              ),
+              h(
+                'div',
+                { class: 'room-detail__row' },
+                h('span', {}, '已发现'),
+                h('b', {}, clues.length ? clues.map((clue) => clue.title).join('、') : '还没有线索'),
+              ),
+            ),
+            taskStrip(game),
+            h(
+              'div',
+              { class: 'room-detail__foot' },
+              h(
+                'button',
+                {
+                  class: `btn ${action.primary ? 'btn--primary' : 'btn--quiet'} btn--block`,
+                  disabled: action.disabled,
+                  dataset: { sfx: 'confirm' },
+                  onclick: () => game.prologue.explore(selectedId),
+                },
+                h('span', {}, action.label),
+                action.hint ? h('span', { class: 'btn__hint' }, action.hint) : null,
+              ),
+              h(
+                'button',
+                { class: 'btn btn--quiet btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openSaves('save') },
+                '存档',
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
 
 export function prologueMilestoneScreen(game, app) {
   const pro = game.prologue;
@@ -234,84 +432,6 @@ export function prologueMilestoneScreen(game, app) {
   );
 }
 
-export function prologueMapScreen(game, app) {
-  const pro = game.state.pro;
-  const reachable = ROOMS.filter((room) => room.at <= pro.progress && (room.id !== 'council' || pro.flags.cat));
-  const current = (reachable.length ? reachable[reachable.length - 1] : ROOMS[0]).id;
-  return h(
-    'div',
-    { class: 'screen' },
-    prologueHud(game),
-    prologueStage(
-      game,
-      app,
-      h(
-        'div',
-        { class: 'stage__main' },
-        chapter('W E S T   W I N G   ·   西 馆'),
-        h(
-          'div',
-          { class: 'panel' },
-          h(
-            'div',
-            { class: 'scene-head' },
-            h(
-              'div',
-              { class: 'scene-title' },
-              h('small', {}, pro.duo ? 'DUO · 两个人一起' : 'ALONE · 一个人'),
-              pro.duo ? '午后还没有结束' : '走廊很长',
-            ),
-            h('span', { class: 'tag tag--check' }, `探索度 ${pro.progress}%`),
-          ),
-          h('div', { class: 'progress progress--big' }, h('div', { class: 'progress__fill', style: { width: `${pro.progress}%` } })),
-          h(
-            'div',
-            { class: 'progress__marks' },
-            [25, 50, 75].map((n) => h('span', { style: { left: `${n}%` } }, `${n}%`)),
-          ),
-          h('p', { class: 'prose' }, pro.duo
-            ? '鞋跟踩在木地板上，声音被空教室吞掉一半。奥菲莉亚走在你旁边，手里的保温杯偶尔碰到你的胳膊。'
-            : '你一个人往前走。身后没有第二双鞋的声音，可你总觉得有人跟你保持着同样的距离。'),
-          taskStrip(game),
-          h(
-            'div',
-            { class: 'rest-row', style: { marginTop: '16px' } },
-            h(
-              'button',
-              {
-                class: 'btn btn--primary',
-                dataset: { sfx: 'confirm' },
-                onclick: () => game.prologue.explore(),
-              },
-              h('span', {}, '继续探索'),
-              h('span', { class: 'btn__hint' }, '抽一张事件卡'),
-            ),
-            h(
-              'button',
-              { class: 'btn btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.openSaves('save') },
-              '存档',
-            ),
-          ),
-        ),
-        h(
-          'div',
-          { class: 'rooms' },
-          ROOMS.map((room) => {
-            const active = room.id === current;
-            const seen = pro.progress >= room.at;
-            return h(
-              'div',
-              { class: `room ${active ? 'room--active' : ''} ${seen ? '' : 'room--faint'}`.trim() },
-              h('div', { class: 'room__head' }, h('b', {}, room.name), h('span', {}, room.en)),
-              h('div', { class: 'room__desc' }, room.desc),
-              active ? h('div', { class: 'room__now' }, '现在的位置') : null,
-            );
-          }),
-        ),
-      ),
-    ),
-  );
-}
 
 // ── 事件 ─────────────────────────────────────────────
 
@@ -319,6 +439,7 @@ export function prologueEventScreen(game, app) {
   const pro = game.state.pro;
   const event = game.prologue.event();
   if (!event) return prologueMapScreen(game, app);
+  const room = getRoom(pro.eventRoom) || getRoom(pro.room);
   return h(
     'div',
     { class: 'screen screen--fit' },
@@ -332,23 +453,30 @@ export function prologueEventScreen(game, app) {
         chapter('E V E N T   ·   西 馆'),
         h(
           'div',
-          { class: 'panel scene-panel' },
+          { class: 'panel scene-panel event-panel' },
           h(
             'div',
             { class: 'scene-head' },
-            h('div', { class: 'scene-title' }, h('small', {}, event.en || 'EVENT'), event.title),
-            h('span', { class: 'tag' }, pro.duo ? '双人' : '独自'),
+            h('div', { class: 'scene-title' }, event.title),
+            h(
+              'div',
+              { class: 'event-panel__tags' },
+              room ? h('span', { class: 'tag tag--item' }, `${room.name} · ${room.en}`) : null,
+              h('span', { class: 'tag' }, pro.duo ? '双人' : '独自'),
+            ),
           ),
-          h('div', { class: 'scene-art' }, art('event_default', { ratio: '16x9' })),
+          h('div', { class: 'scene-art scene-art--slim' }, art(room ? room.art : 'event_default', { ratio: '21x9' })),
           prose(event.text),
           h(
             'div',
             { class: 'choices' },
-            event.choices.map((choice, index) =>
-              h(
+            event.choices.map((choice, index) => {
+              const availability = game.prologue.choiceAvailable(choice);
+              return h(
                 'button',
                 {
-                  class: 'choice',
+                  class: `choice ${availability.ok ? '' : 'choice--locked'}`.trim(),
+                  disabled: !availability.ok,
                   dataset: { sfx: 'menu' },
                   onclick: () => game.prologue.choose(index),
                 },
@@ -357,11 +485,16 @@ export function prologueEventScreen(game, app) {
                   'span',
                   { class: 'choice__body' },
                   h('span', { class: 'choice__label' }, choice.label),
-                  choice.hint ? h('span', { class: 'choice__hint' }, choice.hint) : null,
+                  h('span', { class: 'choice__hint' }, availability.ok ? choice.hint || '' : availability.reason),
                 ),
-                choice.check ? checkTag(game, choice.check) : null,
-              ),
-            ),
+                h(
+                  'span',
+                  { class: 'choice__tags' },
+                  choice.check ? checkTag(game, choice.check) : null,
+                  requiresTag(choice),
+                ),
+              );
+            }),
           ),
         ),
       ),
@@ -478,7 +611,9 @@ export function prologueShopScreen(game, app) {
           'div',
           { class: 'panel' },
           h('div', { class: 'scene-head' }, h('div', { class: 'scene-title' }, h('small', {}, 'THE VENDING MACHINE'), '仅限校内')),
-          h('p', { class: 'prose' }, '奥菲莉亚把硬币一枚枚排在机器顶上，又用指尖把它们排整齐：「看到那个棒球棒了吗？买它，这样你手里就有防身的家伙了。」'),
+          h('p', { class: 'prose' }, pro.duo
+            ? '奥菲莉亚把硬币一枚枚排在机器顶上，又用指尖把它们排整齐：「看到那个棒球棒了吗？买它，这样你手里就有防身的家伙了。」'
+            : SHOP_INTRO_SOLO),
           h(
             'div',
             { class: 'shop' },

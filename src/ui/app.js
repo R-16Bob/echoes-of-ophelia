@@ -43,6 +43,7 @@ export class App {
     this.ui = {
       panel: null,
       selectedArea: null,
+      proRoom: null,
       therapy: false,
       codexTab: 'enemies',
       switchPicker: false,
@@ -88,6 +89,11 @@ export class App {
 
   selectArea(areaId) {
     this.ui.selectedArea = areaId;
+    this.render();
+  }
+
+  selectProRoom(roomId) {
+    this.ui.proRoom = roomId;
     this.render();
   }
 

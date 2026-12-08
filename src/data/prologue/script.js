@@ -57,10 +57,10 @@ export const SCENES = {
     title: 'B2 · 手工社的门',
     next: 'battleDoll',
     lines: [
-      { who: 'n', text: '手工社的门虚掩着。门缝里伸出一只手，手指上套着顶针，针脚停在半空。' },
+      { who: 'n', text: '缝纫台后面的柜门开了一条缝。一只手从里面伸出来，手指上套着顶针，针脚停在半空。' },
       { who: 'a', text: '……奥菲莉亚。' },
       { who: 'o', text: '我看见了。' },
-      { who: 'n', text: '门后站着一个和人一样高的东西。它身上穿着手工社的围裙，脸上缝着一张笑。' },
+      { who: 'n', text: '柜子后面站着一个和人一样高的东西。它身上穿着手工社的围裙，脸上缝着一张笑。' },
       { who: 'o', text: '它做得很认真。可惜线头没收好。' },
       { who: 'a', text: '它动了。' },
       { who: 'o', text: '那就从线头开始拆。' },
@@ -72,7 +72,7 @@ export const SCENES = {
     title: 'A3 · 遇袭',
     next: 'battleFirst',
     lines: [
-      { who: 'n', text: '你们还没来得及推开手工社的门，走廊的灯就全灭了。' },
+      { who: 'n', text: '你们还没来得及转身，手工社的灯就全灭了。' },
       { who: 'o', text: '爱丽丝，退后。' },
       { who: 'n', text: '黑暗里传来针线穿过布的声音。一下，又一下，越来越近。' },
       { who: 'o', text: '它冲我来的。你往保健室跑，别回头。' },
@@ -85,7 +85,7 @@ export const SCENES = {
     id: 'a4_alone',
     bgm: 'prologueAlone',
     title: 'A4 · 一个人',
-    next: 'map',
+    next: 'shop',
     lines: [
       { who: 'n', text: '保健室的门在你身后合上。走廊里的声音停了。' },
       { who: 'n', text: '两张床，一张空着，另一张的床单还是乱的。窗台上的毛被风吹动了一点。' },
@@ -168,13 +168,25 @@ export const SCENES = {
       { who: 'n', text: '床头上靠着那根球棒。握把上缠着新的红色胶布。' },
     ],
   },
+  a4_butterfly: {
+    id: 'a4_butterfly',
+    bgm: 'prologueAlone',
+    title: 'A4 · 白蝶',
+    next: 'map',
+    lines: [
+      { who: 'n', text: '白蝶贴着天花板飞，绕过储物柜，绕过楼梯口，最后停在一扇门前。' },
+      { who: 'n', text: '门牌上写着「音乐教室」。' },
+      { who: 'a', text: '……它想让我进去。' },
+      { who: 'n', text: '你伸手推门。门没有锁。' },
+    ],
+  },
   a5_memory: {
     id: 'a5_memory',
     bgm: 'prologueWarm',
-    title: 'A5 · 走廊尽头的光',
+    title: 'A5 · 音乐教室的光',
     next: 'map',
     lines: [
-      { who: 'n', text: '你走到走廊中段的时候，窗外的光忽然亮了一下。' },
+      { who: 'n', text: '你推开音乐教室的门，窗外的光忽然亮了一下。' },
       { who: 'n', text: '光里站着两个人。一个是你，另一个是奥菲莉亚。她们在说话，可你听不见。' },
       { who: 'n', text: '你认出那个下午。那是你们第一次一起留校。' },
       { who: 'a', text: '……原来在这里。' },
