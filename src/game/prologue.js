@@ -191,6 +191,10 @@ export class Prologue {
     this.playScene(scene);
   }
 
+  scene() {
+    return this.p && this.p.scene ? getScene(this.p.scene.id) : null;
+  }
+
   sceneLength(id) {
     const scene = getScene(id);
     return scene ? scene.lines.length : 0;

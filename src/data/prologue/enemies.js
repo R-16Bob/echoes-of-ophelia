@@ -4,6 +4,10 @@
 //   story   — 战斗结束，进入剧情
 //   phase2  — 进入第二阶段
 //   regather— 再凝聚：回满稳态，进入下一阶段
+//
+// cues 把战斗里的触发点接到剧情演出上（场景在 data/prologue/script.js）：
+//   break / phase2 / regather / execute
+// once: true 的演出只播一次，播过之后记在存档里。
 
 export const PROLOGUE_ENEMIES = {
   cat: {
@@ -22,6 +26,7 @@ export const PROLOGUE_ENEMIES = {
     breakThreshold: 0.5,
     executable: false,
     onBreak: 'break',
+    cues: { break: { scene: 'cue_break_cat', once: true } },
     special: {
       id: 'pet',
       name: '抚摸',
@@ -52,6 +57,7 @@ export const PROLOGUE_ENEMIES = {
     breakThreshold: 0.5,
     executable: true,
     onBreak: 'break',
+    cues: { break: { scene: 'cue_break_doll', once: true } },
     drop: { item: 'candy', chance: 1 },
     pattern: [
       { type: 'hp', dmg: 2, text: '它抬起手，把顶针砸在你的肩头。' },
@@ -74,6 +80,7 @@ export const PROLOGUE_ENEMIES = {
     breakThreshold: 0.5,
     executable: false,
     onBreak: 'phase2',
+    cues: { phase2: { scene: 'cue_phase2_firstwork' } },
     phase2: {
       id: 'crawler',
       name: '爬行者',
@@ -114,6 +121,7 @@ export const PROLOGUE_ENEMIES = {
     executable: false,
     regather: true,
     scripted: true,
+    cues: { regather: { scene: 'cue_phantom_regather' } },
     pattern: [
       { type: 'san', dmg: 3, text: '「你为什么不回头。」她站在原地，又说了一遍。' },
       { type: 'san', dmg: 2, text: '「不是说好要一直在一起吗。」她朝你走近一步。' },

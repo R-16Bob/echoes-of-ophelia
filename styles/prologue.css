@@ -42,15 +42,22 @@
 
 /* ── 对话 ─────────────────────────────────── */
 .dlg {
+  --face-h: min(42vh, 420px);
   position: relative; height: 100vh; overflow: hidden;
   background: radial-gradient(ellipse at 50% 30%, #1a242b 0%, #0a0e12 55%, #05070a 100%);
 }
-.dlg__bg {
-  position: absolute; inset: 0;
+/* 战斗内演出：盖在战斗界面上，战斗画面在下面透出来一点 */
+.dlg--overlay {
+  position: fixed; inset: 0; height: auto; z-index: 30;
+  background: rgba(5, 7, 10, 0.9);
+}
+.dlg__bg { position: absolute; inset: 0; pointer-events: none; }
+.dlg__bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.62; }
+.dlg__bg::after {
+  content: ''; position: absolute; inset: 0;
   background:
     radial-gradient(ellipse at 50% 18%, rgba(143, 224, 182, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(5, 7, 10, 0.2), rgba(5, 7, 10, 0.85));
-  pointer-events: none;
+    linear-gradient(180deg, rgba(5, 7, 10, 0.25), rgba(5, 7, 10, 0.9));
 }
 .dlg__top {
   position: absolute; top: 22px; left: 30px; right: 30px; z-index: 3;
@@ -60,14 +67,31 @@
 .dlg__tools { display: flex; gap: 8px; }
 .dlg__stage {
   position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center;
-  gap: 4vw; padding: 0 4vw 230px; pointer-events: none;
+  gap: 2vw; padding: 0 4vw 186px; pointer-events: none;
 }
+.dlg__stage--1 { gap: 0; }
 .dlg__actor {
-  height: min(66vh, 660px); transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
-  opacity: 0.58; filter: saturate(0.72) brightness(0.74); transform: translateY(6px);
+  display: flex; align-items: flex-end;
+  transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
+  opacity: 0.5; filter: saturate(0.7) brightness(0.72); transform: translateY(8px);
 }
-.dlg__actor img { height: 100%; width: auto; display: block; filter: drop-shadow(0 20px 40px rgba(0, 0, 0, 0.6)); }
 .dlg__actor.is-speaking { opacity: 1; filter: saturate(1) brightness(1); transform: translateY(0); }
+/* 表情半身像：外层是从「头顶线」到「对话框上沿」的裁剪窗口，内层是整张图。
+   --face-scale / --face-top 来自 cast.js：把头放大到统一大小、把头顶对齐到窗口顶边，
+   多出来的下半截被窗口裁掉，正好落在对话框后面。宽度按 2:3 的图放大到 1.3 倍也装得下。 */
+.dlg__face {
+  position: relative; overflow: hidden; display: block;
+  height: var(--face-h);
+  width: calc(var(--face-h) * 0.667 * 1.3);
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+}
+.dlg__face-img {
+  position: absolute; left: 50%; display: block;
+  top: calc(-1 * var(--face-top, 0) * var(--face-scale, 1) * var(--face-h));
+  height: calc(var(--face-h) * var(--face-scale, 1));
+  width: auto; max-width: none;
+  transform: translateX(-50%);
+}
 .dlg__bar {
   position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%);
   width: min(980px, 92vw); z-index: 4;
@@ -79,8 +103,8 @@
 }
 .dlg__bar:hover { border-color: rgba(147, 228, 187, 0.45); }
 .dlg__name { font-size: 0.844rem; letter-spacing: 0.22em; color: var(--mint); margin-bottom: 10px; }
-.dlg__name--a { color: #a8c2e2; }
-.dlg__name--o { color: #eed9ae; }
+.dlg__name--alice { color: #a8c2e2; }
+.dlg__name--ophelia { color: #eed9ae; }
 .dlg__text { font-family: var(--serif); font-size: 1.188rem; line-height: 2; color: var(--bone); min-height: 3.9em; }
 .dlg__foot { display: flex; justify-content: space-between; margin-top: 12px; font-size: 0.781rem; letter-spacing: 0.1em; color: var(--text-dim); }
 .dlg__next { animation: dlgPulse 2.4s ease-in-out infinite; }
@@ -215,10 +239,8 @@
 .task__clue span { font-size: 0.844rem; line-height: 1.75; color: var(--text-dim); }
 
 @media (max-width: 900px) {
-  .dlg__stage { padding-bottom: 250px; gap: 0; }
-  .dlg__actor { height: min(46vh, 420px); }
-  .dlg__actor--alice { transform: translateX(12px); }
-  .dlg__actor--ophelia { transform: translateX(-12px); }
+  .dlg { --face-h: min(34vh, 340px); }
+  .dlg__stage { padding-bottom: 240px; gap: 0; }
   .pro-map { grid-template-columns: minmax(0, 1fr); }
   .cards-screen__grid { flex-direction: column; }
   .pcard { width: min(340px, 88vw); min-height: 0; }
@@ -226,6 +248,7 @@
 
 /* 矮屏（普通笔记本）：平面图行高与面板留白一起收，保证一屏放得下 */
 @media (max-height: 820px) {
+  .dlg { --face-h: min(38vh, 380px); }
   .pro-map__plan, .pro-map__detail { padding: 16px 18px; }
   .plan { grid-template-rows: repeat(4, minmax(54px, 1fr)); gap: 6px; margin-top: 10px; }
   .pro-map__next { margin-top: 8px; }
@@ -236,6 +259,7 @@
 }
 
 @media (max-height: 700px) {
+  .dlg { --face-h: 34vh; }
   .plan { grid-template-rows: repeat(4, minmax(46px, 1fr)); }
   .plan-room { padding: 7px 10px; gap: 2px; }
   .plan-room__head b { font-size: 0.969rem; }
@@ -247,8 +271,8 @@
 @media (max-width: 560px) {
   .dlg__text { font-size: 1.031rem; }
   .dlg__bar { padding: 15px 16px 12px; bottom: 14px; }
-  .dlg__stage { padding-bottom: 235px; }
-  .dlg__actor { height: 38vh; }
+  .dlg__stage { padding-bottom: 225px; }
+  .dlg { --face-h: 30vh; }
 }
 
 /* 窄屏：序章左栏收成「头像 + 一行信息」，别让立绘占满整屏 */

@@ -32,7 +32,13 @@ npm run editor        # 启动并打开 http://127.0.0.1:4173/editor.html
 ```
 
 改事件、道具、残响、专长、房间、剧情节点都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。
-数据规则见 [src/data/README.md](src/data/README.md)。
+数据规则见 [src/data/README.md](src/data/README.md)。剧情剧本（`src/data/prologue/script.js`）与角色表（`src/data/cast.js`）暂未进编辑器，仍需手写。
+
+### 剧情与表情
+
+- 角色表：`src/data/cast.js`；表情图：`assets/images/faces/<角色id>/<表情名>.png`（规格与提示词见该目录的 `README.md`）。
+- 新增或重新生成表情后跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填回 `cast.js`，同一角色的头大小和高度才会一致。
+- 战斗内演出：在敌人数据的 `cues` 里把 `break` / `phase2` / `regather` / `execute` 接到剧情小场景。
 
 ### 自动试玩 / 冒烟测试
 

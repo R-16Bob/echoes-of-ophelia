@@ -13,6 +13,7 @@ import { getEnemy } from '../data/enemies.js';
 import { getSkill } from '../data/skills.js';
 import { getAttr, getWeapon, attrDamageBonus, attrTimeFactor, modSources } from './stats.js';
 import { getPrologueCard } from '../data/prologue/cards.js';
+import { getScene } from '../data/prologue/script.js';
 import { audio } from '../audio/index.js';
 
 export { attrDamageBonus, attrTimeFactor };
@@ -42,7 +43,80 @@ export class Combat {
     this.phase = 1;
     this.pendingPhase2 = null; // 二阶段延后到崩解者这一回合结束后出场
     this.breakCount = 0;
+    this.cueQueue = []; // 触发点记下的演出，等结算的检查点再播
+    this.pendingCue = null; // 正在播的演出 { id, index }
+    this.afterCue = null; // 演出播完之后要继续的结算
     this.push('enemy', this.enemy.intro || `${this.enemy.name}挡住了去路。`);
+  }
+
+  // ── 战斗内演出 ───────────────────────────────────────
+  //
+  // 敌人数据里的 cues 把触发点映射到剧情场景：
+  //   cues: { break: { scene: 'cue_break_doll', once: true } }
+  // 触发点只记账（raiseCue），结算到检查点时由 flushCues 挂起，
+  // 界面盖一层演出，播完再继续——不会打断玩家自己排好的行动队列。
+
+  seenCue(id) {
+    const pro = this.state && this.state.pro;
+    if (pro) return Boolean(pro.flags[`cue_${id}`]);
+    return Boolean(this.state && this.state.seenCues && this.state.seenCues[id]);
+  }
+
+  markCue(id) {
+    const pro = this.state && this.state.pro;
+    if (pro) {
+      pro.flags[`cue_${id}`] = true;
+      return;
+    }
+    if (!this.state.seenCues) this.state.seenCues = {};
+    this.state.seenCues[id] = true;
+  }
+
+  raiseCue(kind) {
+    const cues = this.enemy.cues;
+    const cue = cues && cues[kind];
+    if (!cue || !cue.scene || !getScene(cue.scene)) return;
+    if (cue.once) {
+      if (this.seenCue(cue.scene)) return;
+      this.markCue(cue.scene);
+    }
+    if (!this.cueQueue.includes(cue.scene)) this.cueQueue.push(cue.scene);
+  }
+
+  /** 检查点：有待播的演出就挂起，播完接着跑 next。 */
+  flushCues(next) {
+    // 已经打输的战斗直接收束：演出不该盖在失败结算上。
+    if (!this.cueQueue.length || (this.finished && this.result === 'lose')) {
+      next();
+      // 演出收起后必须重画一次，否则叠层会留在屏幕上，要点别的地方才消失。
+      this.game.emit();
+      return;
+    }
+    const id = this.cueQueue.shift();
+    this.pendingCue = { id, index: 0 };
+    this.afterCue = () => {
+      this.pendingCue = null;
+      this.afterCue = null;
+      this.flushCues(next);
+    };
+    this.game.emit();
+  }
+
+  advanceCue() {
+    const cue = this.pendingCue;
+    if (!cue) return;
+    const scene = getScene(cue.id);
+    if (scene && cue.index < scene.lines.length - 1) {
+      cue.index += 1;
+      this.game.emit();
+      return;
+    }
+    if (this.afterCue) this.afterCue();
+  }
+
+  skipCue() {
+    if (!this.pendingCue) return;
+    if (this.afterCue) this.afterCue();
   }
 
   get state() {
@@ -361,11 +435,15 @@ export class Combat {
       if (this.pendingPhase2) break;
     }
 
-    if (!this.finished) this.enemyAct();
-    // 回合收尾再确认一次：崩解转阶段这类不经过 enemyAct 的心伤害也要立刻抽残响。
-    if (!this.finished && this.game.mode === 'prologue' && this.game.prologue) {
-      this.game.prologue.checkYearning();
-    }
+    // 玩家行动结束、敌人行动之前是演出的检查点：崩解、转阶段、处决的对话都在这里播。
+    this.flushCues(() => {
+      if (this.finished) return;
+      this.enemyAct();
+      // 回合收尾再确认一次：崩解转阶段这类不经过 enemyAct 的心伤害也要立刻抽残响。
+      if (!this.finished && this.game.mode === 'prologue' && this.game.prologue) {
+        this.game.prologue.checkYearning();
+      }
+    });
   }
 
   playerAct(skill, cost, action = null) {
@@ -457,6 +535,7 @@ export class Combat {
       this.push('player', `爱丽丝把全身的重量压上去。1d12 = ${die} / 需要 ≤ ${target}。`);
       this.awardExecuteXp();
       this.push('system', `${this.enemy.name}的稳态彻底散了。`);
+      this.raiseCue('execute');
       this.win();
       return;
     }
@@ -549,6 +628,7 @@ export class Combat {
       this.enemyHp = this.enemy.maxHp;
       this.broken = false;
       this.push('system', `${this.enemy.name}的稳态散了一半，又慢慢凝了回来。`);
+      this.raiseCue('regather');
       if (this.phase === 2) {
         this.push('enemy', '「不是说好要一直在一起吗。」');
         const sanLoss = Math.min(5, Math.max(0, this.state.san - 1));
@@ -575,6 +655,7 @@ export class Combat {
       // 爬行者等这一回合结束后再出场，下一回合才轮到它行动。
       this.pendingPhase2 = { ...this.enemy.phase2 };
       this.broken = false;
+      this.raiseCue('phase2');
       return;
     }
     if (this.enemy.onBreak === 'story') {
@@ -584,6 +665,7 @@ export class Combat {
       return;
     }
     this.broken = true;
+    this.raiseCue('break');
     this.push(
       'system',
       this.enemy.breakText

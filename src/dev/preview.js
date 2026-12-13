@@ -232,6 +232,8 @@ function previewPrologue(app, view, params) {
   game.startPrologue();
   const pro = game.prologue;
   if (view === 'prologue-dialogue') {
+    const sceneId = params.get('scene');
+    if (sceneId) pro.playScene(sceneId);
     const line = Number(params.get('line') || 0);
     if (line > 0) {
       const pro = game.prologue;

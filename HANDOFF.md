@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.15.0`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉；v0.14.0 序章探索重做：房间成为探索单元、探索度闸门、走廊枢纽；v0.15.0 内容编辑器：数据搬成 JSON + 可视化编辑器 + 引用校验）
+- 版本：`0.16.0`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉；v0.14.0 序章探索重做：房间成为探索单元、探索度闸门、走廊枢纽；v0.15.0 内容编辑器：数据搬成 JSON + 可视化编辑器 + 引用校验；v0.16.0 剧情系统重做：角色表 + 表情半身像 + 战斗内演出）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -23,7 +23,7 @@ npm run editor                    # 启动并打开内容编辑器
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 225/226
+npm run verify           # 规则断言，当前 232/232
 npm run check:data       # 数据校验（引用完整性、跨表规则）
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
@@ -32,7 +32,7 @@ npm run build:site       # 打包 dist/，用于静态托管
 
 - 目录：`F:\DSHWorkSpace\OurGame`
 - 零依赖：原生 ES Module + 静态服务器，没有打包器、框架或 npm 依赖；开发时直接 `node server.mjs`，部署时用 `npm run build:site` 复制出 `dist/`。
-- 资源：BGM/SE 在 `assets/audio/`，立绘在 `assets/images/`。
+- 资源：BGM/SE 在 `assets/audio/`，立绘与场景图在 `assets/images/`，剧情表情半身像在 `assets/images/faces/<角色id>/`。
 
 ---
 
@@ -92,11 +92,12 @@ main.js
 | `src/editor/schema.js` | 字段类型、效果、修正、引用表——编辑器表单与校验的唯一事实来源 |
 | `src/editor/validate.js` | 必填 / 取值 / 引用完整性 + 跨表规则 |
 | `src/editor/main.js` `form.js` `preview*.js` | 编辑器界面、schema 驱动表单、iframe 预览 |
-| `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED 与 after 场景 |
+| `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast`，台词行 `who` 是角色 id、`face` 是表情名 |
+| `src/data/cast.js` | 剧情角色表 `CAST`（名字、名字颜色、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.png` |
 | `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
 | `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
 | `src/data/prologue/events.js` | 事件卡 `DUO_EVENTS`（15 张）、`ALONE_EVENTS`（8 张）、`GENERAL_EVENTS`（7 张泛用）、`getPrologueEvent(id)`、`eventFitsRoom`、`isRoomExclusive` |
-| `src/data/prologue/enemies.js` | `PROLOGUE_ENEMIES`、`getPrologueEnemy(id)`；cat/doll/firstwork(+crawler phase2)/phantom |
+| `src/data/prologue/enemies.js` | `PROLOGUE_ENEMIES`、`getPrologueEnemy(id)`；cat/doll/firstwork(+crawler phase2)/phantom；`cues` 把战斗触发点接到剧情演出 |
 | `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（8，含 `encouragement`）、`makeCardInstance`（只返回 id + 运行时计数） |
 | `src/data/prologue/meta.js` | 任务 `PROLOGUE_TASKS`、固定线索 `STORY_CLUES`、商店 `PROLOGUE_SHOP_STOCK`、固定剧情卡 `PROLOGUE_MILESTONES`、初始配置 `PROLOGUE_START` |
 | `src/data/clues.js` | 线索定义 registry：汇总 `STORY_CLUES` 与正篇/序章事件里的 `clue`，导出 `getClueDef(id)` / `resolveClue(entry)` |
@@ -116,12 +117,12 @@ main.js
 
 | 文件 | 内容 |
 |---|---|
-| `src/ui/screens/prologue.js` | 对话、地图、事件、结算、残响、商店、固定剧情卡、任务面板、ED、失败页、序章 HUD/rail |
+| `src/ui/screens/prologue.js` | 对话（`dialogueView` + 整屏壳 + 战斗叠层 `combatCueOverlay`）、地图、事件、结算、残响、商店、固定剧情卡、任务面板、ED、失败页、序章 HUD/rail |
 | `src/ui/app.js` | 屏幕映射、HUD/rail、日志挂载、序章/正篇切换、BGM 同步 |
 | `src/ui/screens/combat.js` | 战斗界面；序章 HUD、稳态线/BREAK、技能类型、道具 tip |
 | `src/ui/screens/panel.js` | 角色卡/背包/技能/任务/存档/设置；序章任务与卡牌渲染 |
 | `src/ui/log.js` | 事件日志；`LOG_SCREENS` 已含 `pro-map/pro-event/pro-outcome/pro-shop/pro-milestone` |
-| `styles/prologue.css` | 序章专属样式（立绘背景、对话、地图、残响、商店、任务、ED） |
+| `styles/prologue.css` | 序章专属样式（对话与表情半身像、地图、残响、商店、任务、ED） |
 | `src/data/audio.js` | 序章 BGM 事件：`prologueExplore/Warm/Alone/Shop/Battle/Boss/ED` |
 
 ### 测试与预览
@@ -220,29 +221,45 @@ state.pro = {
 
 ## 6. 系统细节
 
-### 6.1 对话
-
-`script.js` 每条：
+### 6.1 对话与剧情演出（v0.16.0）
 
 ```js
 a1_gate: {
   id: 'a1_gate',
   bgm: 'prologueWarm',
   title: 'A1 · 校门',
-  next: 'map', // 或 shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 场景 id
+  bg: 'gate',                    // 可选：art.js 里的图；没有就压暗现有场景图，再没有就纯氛围色
+  cast: ['alice', 'ophelia'],    // 出场角色。不在 cast 里的不渲染——独白就是 cast 只写一个人
+  next: 'map',                   // 或 shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 场景 id
   lines: [
     { who: 'n', text: '旁白，第二人称。' },
-    { who: 'a', text: '爱丽丝第一人称。' },
-    { who: 'o', text: '奥菲莉亚第一人称。' },
+    { who: 'alice', face: 'surprised', text: '爱丽丝第一人称。' },
+    { who: 'ophelia', face: 'smile', text: '奥菲莉亚第一人称。' },
   ],
 }
 ```
 
-- 说话者高亮：`.is-speaking`；旁白 `who:'n'` 时两人都暗。
-- 点击文本框 / Enter 推进，右上「跳过」直接 `skipDialogue()`。
-- 立绘：`alice_CA_0.png` / `ophelia_CA_0.png`（透明底）。
+- **角色表 `src/data/cast.js`**：`who` 写角色 id（旁白仍是 `'n'`，即 `NARRATOR`），名字、名字颜色、表情图都来自角色表，加新角色只加一条数据。
+- **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.js`。**
+- **版式 C**：表情半身像坐在对话框上沿，说话者高亮（`.is-speaking`），不说话的淡出；某一行没写 `face` 就沿用该角色上一句的表情。
+- 背景三选一：场景的 `bg` → 压暗的现有场景图 → 纯氛围色兜底。
+- 推进：点击文本框 / Enter；右上「跳过」直接跳到结尾。
+- 渲染只有一份 `dialogueView()`，两个宿主：整屏 `prologueDialogueScreen()`、战斗叠层 `combatCueOverlay()`。
 - `grantStoryClue(sceneId)` 在进入场景时发固定主线线索（a2/b1/a4/d1）。
 - A1 不再自动发「铁门上的刻痕」；它由随机事件 `gate_bell` 的第二个选项给。
+
+### 6.1.1 战斗内演出
+
+敌人数据里的 `cues` 把触发点接到场景：
+
+```js
+cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break / phase2 / regather / execute
+```
+
+- 触发点只记账（`raiseCue()`），结算走到检查点 `flushCues(next)` 才挂起——玩家排好的行动队列不会被打断。
+- 挂起时界面盖一层叠层（战斗界面仍然可见），播完由 `afterCue` 继续结算。**`flushCues` 继续结算后必须 `game.emit()` 一次**，否则叠层会留在屏幕上，要点别的地方才消失（v0.16.0 修过）。
+- `once: true` 只播一次：序章记在 `state.pro.flags['cue_<场景id>']`，正篇记在 `state.seenCues`。
+- cue 场景照常写 `bg` / `cast` / `lines`，不用接 `next`——播完直接回战斗。
 
 ### 6.2 地图与探索
 
@@ -383,6 +400,7 @@ a1_gate: {
 - 抡杯：`cup_swing`，伤害 1/2/3（空/喝过/满），固定伤害，不吃属性/装备，耗时 75t。
 - 切手技：`switchWeapon` 50t，必须最后一个行动，换武器后立刻用新武器普攻。
 - 双人兜底：HP≤0 停 1、SAN≤0 停 2（写日志），每次触发；幻影战失败直接 ED，不进失败页。
+- 战斗内演出：敌人 `cues` 的触发点（break / phase2 / regather / execute）见 6.1.1。
 - 战斗结束：`Game.finishCombat()` 在 prologue 模式转 `Prologue.afterCombat()`；不要直接 `finishCombat` 走主篇奖励。
 
 ### 6.7.1 成长与经验
@@ -508,6 +526,18 @@ a1_gate: {
 4. 如果要自动发线索，在 `grantStoryClue()` 的 map 里加。
 5. 要自动存档就在流程里调 `this.game.autoSave('prologue')`（仅 map/event/outcome/shop 可存）。
 
+### 加一张表情
+
+1. 按 `assets/images/faces/README.md` 的规格出图，放到 `assets/images/faces/<角色id>/<表情名>.png`。
+2. 跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填进 `src/data/cast.js` 的 `faces`。
+3. 剧本里写 `face: '<表情名>'`；`npm run verify` 会检查剧本用的表情都在表里、图都在磁盘上。
+
+### 加一段战斗内演出
+
+1. `script.js` 加一个 `cue_*` 小场景（`bg` / `cast` / `lines`），不用写 `next`。
+2. 敌人数据的 `cues` 里接上：`{ break: { scene: 'cue_xxx', once: true } }`。
+3. 触发点只有四个：`break`（稳态崩解）、`phase2`（转阶段）、`regather`（再凝聚）、`execute`（处决）。只在玩家行动结束、敌人行动之前的检查点播。
+
 ### 加一个敌人
 
 1. `enemies.js` 加对象，至少 `id/name/maxHp/pow/pattern`。
@@ -580,6 +610,12 @@ a1_gate: {
 - 读档按 id 补回商店价格/文案；线索面板按当前定义显示标题/正文。
 - 固定种子完整通关：球棒、支线线索、ED。
 - 序章地图事件日志可见。
+
+### 表情图测量
+
+```bash
+node scripts/measure-faces.mjs          # 只读：量每张表情的头宽/头顶位置，给出建议的 scale / top
+```
 
 ### 预览
 

@@ -28,6 +28,7 @@ import {
   prologueShopScreen,
   prologueEndingScreen,
   prologueGameOverScreen,
+  combatCueOverlay,
 } from './screens/prologue.js';
 import { modalsOverlay } from './modals.js';
 import { logDrawer, logToggle, showLog } from './log.js';
@@ -337,6 +338,10 @@ export class App {
 
     const modals = modalsOverlay(game);
     if (modals) view.append(modals);
+
+    // 战斗内演出：盖在战斗界面上的叠层，播完由 combat 继续结算。
+    const cue = combatCueOverlay(game, this);
+    if (cue) view.append(cue);
 
     // 战斗叙述要停在最新一条：增量渲染不会重建节点，所以这里手动跟到底部。
     // 只有玩家本来就贴着底部时才跟，往上翻看旧记录时不要抢滚动条。

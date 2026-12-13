@@ -5,6 +5,8 @@ import {
   art, bar, chapter, checkTag, modalPanel, prose, requiresTag,
 } from '../common.js';
 import { artOf } from '../../data/art.js';
+import { getCast, getFace, faceSrc, NARRATOR } from '../../data/cast.js';
+import { getScene } from '../../data/prologue/script.js';
 import { ATTRS, ATTR_NAME } from '../../game/stats.js';
 import { getPrologueCard } from '../../data/prologue/cards.js';
 import { PROLOGUE_TASKS, TASK_LABELS, SHOP_INTRO_SOLO } from '../../data/prologue/meta.js';
@@ -108,56 +110,124 @@ export function prologueStage(game, app, main) {
 
 // ── 对话 ─────────────────────────────────────────────
 
-export function prologueDialogueScreen(game, app) {
-  const pro = game.state.pro;
-  const scene = game.prologue.p.scene;
-  const line = scene && game.prologue.sceneLine(scene.id, scene.index);
+/** 当前队伍：序章里奥菲莉亚在不在场看 duo。 */
+function partyCast(game) {
+  const pro = game.state && game.state.pro;
+  return pro && pro.duo === false ? ['alice'] : ['alice', 'ophelia'];
+}
+
+/** 这个角色在第 index 行该用哪个表情：沿用他上一句写明的表情，没有就用默认。 */
+function faceAt(scene, castId, index) {
+  for (let i = Math.min(index, scene.lines.length - 1); i >= 0; i -= 1) {
+    const line = scene.lines[i];
+    if (line.who === castId && line.face) return line.face;
+  }
+  return null;
+}
+
+/**
+ * 一张表情半身像。外层是裁剪窗口（头顶到对话框上沿），内层是整张图：
+ * scale 把这一张放大到统一的头部大小，top 把头顶对齐到窗口顶边，
+ * 多出来的下半截被窗口裁掉（落在对话框后面）。
+ */
+function faceBox(cast, faceName) {
+  const face = getFace(cast.id, faceName);
+  const box = h('div', { class: 'dlg__face' }, h('img', { class: 'dlg__face-img', src: faceSrc(cast.id, faceName), alt: '' }));
+  box.style.setProperty('--face-scale', String(face.scale || 1));
+  box.style.setProperty('--face-top', String(face.top || 0));
+  return box;
+}
+
+/**
+ * 剧情演出的画面。普通剧情与战斗内演出共用这一份，只是宿主不同：
+ * 整屏（screen）或盖在战斗界面上的叠层（overlay）。
+ * 版式：表情半身像浮在对话框上方，说话的人亮，其余淡出；不在 cast 里的角色不渲染。
+ */
+export function dialogueView(game, app, scene, index, opts = {}) {
+  const {
+    overlay = false,
+    onAdvance = () => {},
+    onSkip = null,
+    chapterText = 'P R O L O G U E   ·   西 馆 的 午 后',
+  } = opts;
+  const line = scene.lines[index];
   if (!line) return h('div', { class: 'screen' });
-  const total = game.prologue.sceneLength(scene.id);
-  const speaker = line.who === 'a' ? '爱丽丝' : line.who === 'o' ? '奥菲莉亚' : '';
+  const total = scene.lines.length;
+  const cast = (scene.cast && scene.cast.length ? scene.cast : partyCast(game))
+    .map((id) => getCast(id))
+    .filter(Boolean)
+    .sort((a, b) => (a.side === 'right' ? 1 : 0) - (b.side === 'right' ? 1 : 0));
+  const speaker = line.who && line.who !== NARRATOR ? getCast(line.who) : null;
+  const bgKey = line.bg || scene.bg;
+  const bgSrc = overlay ? null : (bgKey ? artOf(bgKey) : null);
+
   return h(
     'div',
-    { class: 'screen dlg' },
-    h('div', { class: 'dlg__bg' }),
+    { class: overlay ? 'dlg dlg--overlay' : 'screen dlg' },
+    h('div', { class: 'dlg__bg' }, bgSrc ? h('img', { class: 'dlg__bg-img', src: bgSrc, alt: '' }) : null),
     h(
       'div',
       { class: 'dlg__top' },
-      h('div', { class: 'dlg__chapter' }, chapter('P R O L O G U E   ·   西 馆 的 午 后')),
-      h(
-        'div',
-        { class: 'dlg__tools' },
-        h('button', { class: 'btn btn--quiet btn--small', dataset: { sfx: 'menu' }, onclick: () => game.prologue.skipDialogue() }, '跳过'),
-      ),
+      h('div', { class: 'dlg__chapter' }, chapter(scene.title || chapterText)),
+      onSkip
+        ? h(
+            'div',
+            { class: 'dlg__tools' },
+            h('button', { class: 'btn btn--quiet btn--small', dataset: { sfx: 'menu' }, onclick: onSkip }, '跳过'),
+          )
+        : null,
     ),
     h(
       'div',
-      { class: 'dlg__stage' },
-      h(
-        'div',
-        { class: `dlg__actor dlg__actor--alice ${line.who === 'a' ? 'is-speaking' : ''}`.trim() },
-        h('img', { src: artOf('alice_ca'), alt: '爱丽丝' }),
-      ),
-      h(
-        'div',
-        { class: `dlg__actor dlg__actor--ophelia ${line.who === 'o' ? 'is-speaking' : ''}`.trim() },
-        h('img', { src: artOf('ophelia_ca'), alt: '奥菲莉亚' }),
-      ),
+      { class: `dlg__stage dlg__stage--${cast.length}` },
+      cast.map((member) => {
+        const speaking = Boolean(speaker && speaker.id === member.id);
+        const face = speaking ? line.face || faceAt(scene, member.id, index) : faceAt(scene, member.id, index);
+        return h(
+          'div',
+          { class: `dlg__actor ${speaking ? 'is-speaking' : ''}`.trim() },
+          faceBox(member, face),
+        );
+      }),
     ),
     h(
       'div',
-      { class: 'dlg__bar', onclick: () => game.prologue.advanceDialogue() },
-      speaker ? h('div', { class: `dlg__name dlg__name--${line.who}` }, speaker) : null,
+      { class: 'dlg__bar', onclick: onAdvance },
+      speaker ? h('div', { class: `dlg__name dlg__name--${speaker.id}` }, speaker.name) : null,
       h('div', { class: 'dlg__text' }, line.text),
       h(
         'div',
         { class: 'dlg__foot' },
-        h('span', { class: 'faint' }, `${scene.index + 1} / ${total}`),
+        h('span', { class: 'faint' }, `${index + 1} / ${total}`),
         h('span', { class: 'dlg__next' }, '点击继续'),
       ),
     ),
   );
 }
 
+export function prologueDialogueScreen(game, app) {
+  const pro = game.state.pro;
+  const scene = pro && pro.scene ? game.prologue.scene() : null;
+  if (!scene) return h('div', { class: 'screen' });
+  return dialogueView(game, app, scene, pro.scene.index, {
+    onAdvance: () => game.prologue.advanceDialogue(),
+    onSkip: () => game.prologue.skipDialogue(),
+  });
+}
+
+/** 战斗内演出：盖在战斗界面上的叠层，播完回到战斗。 */
+export function combatCueOverlay(game, app) {
+  const combat = game.combat;
+  const cue = combat && combat.pendingCue;
+  if (!cue) return null;
+  const scene = getScene(cue.id);
+  if (!scene) return null;
+  return dialogueView(game, app, scene, cue.index, {
+    overlay: true,
+    onAdvance: () => combat.advanceCue(),
+    onSkip: () => combat.skipCue(),
+  });
+}
 // ── 地图 ─────────────────────────────────────────────
 
 /** 进度条下的一句话：告诉玩家现在该去哪、还差几次。 */
@@ -189,7 +259,7 @@ function planRoom(game, app, id, selectedId) {
   const advance = ctl.advanceRoom() === id;
   const far = state === 'open' && !here && !ctl.canReach(id);
   let meta;
-  if (state === 'sealed') meta = '已封门';
+  if (state === 'sealed') meta = '已关闭';
   else if (state === 'locked') meta = '锁着';
   else if (def.safehouse) meta = '安全屋';
   else if (story) meta = far ? '有动静 · 要先回走廊' : '有动静';

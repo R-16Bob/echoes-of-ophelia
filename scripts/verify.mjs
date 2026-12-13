@@ -154,6 +154,65 @@ ok('重复时提示已拥有', res.chips.some((c) => c.label.includes('已经有
 const { DAMAGE_TYPES, WEAPONS } = await import('../src/data/equipment.js');
 const { ENEMIES } = await import('../src/data/enemies.js');
 const { Combat } = await import('../src/game/combat.js');
+
+// 战斗内演出会在结算的检查点挂起；规则测试不关心演出内容，
+// 这里统一当作「玩家点了跳过」。演出本身在「战斗内演出」一节单独验证。
+const rawExecute = Combat.prototype.execute;
+Combat.prototype.execute = function executeSkippingCues() {
+  rawExecute.call(this);
+  while (this.pendingCue) this.skipCue();
+};
+
+// ── 剧情：剧本引用的角色、表情、背景都必须存在 ───────────────
+const { SCENES } = await import('../src/data/prologue/script.js');
+const { CAST, NARRATOR } = await import('../src/data/cast.js');
+const { ART } = await import('../src/data/art.js');
+const badLines = [];
+for (const [sid, scene] of Object.entries(SCENES)) {
+  if (scene.bg && !ART[scene.bg]) badLines.push(`${sid} 的背景 ${scene.bg}`);
+  for (const id of scene.cast || []) if (!CAST[id]) badLines.push(`${sid} 的出场角色 ${id}`);
+  for (const ln of scene.lines || []) {
+    if (ln.who !== NARRATOR && !CAST[ln.who]) badLines.push(`${sid} 的说话者 ${ln.who}`);
+    if (ln.face && CAST[ln.who] && !CAST[ln.who].faces[ln.face]) badLines.push(`${sid} 的表情 ${ln.who}.${ln.face}`);
+  }
+}
+ok('剧本里的角色 / 表情 / 背景都在表里', badLines.length === 0, badLines.join('；'));
+ok(
+  '每个角色的表情数不超过 8',
+  Object.values(CAST).every((c) => Object.keys(c.faces).length <= 8),
+);
+const { existsSync: faceFileExists } = await import('node:fs');
+const { faceSrc } = await import('../src/data/cast.js');
+const missingFaces = [];
+for (const id of Object.keys(CAST)) {
+  for (const name of Object.keys(CAST[id].faces)) {
+    if (!faceFileExists(faceSrc(id, name))) missingFaces.push(faceSrc(id, name));
+  }
+}
+ok('角色表里登记的表情图都在磁盘上', missingFaces.length === 0, missingFaces.join('；'));
+
+// ── 战斗内演出：挂起 → 逐句播 → 收起并重画 ──────────────────
+{
+  const { getScene } = await import('../src/data/prologue/script.js');
+  const cueGame = new Game();
+  cueGame.newGame();
+  const cueCombat = new Combat(cueGame, 'doll');
+  let emits = 0;
+  cueGame.subscribe(() => { emits += 1; });
+  let resumed = false;
+  cueCombat.cueQueue.push('cue_break_doll');
+  cueCombat.flushCues(() => { resumed = true; });
+  ok('有待播演出时结算被挂起', Boolean(cueCombat.pendingCue) && !resumed);
+  const scene = getScene('cue_break_doll');
+  while (cueCombat.pendingCue && cueCombat.pendingCue.index < scene.lines.length - 1) {
+    cueCombat.advanceCue();
+  }
+  const before = emits;
+  cueCombat.advanceCue();
+  // 关键：播完必须自己重画一次，否则叠层会留在屏幕上（要点别的地方才消失）。
+  ok('演出播完后继续结算', resumed && cueCombat.pendingCue === null);
+  ok('演出收起时重画界面', emits > before, `${before} → ${emits}`);
+}
 ok('四类伤害类型齐备', ['slash', 'blunt', 'pierce', 'arcane'].every((k) => DAMAGE_TYPES[k]));
 ok(
   '所有武器都有合法伤害类型',
