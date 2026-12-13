@@ -581,7 +581,7 @@ perGame.state.attrs.per = 6;
 perGame.state.attrs.knw = 6;
 perGame.state.cards.push({ id: 'vigilance', kind: 'erosion', name: '过度警觉', mods: EROSION_CARDS.vigilance.mods });
 ok(
-  '过度警觉只加感知检定',
+  '过度警觉只加感知属性，不动知识',
   getCheckValue(perGame.state, 'per') === 7 && getCheckValue(perGame.state, 'knw') === 6,
 );
 ok(
@@ -600,7 +600,9 @@ ok(
     && panelText.includes('HP 受伤修正 +1')
     && panelText.includes('心受伤修正 +1')
     && panelText.includes('心治疗加成')
-    && panelText.includes('PER 检定 +1')
+    // 「过度警觉」给的是感知属性（面板属性表里直接看得到），
+    // 检定加值只统计 checkBonus / perCheckBonus，所以这一行应当是空的。
+    && panelText.includes('PER 检定 —')
     && panelText.includes('STR 检定'),
 );
 
