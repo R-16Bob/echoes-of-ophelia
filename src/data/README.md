@@ -1,0 +1,76 @@
+# 数据层说明
+
+内容全部放在同目录的 `.json` 里，游戏逻辑只读不改。**不要手改 JSON——用编辑器**（`node server.mjs` 后打开 `/editor.html`）。
+改完保存即可，刷新游戏就能看到；`.js` 文件现在只是薄封装，负责导入与查询函数。
+
+## 通用约定
+
+- **存档只存 id**。改文案、改数值都不会弄坏旧存档；但**删掉一个 id** 会让旧存档里的引用悬空，编辑器会提示。
+- 事件一律**不给 XP**——序章的 XP 只来自线索（+10）和战斗，用它控制升级速度。
+- 旁白用第二人称，对白用第一人称；禁用「怪物 / 鬼 / 恶灵 / 净化 / 超度 / 消灭 / 击杀」等词。
+
+## `prologue/events.json` · 序章事件卡
+
+分三个池：`duo`（双人）、`alone`（独自）、`general`（全馆通用）。编辑器会按所在池自动维护 `duo` 字段。
+
+每张卡用 `rooms` 标明属于哪些房间：
+
+| 写法 | 含义 |
+|---|---|
+| `["hall"]` | 房间专属卡，只有在这间房调查才抽得到 |
+| `["hall", "gate"]` | 多间房通用 |
+| `"*"` | 全馆通用（泛用池） |
+
+专属还是泛用由 `rooms` 的数量自然决定，想把一张卡从专属改成泛用只改这里。
+
+**抽取顺序**：当前房间的专属卡没抽完 → 抽专属；抽完 → 从通用池里按当前房间过滤后抽，并用滑动窗口保证最近 6 张不重复。
+
+**选项字段**：
+
+- `check` —— 属性检定（1d12 暗骰），`{ attr, diff }`；有检定时结果写在 `success` / `fail` 里，没有检定就直接写 `text` + `effects`。
+- `requires` —— 持有道具 / 武器 / 专长 / 残响时才能选，不满足时置灰并说明原因。
+  **只用非固定持有的东西**（铃铛项圈、水果糖、专长「温柔的手」）；保温杯、「奥菲莉亚的呢喃」是开局自带，放进泛用池会让其它选项失去意义。
+
+**效果字段**：`hp` / `san` / `coins` / `candy` / `item` / `consume` / `clue` / `task` / `flag`。
+
+## `prologue/rooms.json` · 西馆平面结构
+
+每间房是一格：`at` 用网格坐标（`col` / `row` / `w` / `h`）描述平面图位置，`links` 描述门与谁相连。新增房间只要加一项，界面自动排布，不用改 UI 代码。`order` 是平面图上的固定渲染顺序。
+
+- `hub: true` —— 枢纽。走廊是枢纽：从房间里出发只能先走回走廊（抽一张走廊卡），站在走廊时推门进别的房间不抽卡。
+- `unlock` —— 什么时候开门：`flag` 需要某个剧情标记（见 `flow.json` 节点的 `flags`）、`item` 需要持有某件道具、`hint` 是还锁着时地图上显示的原因。
+- `seal` —— 封门标记。保健室离开即封，由控制器在离开时写入。
+- `safehouse: true` —— 安全屋：只提供补给，不抽事件卡。
+
+## `prologue/flow.json` · 剧情流程
+
+每个节点 = 探索度阈值 `at` + 推进房间 `room` + 一段固定剧情 `milestone`。
+
+- 只有在 `room` 里「调查」才涨探索度，其它房间只给线索、道具和代价；
+- 探索度涨到 `at` 就封顶，必须触发这段剧情才能继续往上；
+- 到点后地图上那间房挂出剧情标记，玩家自己走进去才会触发——触发时用固定剧情代替事件卡抽取。
+- `flags` 触发后写入 `p.flags`（房间的 `unlock.flag` 用它判断）；`grant` 触发后直接发给玩家（`item` / `candy` / `coins`）；`tasks` 触发后解锁的任务线。
+
+## `prologue/meta.json` · 任务、线索、商店与开局
+
+- `tasks` 任务线定义（`goal` 是凑齐条数），`taskLabels` 是界面上显示的「主线 / 支线」。
+- `storyClues` 固定剧情里必定拿到的线索，key 是触发点。事件卡里的线索写在选项的 `effects.clue` 里。
+- `shopStock` 保健室商店货架；`milestones` 是固定剧情卡的外观（标题、正文、按钮），由 `flow.json` 引用。
+- `start` 开局配置：硬币、HP/SAN、六属性、装备、专长、残响、初始道具。
+
+## `prologue/cards.json` · 序章残响
+
+抽 2 选 1。`erosion` 侵蚀：永久保留，效果强但一定带代价；`awakening` 觉醒：持续到下一场战斗结束，不在探索中消耗。
+`mods` 是数值修正，`effectText` 是给玩家看的纯效果文案。`solo: true` 只在独自段出现，`enemyId` 是敌人专属。
+
+## `equipment.json` / `talents.json` · 装备、道具与专长
+
+- `mods` 会被 `stats.js` 汇总成玩家的最终修正值：
+  `maxHp` / `maxSan` / `dmgBonus` / `hitBonus` / `dmgTaken` / `hpDmgTaken` / `sanDmgTaken` / `checkBonus` / `perCheckBonus` / `perCheckHpCost` / `firstHitWard` / `healBonus` / `timeBonus` / `xpMult` / `sanOnKill` / `sanPerRound` / `sanRegen` / `sanOnHeal` / `coinBonus` / `combatCoinBonus` / `xpOnExecute` / `attr`。
+- 伤害类型 `damageTypes`：武器与敌人弱点共用同一套 key。
+- `thermosWeapon` 是保温杯当武器用的形态，单独放一份，避免被商店 / 掉落当成普通武器刷出来。
+- 专长是偶数级三选一，只提供机制、不附带裸属性；`flavor` 是卡片上常驻的风味描述。
+
+## 还没搬进来的
+
+`src/data/events.js`（本篇事件）、`enemies.js`、`skills.js`、`prologue/script.js`（剧本对白）、`prologue/enemies.js` 仍是 `.js`，等编辑器第二阶段再搬。

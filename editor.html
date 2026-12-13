@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>残响学园 · 内容编辑器</title>
+  <link rel="icon" href="assets/images/card_madness.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles/editor.css" />
+</head>
+<body>
+  <header class="ed-top">
+    <div class="ed-top__title">残响学园 · 内容编辑器</div>
+    <div class="ed-top__search">
+      <input id="search" class="ed-input" type="search" placeholder="搜索条目标题或 id" />
+    </div>
+    <div id="status" class="ed-status">读取中…</div>
+    <div class="ed-top__actions">
+      <button id="reload" class="ed-btn">重新读取</button>
+      <button id="save" class="ed-btn ed-btn--primary" disabled>保存（Ctrl+S）</button>
+    </div>
+  </header>
+
+  <main class="ed-main">
+    <nav id="tree" class="ed-tree"></nav>
+    <section id="form" class="ed-form"></section>
+    <aside class="ed-right">
+      <div class="ed-preview">
+        <div class="ed-preview__head">
+          <span>预览（游戏里的样子）</span>
+          <select id="preview-width" class="ed-input ed-input--small">
+            <option value="100%">铺满</option>
+            <option value="1366px">1366 宽</option>
+            <option value="1024px">1024 宽</option>
+          </select>
+        </div>
+        <div id="preview-box" class="ed-preview__box">
+          <iframe id="preview-frame" class="ed-preview__frame" src="src/editor/preview.html" title="预览"></iframe>
+        </div>
+      </div>
+      <div id="issues" class="ed-issues"></div>
+    </aside>
+  </main>
+
+  <script type="module" src="src/editor/main.js"></script>
+</body>
+</html>

@@ -7,20 +7,24 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.13.16`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉）
+- 版本：`0.15.0`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉；v0.14.0 序章探索重做：房间成为探索单元、探索度闸门、走廊枢纽；v0.15.0 内容编辑器：数据搬成 JSON + 可视化编辑器 + 引用校验）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
 ```bash
-node server.mjs          # 或双击 start-game.bat
+node server.mjs                    # 或双击 start-game.bat
 # http://127.0.0.1:4173
+
+npm run editor                    # 启动并打开内容编辑器
+# http://127.0.0.1:4173/editor.html
 ```
 
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 219/219
+npm run verify           # 规则断言，当前 225/226
+npm run check:data       # 数据校验（引用完整性、跨表规则）
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
 npm run build:site       # 打包 dist/，用于静态托管
@@ -74,8 +78,20 @@ main.js
 
 ### 数据层
 
+> 内容已经搬成 `.json`，`.js` 只是薄封装（`import ... with { type: 'json' }`）。**改内容用编辑器，不要手写 JSON**；字段与规则说明见 `src/data/README.md`。
+
 | 文件 | 内容 |
 |---|---|
+| `src/data/prologue/events.json` | 事件卡数据：`duo`（15）、`alone`（8）、`general`（7 泛用） |
+| `src/data/prologue/rooms.json` | 房间定义与平面图顺序 |
+| `src/data/prologue/flow.json` | 剧情节点表 |
+| `src/data/prologue/cards.json` | 序章残响：`erosion` / `awakening` |
+| `src/data/prologue/meta.json` | 任务线、固定线索、商店货架、剧情卡、开局配置 |
+| `src/data/equipment.json` | 伤害类型、武器、服装、饰品、道具、保温杯武器形态 |
+| `src/data/talents.json` | 专长 |
+| `src/editor/schema.js` | 字段类型、效果、修正、引用表——编辑器表单与校验的唯一事实来源 |
+| `src/editor/validate.js` | 必填 / 取值 / 引用完整性 + 跨表规则 |
+| `src/editor/main.js` `form.js` `preview*.js` | 编辑器界面、schema 驱动表单、iframe 预览 |
 | `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED 与 after 场景 |
 | `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
 | `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
@@ -452,6 +468,16 @@ a1_gate: {
 - **不要给 `.combat__side` 设 `display:grid`**：旧的 `@media (max-width:1180px)` 里有一条为「状态 + 记录」两个面板写的 `display:grid`，会把行动列拆成两列，已删。
 - 顺手修的：`.hud__bars` max-width 620 → 780，否则「理智 SAN · 侵蚀 0/5」在 1440 下折成两行。
 
+### 6.15 内容编辑器（v0.15.0）
+
+- 数据从 `.js` 搬成 `.json`，用 `import data from './x.json' with { type: 'json' }` 同步导入（Chrome 123+ / Node 22），游戏逻辑一行没改。
+- `npm run editor` 打开编辑器：左树、中表单、右预览 + 校验，Ctrl+S 保存。保存走 `POST /api/save`，只接受本机、`src/data` 下的 `.json`，且内容必须能解析成 JSON。
+- `src/editor/schema.js` 是唯一事实来源：字段类型、效果、修正、引用都在这里，加新效果 = 改 schema 一处 + 逻辑一处。
+- `src/editor/validate.js` 除了必填和取值，还查跨表规则：线索 id 重复、流程阈值必须递增、房间格子不能重叠、门的连通要对称、锁用的标记有没有剧情节点写、事件不能给 XP。
+- `npm run check:data` 不开浏览器跑同一套校验，改完 JSON 提交前跑一次。
+- 预览是 iframe（`src/editor/preview.html`）：把工作副本注入 `PROLOGUE_EVENTS` / `PROLOGUE_ROOMS`，再用游戏自己的 `prologueEventScreen()` 渲染，所以看到的就是游戏里的样子。
+- 还没搬进 JSON 的：`src/data/events.js`（正篇事件）、`enemies.js`、`skills.js`、`prologue/script.js`、`prologue/enemies.js`，等第二批。
+
 ### 6.14 打包与部署
 
 - `npm run build:site` 执行 `scripts/build-site.mjs`，把 `index.html`、`src/`、`styles/`、`assets/` 复制到 `dist/`，并写 `_headers`（html/js/css no-cache，assets 缓存一天）；`dist/` 已加入 `.gitignore`。
@@ -463,6 +489,8 @@ a1_gate: {
 ---
 
 ## 7. 扩写菜谱
+
+> 下面这些现在都能在编辑器里点出来（`npm run editor`），不用手写 JSON。步骤保留，是为了让接手的人知道改一处会影响什么。
 
 ### 加一张随机事件
 

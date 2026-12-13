@@ -23,13 +23,23 @@ node server.mjs --port 5000
 ```
 
 > 为什么需要服务器：项目使用原生 ES Module，`file://` 协议下浏览器会拒绝跨文件 import。
-> 服务器只做静态文件分发，没有任何后端逻辑。
+> 服务器只做静态文件分发；唯一的写接口是给本机编辑器用的 `POST /api/save`。
+
+### 内容编辑器
+
+```powershell
+npm run editor        # 启动并打开 http://127.0.0.1:4173/editor.html
+```
+
+改事件、道具、残响、专长、房间、剧情节点都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。
+数据规则见 [src/data/README.md](src/data/README.md)。
 
 ### 自动试玩 / 冒烟测试
 
 ```powershell
 npm test              # 先跑规则断言，再跑 6 局自动试玩
-npm run verify        # 只跑规则断言（137 项）
+npm run verify        # 只跑规则断言
+npm run check:data    # 校验数据：引用完整性 + 跨表规则
 npm run sim -- 20     # 指定自动试玩局数
 ```
 

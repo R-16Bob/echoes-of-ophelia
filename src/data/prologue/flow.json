@@ -1,0 +1,73 @@
+[
+  {
+    "id": "cat",
+    "at": 10,
+    "room": "hall",
+    "milestone": "b1_cat",
+    "title": "学生会室门口的那团灰",
+    "flags": [
+      "cat"
+    ]
+  },
+  {
+    "id": "infirmary",
+    "at": 20,
+    "room": "council",
+    "milestone": "a2_infirmary",
+    "title": "保健室的备用钥匙",
+    "flags": [
+      "infirmaryOpen"
+    ]
+  },
+  {
+    "id": "key",
+    "at": 30,
+    "room": "council",
+    "milestone": "c1_club",
+    "title": "失物招领箱底的钥匙",
+    "grant": {
+      "item": "key_club"
+    },
+    "tasks": [
+      "club"
+    ]
+  },
+  {
+    "id": "doll",
+    "at": 40,
+    "room": "club",
+    "milestone": "b2_doll",
+    "title": "缝纫台后面的声音"
+  },
+  {
+    "id": "firstwork",
+    "at": 50,
+    "room": "club",
+    "milestone": "a3_attack",
+    "title": "手工社的灯灭了"
+  },
+  {
+    "id": "butterfly",
+    "at": 60,
+    "room": "hall",
+    "milestone": "a4_butterfly",
+    "title": "白蝶往楼上飞",
+    "flags": [
+      "butterfly"
+    ]
+  },
+  {
+    "id": "memory",
+    "at": 75,
+    "room": "music",
+    "milestone": "a5_memory",
+    "title": "音乐教室的钢琴声"
+  },
+  {
+    "id": "phantom",
+    "at": 100,
+    "room": "hall",
+    "milestone": "d1_phantom",
+    "title": "走廊尽头"
+  }
+]
