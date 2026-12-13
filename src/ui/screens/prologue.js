@@ -130,7 +130,7 @@ function faceAt(scene, castId, index) {
  * scale 把这一张放大到统一的头部大小，top 把头顶对齐到窗口顶边，
  * 多出来的下半截被窗口裁掉（落在对话框后面）。
  */
-function faceBox(cast, faceName) {
+export function faceBox(cast, faceName) {
   const face = getFace(cast.id, faceName);
   const box = h('div', { class: 'dlg__face' }, h('img', { class: 'dlg__face-img', src: faceSrc(cast.id, faceName), alt: '' }));
   box.style.setProperty('--face-scale', String(face.scale || 1));

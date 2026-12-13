@@ -120,4 +120,4 @@ for (const r of rows) {
     r.opaque ? '' : '（没有透明通道！）',
   );
 }
-console.log('\n把上面建议的 scale / top 填进 src/data/cast.js 对应的表情即可。');
+console.log('\n把上面建议的 scale / top 填进 src/data/cast.json 对应的表情即可（编辑器里也能直接改）。');

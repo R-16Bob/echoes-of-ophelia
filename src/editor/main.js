@@ -16,7 +16,8 @@ const state = {
   issues: [],
   search: '',
   frameReady: false,
-  pendingPreview: null,
+  pendingPreview: false,
+  previewLine: 0,
 };
 
 const dom = {
@@ -160,6 +161,7 @@ function renderTree() {
 function select(kindId, entryKey) {
   state.kindId = kindId;
   state.entryKey = entryKey;
+  state.previewLine = 0;
   renderTree();
   renderForm();
   pushPreview();
@@ -241,7 +243,16 @@ function renderForm() {
     return;
   }
 
-  const ctx = { view: state.view, changed };
+  const ctx = {
+    view: state.view,
+    changed,
+    // 表单里焦点落在第几条台词上，预览就切到那一句。
+    onListItem: (fieldKey, index) => {
+      if (fieldKey !== 'lines' || state.previewLine === index) return;
+      state.previewLine = index;
+      pushPreview();
+    },
+  };
   dom.form.append(head);
 
   if (kind.shape === 'map') {
@@ -265,7 +276,27 @@ function pushPreview() {
   const entry = currentEntry();
   const frame = dom.frame.contentWindow;
   if (!frame) return;
-  if (!kind || !entry || kind.preview !== 'event') {
+  if (!kind || !entry || !kind.preview) {
+    frame.postMessage({ kind: 'editor-preview', type: 'none' }, '*');
+    return;
+  }
+  if (kind.preview === 'scene') {
+    const lines = Array.isArray(entry.lines) ? entry.lines : [];
+    frame.postMessage({
+      kind: 'editor-preview',
+      type: 'scene',
+      id: state.entryKey,
+      entry,
+      line: Math.min(state.previewLine, Math.max(0, lines.length - 1)),
+      cast: state.view.cast,
+    }, '*');
+    return;
+  }
+  if (kind.preview === 'cast') {
+    frame.postMessage({ kind: 'editor-preview', type: 'cast', id: state.entryKey, entry }, '*');
+    return;
+  }
+  if (kind.preview !== 'event') {
     frame.postMessage({ kind: 'editor-preview', type: 'none' }, '*');
     return;
   }

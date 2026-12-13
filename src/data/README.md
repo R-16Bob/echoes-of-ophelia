@@ -71,6 +71,32 @@
 - `thermosWeapon` 是保温杯当武器用的形态，单独放一份，避免被商店 / 掉落当成普通武器刷出来。
 - 专长是偶数级三选一，只提供机制、不附带裸属性；`flavor` 是卡片上常驻的风味描述。
 
+## `prologue/script.json` · 剧情脚本
+
+场景是一个对象，键名就是场景 id：
+
+| 字段 | 含义 |
+|---|---|
+| `title` | 左上角的章节条 |
+| `bg` | 背景图（`art.js` 里的 key）；不填就压暗现有场景图，再没有就用氛围色 |
+| `bgm` | 背景音乐事件（`audio.js`） |
+| `cast` | 出场角色（`cast.json` 里的 id）。**不在 `cast` 里的角色不会出现在画面上**——独白就只写一个人 |
+| `next` | 播完去哪里：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 另一个场景 id |
+| `lines` | 台词行：`who`（角色 id，`n` 是旁白）、`face`（表情名，不填就沿用这个角色上一句的）、`text` |
+
+- 说话者必须在 `cast` 里，否则画面上不显示也不高亮（编辑器会提示）。
+- id 以 `cue_` 开头的是**战斗内演出**：由 `prologue/enemies.js` 里敌人数据的 `cues` 触发，播完回到战斗，**不要写 `next`**。
+- `meta.json` 的 `milestones` 键名就是它播的场景 id。
+
+## `cast.json` · 剧情角色
+
+每个角色登记 `name`（显示名）、`side`（左 / 右站位）、`dir`（表情图目录）、`defaultFace` 和 `faces`。
+
+- 表情是**一个表情一个文件**：`<dir>/<表情名>.png`（规格与提示词见 `assets/images/faces/README.md`）。
+- `faces` 里每个表情有 `label`（下拉里显示的名字）、`scale` 与 `top`：按图量出来的显示修正，让同一角色各张表情的头大小和头顶高度一致。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回来。**
+- 新增角色只要加一条数据，再在场景的 `cast` 里写上它。
+
 ## 还没搬进来的
 
-`src/data/events.js`（本篇事件）、`enemies.js`、`skills.js`、`prologue/script.js`（剧本对白）、`prologue/enemies.js` 仍是 `.js`，等编辑器第二阶段再搬。
+`src/data/events.js`（本篇事件）、`enemies.js`、`skills.js`、`prologue/enemies.js`（含敌人 `cues`）仍是 `.js`。
+编辑器会检查 `cues` 指向的演出场景是否存在，但改 `cues` 本身还要手写。

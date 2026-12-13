@@ -3,8 +3,9 @@
 
 import {
   KINDS, REFS, EFFECT_FIELDS, MOD_FIELDS, REQUIRES_KINDS,
-  readCollection, entriesOf, buildView,
+  readCollection, entriesOf, buildView, NEXT_TARGETS, NARRATOR_ID,
 } from './schema.js';
+import { PROLOGUE_ENEMIES } from '../data/prologue/enemies.js';
 
 const ID_RE = /^[a-z0-9_]+$/;
 
@@ -93,6 +94,18 @@ function walkFields(data, fields, value, push) {
       }
     } else if (field.type === 'requires') {
       checkRequires(data, current, push, field);
+    } else if (field.type === 'face') {
+      // 表情属于说话的那个角色（faceFrom: 'self' 时就是当前这条角色数据）。
+      const cast = field.faceFrom === 'self' ? value : data.cast[value.who];
+      if (cast && !(cast.faces && current in cast.faces)) {
+        push('error', field, `「${cast.name || cast.id}」没有表情「${current}」`);
+      }
+    } else if (field.type === 'map') {
+      if (typeof current !== 'object' || Array.isArray(current)) { push('error', field, '应该是对象'); continue; }
+      for (const [key, item] of Object.entries(current)) {
+        if (!ID_RE.test(key)) push('error', field, `键名「${key}」只能用小写字母、数字和下划线`);
+        walkFields(data, field.of, item, (level, f, message) => push(level, f, message, ` · ${key}`));
+      }
     } else {
       checkValue(data, field, current, push);
     }
@@ -241,6 +254,57 @@ function crossChecks(data, view, issues) {
   if (view.prologue.meta.start) {
     const start = view.prologue.meta.start;
     if (!start.inventory?.length) add('warn', 'start', '', '初始道具', '开局没有任何道具');
+  }
+
+  // ── 剧情 ────────────────────────────────────────────
+  const scenes = view.prologue.script;
+
+  // 敌人 cues 指向的演出场景必须存在。
+  const cueScenes = new Map();
+  for (const enemy of Object.values(PROLOGUE_ENEMIES)) {
+    for (const [trigger, cue] of Object.entries(enemy.cues || {})) {
+      if (!cue || !cue.scene) continue;
+      cueScenes.set(cue.scene, `${enemy.name} 的 ${trigger}`);
+      if (!scenes[cue.scene]) {
+        add('error', 'scenes', cue.scene, '战斗内演出', `敌人「${enemy.name}」的 ${trigger} 指向不存在的场景`);
+      }
+    }
+  }
+
+  for (const [id, scene] of Object.entries(scenes)) {
+    const isCue = id.startsWith('cue_');
+    if (isCue) {
+      if (scene.next) add('warn', 'scenes', id, '播完去哪里', '战斗内演出播完直接回战斗，不需要 next');
+      if (!cueScenes.has(id)) add('warn', 'scenes', id, 'id', '没有任何敌人的 cues 指向它，这个场景不会被播放');
+    } else if (!scene.next) {
+      add('error', 'scenes', id, '播完去哪里', '必填');
+    } else if (!NEXT_TARGETS.includes(scene.next) && !scenes[scene.next]) {
+      add('error', 'scenes', id, '播完去哪里', `「${scene.next}」既不是已知去处，也不是场景 id`);
+    } else if (scene.next === id) {
+      add('error', 'scenes', id, '播完去哪里', '自己接自己会原地打转');
+    }
+    const onStage = scene.cast || [];
+    (scene.lines || []).forEach((line, index) => {
+      const where = `台词 ${index + 1}`;
+      if (line.who && line.who !== NARRATOR_ID && !onStage.includes(line.who)) {
+        add('warn', 'scenes', id, where, `说话者「${line.who}」不在出场角色里，画面上不会显示也不会高亮`);
+      }
+      if (line.who === NARRATOR_ID && line.face) {
+        add('warn', 'scenes', id, where, '旁白不能带表情');
+      }
+    });
+  }
+
+  // 固定剧情卡（里程碑）的键名就是它播的场景 id。
+  for (const id of Object.keys(view.prologue.meta.milestones || {})) {
+    if (!scenes[id]) add('error', 'milestones', id, '键名', `找不到同名的剧情场景「${id}」`);
+  }
+
+  // 角色：至少一个表情；默认表情必须存在（walkFields 已查，这里只查空表）。
+  for (const [id, cast] of Object.entries(view.cast)) {
+    if (!cast.faces || !Object.keys(cast.faces).length) {
+      add('error', 'cast', id, '表情', '至少要有一个表情');
+    }
   }
 }
 

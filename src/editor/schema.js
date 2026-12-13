@@ -11,12 +11,19 @@
 import { ATTRS } from '../game/stats.js';
 import { DIFFICULTY } from '../game/checks.js';
 import { ART } from '../data/art.js';
+import { AUDIO_EVENTS } from '../data/audio.js';
 import { SKILLS } from '../data/skills.js';
 import { PROLOGUE_ENEMIES } from '../data/prologue/enemies.js';
-import { SCENES } from '../data/prologue/script.js';
 
 export const ATTR_OPTIONS = ATTRS.map((attr) => ({ value: attr.key, label: `${attr.abbr} · ${attr.name}` }));
 export const DIFF_OPTIONS = Object.values(DIFFICULTY).map((d) => ({ value: d.key, label: d.name }));
+
+/** 旁白的说话者 id（cast.js 的 NARRATOR）。 */
+export const NARRATOR_ID = 'n';
+
+/** 剧本播完之后可以去的固定去处（见 game/prologue.js 的 finishScene）。 */
+export const NEXT_TARGETS = ['map', 'shop', 'battleCat', 'battleDoll', 'battleFirst', 'battlePhantom', 'ending'];
+
 
 // ── 引用来源 ──────────────────────────────────────────
 // from(data) 返回当前工作副本里可用的 id 列表；static 是不在 JSON 里的固定表。
@@ -40,7 +47,11 @@ export const REFS = {
   art: { label: '插画', from: () => Object.keys(ART) },
   skill: { label: '技能', from: () => Object.keys(SKILLS) },
   enemy: { label: '序章敌人', from: () => Object.keys(PROLOGUE_ENEMIES) },
-  scene: { label: '剧本场景', from: () => Object.keys(SCENES) },
+  scene: { label: '剧本场景', from: (data) => Object.keys(data.prologue.script) },
+  cast: { label: '角色', from: (data) => Object.keys(data.cast) },
+  speaker: { label: '说话者', from: (data) => [NARRATOR_ID, ...Object.keys(data.cast)] },
+  bgm: { label: '背景音乐', from: () => Object.keys(AUDIO_EVENTS) },
+  nextTarget: { label: '去处', from: (data) => [...NEXT_TARGETS, ...Object.keys(data.prologue.script)] },
   damageType: { label: '伤害类型', from: (data) => Object.keys(data.equipment.damageTypes) },
   flag: { label: '剧情标记', from: (data) => knownFlags(data) },
 };
@@ -360,6 +371,68 @@ const START_FIELDS = [
   },
 ];
 
+// ── 剧情：场景与角色 ──────────────────────────────────
+
+const LINE_FIELDS = [
+  { key: 'who', label: '说话者', type: 'ref', ref: 'speaker', required: true, rerender: true, hint: '旁白不显示名字，也不高亮任何人' },
+  { key: 'face', label: '表情', type: 'face', optional: true, hint: '不填就沿用这个角色上一句的表情' },
+  { key: 'text', label: '台词', type: 'longtext', required: true },
+];
+
+const SCENE_FIELDS = [
+  { key: 'id', label: 'id', type: 'id', required: true, hint: 'cue_ 开头的是战斗内演出' },
+  { key: 'title', label: '章节条', type: 'text', required: true },
+  { key: 'bgm', label: '背景音乐', type: 'ref', ref: 'bgm', optional: true },
+  { key: 'bg', label: '背景图', type: 'ref', ref: 'art', optional: true, hint: '不填就压暗现有场景图，再没有就用氛围色' },
+  {
+    key: 'cast',
+    label: '出场角色',
+    type: 'multiref',
+    ref: 'cast',
+    required: true,
+    hint: '不在这里的角色不会出现在画面上；独白就只选一个人',
+  },
+  {
+    key: 'next',
+    label: '播完去哪里',
+    type: 'ref',
+    ref: 'nextTarget',
+    free: true,
+    optional: true,
+    hint: 'map / shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 另一个场景 id；战斗内演出不填',
+  },
+  { key: 'lines', label: '台词', type: 'list', of: LINE_FIELDS, required: true, min: 1 },
+];
+
+const FACE_FIELDS = [
+  { key: 'label', label: '说明', type: 'text', required: true, hint: '下拉里显示的名字，例如「惊讶 / 疑惑」' },
+  { key: 'scale', label: '缩放', type: 'number', min: 0.1, hint: '量图脚本给的建议值；只放大不缩小' },
+  { key: 'top', label: '头顶位置', type: 'number', min: 0, max: 1, hint: '头顶占图高的比例（0~1）' },
+];
+
+const CAST_FIELDS = [
+  { key: 'id', label: 'id', type: 'id', required: true },
+  { key: 'name', label: '显示名', type: 'text', required: true },
+  {
+    key: 'side',
+    label: '站位',
+    type: 'select',
+    options: [{ value: 'left', label: '左' }, { value: 'right', label: '右' }],
+    required: true,
+  },
+  { key: 'dir', label: '表情图目录', type: 'text', required: true, hint: '一般是 assets/images/faces/<id>' },
+  { key: 'defaultFace', label: '默认表情', type: 'face', faceFrom: 'self', required: true },
+  {
+    key: 'faces',
+    label: '表情',
+    type: 'map',
+    of: FACE_FIELDS,
+    required: true,
+    thumb: (entry, key) => `${entry.dir}/${key}.png`,
+    hint: '一个表情一个文件：<表情图目录>/<表情名>.png；键名就是表情名',
+  },
+];
+
 /**
  * 编辑器里能改的全部数据。
  *   file     —— 落在哪个 JSON 文件
@@ -490,6 +563,39 @@ export const KINDS = [
     fields: START_FIELDS,
   },
   {
+    id: 'scenes',
+    keyIsId: true,
+    group: '序章 · 剧情',
+    label: '剧情场景',
+    file: 'src/data/prologue/script.json',
+    pointer: [],
+    shape: 'map',
+    title: (entry) => entry.title || entry.id,
+    defaults: () => ({
+      title: '',
+      bgm: 'prologueWarm',
+      bg: 'hall',
+      cast: ['alice'],
+      next: 'map',
+      lines: [{ who: 'n', text: '' }],
+    }),
+    fields: SCENE_FIELDS,
+    preview: 'scene',
+  },
+  {
+    id: 'cast',
+    keyIsId: true,
+    group: '序章 · 剧情',
+    label: '剧情角色',
+    file: 'src/data/cast.json',
+    pointer: [],
+    shape: 'map',
+    title: (entry) => entry.name || entry.id,
+    defaults: () => ({ name: '', side: 'left', dir: '', defaultFace: '', faces: {} }),
+    fields: CAST_FIELDS,
+    preview: 'cast',
+  },
+  {
     id: 'cards.erosion',
     keyIsId: true,
     group: '序章 · 残响',
@@ -595,12 +701,14 @@ export function buildView(data) {
   return {
     equipment: data['src/data/equipment.json'],
     talents: data['src/data/talents.json'],
+    cast: data['src/data/cast.json'],
     prologue: {
       events: data['src/data/prologue/events.json'],
       rooms: data['src/data/prologue/rooms.json'],
       flow: data['src/data/prologue/flow.json'],
       cards: data['src/data/prologue/cards.json'],
       meta: data['src/data/prologue/meta.json'],
+      script: data['src/data/prologue/script.json'],
     },
   };
 }

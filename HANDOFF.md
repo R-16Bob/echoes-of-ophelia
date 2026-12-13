@@ -7,8 +7,8 @@
 
 ## 0. 一分钟状态
 
-- 版本：`0.16.0`
-- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉；v0.14.0 序章探索重做：房间成为探索单元、探索度闸门、走廊枢纽；v0.15.0 内容编辑器：数据搬成 JSON + 可视化编辑器 + 引用校验；v0.16.0 剧情系统重做：角色表 + 表情半身像 + 战斗内演出）
+- 版本：`0.17.0`
+- 代码基线：`93ec914`（v0.13.1；v0.13.2 蓝思念 + 幻影转阶段抽卡；v0.13.3 敌人意图文本与黑猫掉落；v0.13.4 项圈改 LUK+1/免伤、固有闪避；v0.13.5 升级三选一、序章经验、旧专长改机制；v0.13.6 序章 HUD 经验条；v0.13.7 升级奇偶对调、爬行者延后一回合出场；v0.13.8 商店 v2、免费接水/休息、战斗硬币、泛用商品回收、拾荒者与温柔的手调整；v0.13.9 残响池去重/单人池/敌人专属、伤害拆分键、处决经验、角色卡入口；v0.13.10 角色卡「修正一览」分组、受伤拆分/治疗分栏/六属性检定；v0.13.11 启动脚本改为 CRLF，修复中文乱码与命令被吃；v0.13.12 标题界面存档导出/导入、静态站点打包脚本；v0.13.13 存档只存 id + 运行时计数，线索走统一 registry，旧档兼容；v0.13.14 UI 可读性：字号上抬并改用 rem、色板提亮到 WCAG AA、新增「放大字号」设置；v0.13.15 分辨率适配、渲染改增量对齐（点击弹窗不再闪）；v0.13.16 战斗界面重构：删掉冗余状态面板、把行动移到右列、战斗叙述升为主视觉；v0.14.0 序章探索重做：房间成为探索单元、探索度闸门、走廊枢纽；v0.15.0 内容编辑器：数据搬成 JSON + 可视化编辑器 + 引用校验；v0.16.0 剧情系统重做：角色表 + 表情半身像 + 战斗内演出；v0.17.0 剧情也进编辑器：剧本与角色表搬成 JSON）
 - 入口：标题菜单第一项「序 章 · 西 馆 的 午 后」，第二项「正 篇」是归档的旧 DEMO。
 - 运行：
 
@@ -16,14 +16,14 @@
 node server.mjs                    # 或双击 start-game.bat
 # http://127.0.0.1:4173
 
-npm run editor                    # 启动并打开内容编辑器
+npm run editor                    # 启动并打开内容编辑器（含剧情场景与角色）
 # http://127.0.0.1:4173/editor.html
 ```
 
 - 测试：
 
 ```bash
-npm run verify           # 规则断言，当前 232/232
+npm run verify           # 规则断言，当前 235/235
 npm run check:data       # 数据校验（引用完整性、跨表规则）
 npm test                 # verify + 正篇自动试玩 6 局
 npm run sim -- 20        # 正篇随机策略 20 局
@@ -92,8 +92,8 @@ main.js
 | `src/editor/schema.js` | 字段类型、效果、修正、引用表——编辑器表单与校验的唯一事实来源 |
 | `src/editor/validate.js` | 必填 / 取值 / 引用完整性 + 跨表规则 |
 | `src/editor/main.js` `form.js` `preview*.js` | 编辑器界面、schema 驱动表单、iframe 预览 |
-| `src/data/prologue/script.js` | 固定剧情 `SCENES`、`getScene(id)`；A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast`，台词行 `who` 是角色 id、`face` 是表情名 |
-| `src/data/cast.js` | 剧情角色表 `CAST`（名字、名字颜色、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.png` |
+| `src/data/prologue/script.json` | 剧情脚本（`.js` 只是薄封装）：A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast` / `next`，台词行 `who` 是角色 id、`face` 是表情名 |
+| `src/data/cast.json` | 剧情角色表（`.js` 只是薄封装）：`CAST`（名字、站位、表情目录、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.png` |
 | `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
 | `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
 | `src/data/prologue/events.js` | 事件卡 `DUO_EVENTS`（15 张）、`ALONE_EVENTS`（8 张）、`GENERAL_EVENTS`（7 张泛用）、`getPrologueEvent(id)`、`eventFitsRoom`、`isRoomExclusive` |
@@ -240,7 +240,7 @@ a1_gate: {
 ```
 
 - **角色表 `src/data/cast.js`**：`who` 写角色 id（旁白仍是 `'n'`，即 `NARRATOR`），名字、名字颜色、表情图都来自角色表，加新角色只加一条数据。
-- **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.js`。**
+- **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.json`。**
 - **版式 C**：表情半身像坐在对话框上沿，说话者高亮（`.is-speaking`），不说话的淡出；某一行没写 `face` 就沿用该角色上一句的表情。
 - 背景三选一：场景的 `bg` → 压暗的现有场景图 → 纯氛围色兜底。
 - 推进：点击文本框 / Enter；右上「跳过」直接跳到结尾。
@@ -488,6 +488,8 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
 
 ### 6.15 内容编辑器（v0.15.0）
 
+> v0.17.0 起编辑器也覆盖**剧情场景**与**剧情角色**（`script.json` / `cast.json`）：台词行可增删排序，说话者 / 表情 / 背景都是下拉，表情下拉带缩略图，右侧用游戏自己的 `dialogueView` 实时预览，焦点落在哪一句预览就切到哪一句。敌人的 `cues` 仍在 `enemies.js` 里手写，编辑器只校验它指向的场景存在。
+
 - 数据从 `.js` 搬成 `.json`，用 `import data from './x.json' with { type: 'json' }` 同步导入（Chrome 123+ / Node 22），游戏逻辑一行没改。
 - `npm run editor` 打开编辑器：左树、中表单、右预览 + 校验，Ctrl+S 保存。保存走 `POST /api/save`，只接受本机、`src/data` 下的 `.json`，且内容必须能解析成 JSON。
 - `src/editor/schema.js` 是唯一事实来源：字段类型、效果、修正、引用都在这里，加新效果 = 改 schema 一处 + 逻辑一处。
@@ -529,7 +531,7 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
 ### 加一张表情
 
 1. 按 `assets/images/faces/README.md` 的规格出图，放到 `assets/images/faces/<角色id>/<表情名>.png`。
-2. 跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填进 `src/data/cast.js` 的 `faces`。
+2. 跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填进 `src/data/cast.json` 的 `faces`（编辑器里也能直接改）。
 3. 剧本里写 `face: '<表情名>'`；`npm run verify` 会检查剧本用的表情都在表里、图都在磁盘上。
 
 ### 加一段战斗内演出

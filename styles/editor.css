@@ -176,6 +176,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .ed-list__index { flex: 1; font-weight: 500; }
 .ed-list__item > .ed-sub { border: 0; border-radius: 0 0 8px 8px; background: transparent; }
 
+/* 表情下拉 + 缩略图；键值表（表情表）的键名输入框 */
+.ed-face { display: flex; align-items: center; gap: 10px; }
+.ed-face > .ed-input { flex: 1; min-width: 0; }
+.ed-face__thumb {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 66px;
+  object-fit: cover;
+  object-position: top center;
+  border: 1px solid var(--ed-line);
+  border-radius: 6px;
+  background: var(--ed-line-soft);
+}
+.ed-input--key { flex: 0 1 200px; font-family: var(--ed-mono, monospace); }
+.ed-list__head > .ed-face__thumb { width: 32px; height: 48px; }
+
 /* ── 右：预览与校验 ─────────────────────────── */
 .ed-right { display: grid; grid-template-rows: minmax(0, 1fr) auto; border-left: 1px solid var(--ed-line); background: var(--ed-panel); min-width: 0; }
 .ed-preview { display: flex; flex-direction: column; min-height: 0; }

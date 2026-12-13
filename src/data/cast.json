@@ -1,0 +1,90 @@
+{
+  "alice": {
+    "id": "alice",
+    "name": "爱丽丝",
+    "side": "left",
+    "dir": "assets/images/faces/alice",
+    "defaultFace": "neutral",
+    "faces": {
+      "neutral": {
+        "label": "平静 / 默认",
+        "scale": 1.258,
+        "top": 0.011
+      },
+      "neutral2": {
+        "label": "浅笑 / 好奇",
+        "scale": 1.265,
+        "top": 0.025
+      },
+      "surprised": {
+        "label": "惊讶 / 疑惑",
+        "scale": 1.148,
+        "top": 0.012
+      },
+      "sad": {
+        "label": "难过 / 委屈",
+        "scale": 1.021,
+        "top": 0.007
+      },
+      "angry": {
+        "label": "愤怒 / 警惕",
+        "scale": 1.062,
+        "top": 0.004
+      },
+      "crying_tremble": {
+        "label": "含泪 / 颤抖",
+        "scale": 1.134,
+        "top": 0.005
+      },
+      "tired_sigh": {
+        "label": "疲惫 / 叹气",
+        "scale": 1,
+        "top": 0
+      },
+      "shy_smile": {
+        "label": "害羞笑",
+        "scale": 1.03,
+        "top": 0.003
+      }
+    }
+  },
+  "ophelia": {
+    "id": "ophelia",
+    "name": "奥菲莉亚",
+    "side": "right",
+    "dir": "assets/images/faces/ophelia",
+    "defaultFace": "smile",
+    "faces": {
+      "neutral": {
+        "label": "平静 / 安静",
+        "scale": 1.267,
+        "top": 0.05
+      },
+      "smile": {
+        "label": "温柔笑",
+        "scale": 1.272,
+        "top": 0.05
+      },
+      "serious": {
+        "label": "认真 / 指认",
+        "scale": 1.272,
+        "top": 0.05
+      },
+      "angry": {
+        "label": "生气",
+        "scale": 1.272,
+        "top": 0.05
+      },
+      "laugh_open": {
+        "label": "开心笑",
+        "scale": 1.272,
+        "top": 0.05
+      },
+      "sigh_tired": {
+        "label": "叹气 / 疲惫",
+        "scale": 1.267,
+        "top": 0.05
+      }
+    }
+  }
+}

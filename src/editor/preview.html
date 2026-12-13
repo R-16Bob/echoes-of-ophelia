@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <title>预览</title>
+  <!-- 预览页在 /src/editor/ 下，游戏里的素材路径是相对根目录写的，这里把基准拉回根。 -->
+  <base href="/" />
   <link rel="stylesheet" href="/styles/base.css" />
   <link rel="stylesheet" href="/styles/game.css" />
   <link rel="stylesheet" href="/styles/log.css" />
@@ -11,6 +13,14 @@
     html, body { margin: 0; height: 100%; background: #05060a; }
     #root { height: 100%; }
     #root:empty::after { content: '这一类数据没有预览'; display: block; padding: 24px; color: #8b9790; font: 13px/1.6 sans-serif; }
+    /* 角色预览：把表情按游戏里的裁剪窗口排出来 */
+    .ed-cast { padding: 20px 24px; overflow: auto; box-sizing: border-box; }
+    .ed-cast__name { color: #cfd8d3; font: 13px/1.6 sans-serif; margin-bottom: 14px; }
+    .ed-cast__grid { display: flex; flex-wrap: wrap; gap: 16px; }
+    .ed-cast__item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .ed-cast__item .dlg__face { --face-h: 220px; }
+    .ed-cast__label { color: #8b9790; font: 12px/1.4 sans-serif; }
+    .ed-preview-empty { padding: 24px; color: #8b9790; font: 13px/1.6 sans-serif; }
   </style>
 </head>
 <body>

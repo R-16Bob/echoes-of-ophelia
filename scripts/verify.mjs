@@ -191,6 +191,23 @@ for (const id of Object.keys(CAST)) {
 }
 ok('角色表里登记的表情图都在磁盘上', missingFaces.length === 0, missingFaces.join('；'));
 
+// ── 编辑器：剧情场景与角色也在覆盖范围内，现有数据能过校验 ──
+{
+  const { readFile } = await import('node:fs/promises');
+  const { KINDS, FILES } = await import('../src/editor/schema.js');
+  const { loadData } = await import('../src/editor/data.js');
+  const { validate, countByLevel } = await import('../src/editor/validate.js');
+  const ids = KINDS.map((kind) => kind.id);
+  ok('编辑器覆盖剧情场景与角色', ids.includes('scenes') && ids.includes('cast'));
+  ok(
+    '编辑器会读写剧本与角色表',
+    FILES.includes('src/data/prologue/script.json') && FILES.includes('src/data/cast.json'),
+  );
+  const data = await loadData(async (file) => JSON.parse(await readFile(new URL(`../${file}`, import.meta.url), 'utf8')));
+  const counts = countByLevel(validate(data));
+  ok('现有数据通过编辑器校验', counts.error === 0, `${counts.error} 个错误，${counts.warn} 个提示`);
+}
+
 // ── 战斗内演出：挂起 → 逐句播 → 收起并重画 ──────────────────
 {
   const { getScene } = await import('../src/data/prologue/script.js');

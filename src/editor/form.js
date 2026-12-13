@@ -2,9 +2,10 @@
 // 这里不认识任何具体数据，只认识字段类型；加字段、加效果都只要改 schema.js。
 
 import {
-  REFS, EFFECT_FIELDS, MOD_FIELDS, REQUIRES_KINDS,
+  REFS, EFFECT_FIELDS, MOD_FIELDS, REQUIRES_KINDS, NARRATOR_ID,
 } from './schema.js';
 import { SKILLS } from '../data/skills.js';
+import { AUDIO_EVENTS } from '../data/audio.js';
 import { PROLOGUE_ENEMIES } from '../data/prologue/enemies.js';
 
 export function el(tag, props = {}, ...children) {
@@ -44,6 +45,10 @@ function refName(view, ref, id) {
     case 'skill': return SKILLS[id]?.name;
     case 'enemy': return PROLOGUE_ENEMIES[id]?.name;
     case 'damageType': return view.equipment.damageTypes[id]?.name;
+    case 'cast': return view.cast[id]?.name;
+    case 'speaker': return id === NARRATOR_ID ? '旁白' : view.cast[id]?.name;
+    case 'scene': return view.prologue.script[id]?.title;
+    case 'bgm': return AUDIO_EVENTS[id]?.label;
     default: return null;
   }
 }
@@ -145,7 +150,8 @@ function refControl(field, obj, ctx) {
   select.value = current ?? '';
   select.addEventListener('change', () => {
     setOrDelete(obj, field.key, select.value || undefined);
-    ctx.changed(false);
+    // rerender：别的字段的选项依赖这一项（台词的「表情」依赖「说话者」），改完要重画表单。
+    ctx.changed(Boolean(field.rerender));
   });
   return select;
 }
@@ -200,6 +206,86 @@ function roomsControl(field, obj, ctx) {
   wrap.append(el('label', { class: 'ed-check' }, all, el('span', {}, '全馆通用（泛用池）')), chips);
   render();
   return wrap;
+}
+
+// ── 表情 / 键值表 ─────────────────────────────────────
+
+/** 某个角色的表情选项；faceFrom: 'self' 时 cast 就是正在编辑的这条角色数据。 */
+function faceOptions(cast) {
+  if (!cast || !cast.faces) return [];
+  return Object.entries(cast.faces).map(([name, face]) => ({
+    value: name,
+    label: face.label ? `${face.label}（${name}）` : name,
+    src: `${cast.dir}/${name}.png`,
+  }));
+}
+
+function faceControl(field, obj, ctx) {
+  const castOf = () => (field.faceFrom === 'self' ? obj : ctx.view.cast[obj.who]);
+  const select = el('select', { class: 'ed-input' });
+  const thumb = el('img', { class: 'ed-face__thumb', alt: '' });
+  const fill = () => {
+    const options = faceOptions(castOf());
+    select.replaceChildren(el('option', { value: '' }, field.required ? '（请选择）' : '（不填）'));
+    for (const option of options) select.append(el('option', { value: option.value }, option.label));
+    const current = obj[field.key];
+    if (current && !options.some((option) => option.value === current)) {
+      select.append(el('option', { value: current }, `${current}（找不到）`));
+    }
+    select.value = current ?? '';
+    const picked = options.find((option) => option.value === select.value);
+    thumb.src = picked ? picked.src : '';
+    thumb.style.visibility = picked ? 'visible' : 'hidden';
+  };
+  select.addEventListener('change', () => {
+    setOrDelete(obj, field.key, select.value || undefined);
+    fill();
+    ctx.changed(false);
+  });
+  fill();
+  return el('div', { class: 'ed-face' }, select, thumb);
+}
+
+function mapControl(field, obj, ctx) {
+  const map = obj[field.key] && typeof obj[field.key] === 'object' && !Array.isArray(obj[field.key])
+    ? obj[field.key]
+    : {};
+  const box = el('div', { class: 'ed-list' });
+  for (const [key, value] of Object.entries(map)) {
+    const keyInput = el('input', { class: 'ed-input ed-input--key', type: 'text' });
+    keyInput.value = key;
+    keyInput.addEventListener('change', () => {
+      const next = keyInput.value.trim();
+      if (!next || next === key) { keyInput.value = key; return; }
+      if (!/^[a-z0-9_]+$/.test(next)) { window.alert('键名只能用小写字母、数字和下划线。'); keyInput.value = key; return; }
+      if (map[next]) { window.alert(`已经有「${next}」了。`); keyInput.value = key; return; }
+      const rebuilt = {};
+      for (const [name, value] of Object.entries(map)) rebuilt[name === key ? next : name] = value;
+      obj[field.key] = rebuilt;
+      ctx.changed(true);
+    });
+    const head = el('div', { class: 'ed-list__head' },
+      el('span', { class: 'ed-list__index' }, field.label),
+      keyInput,
+      field.thumb ? el('img', { class: 'ed-face__thumb', src: field.thumb(obj, key), alt: '' }) : null,
+      el('button', {
+        class: 'ed-btn ed-btn--ghost',
+        onclick: () => { delete map[key]; ctx.changed(true); },
+      }, '删除'));
+    box.append(el('div', { class: 'ed-list__item' }, head, el('div', { class: 'ed-sub' }, renderFields(field.of, value, ctx))));
+  }
+  box.append(el('button', {
+    class: 'ed-btn',
+    onclick: () => {
+      if (!obj[field.key] || typeof obj[field.key] !== 'object' || Array.isArray(obj[field.key])) obj[field.key] = {};
+      let name = `new_${field.key}`;
+      let count = 1;
+      while (obj[field.key][name]) { count += 1; name = `new_${field.key}${count}`; }
+      obj[field.key][name] = {};
+      ctx.changed(true);
+    },
+  }, `＋ 添加${field.label}`));
+  return box;
 }
 
 // ── 效果 / 修正 / 前置条件 ────────────────────────────
@@ -409,7 +495,12 @@ function listControl(field, obj, ctx) {
           return input;
         })()
         : null);
-    box.append(el('div', { class: 'ed-list__item' }, head, body));
+    const row = el('div', { class: 'ed-list__item' }, head, body);
+    // 焦点（或点击）落在哪一项上就告诉外面（编辑器据此把预览切到这一行）。
+    const focus = () => ctx.onListItem?.(field.key, index);
+    row.addEventListener('focusin', focus);
+    row.addEventListener('click', focus);
+    box.append(row);
   });
   box.append(el('button', {
     class: 'ed-btn',
@@ -448,6 +539,8 @@ function control(field, obj, ctx) {
         : requiresControl(field, obj, ctx);
     case 'object': return objectControl(field, obj, ctx);
     case 'list': return listControl(field, obj, ctx);
+    case 'map': return mapControl(field, obj, ctx);
+    case 'face': return faceControl(field, obj, ctx);
     default: return el('div', { class: 'ed-faint' }, `不支持的字段类型：${field.type}`);
   }
 }

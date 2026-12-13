@@ -31,8 +31,8 @@ node server.mjs --port 5000
 npm run editor        # 启动并打开 http://127.0.0.1:4173/editor.html
 ```
 
-改事件、道具、残响、专长、房间、剧情节点都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。
-数据规则见 [src/data/README.md](src/data/README.md)。剧情剧本（`src/data/prologue/script.js`）与角色表（`src/data/cast.js`）暂未进编辑器，仍需手写。
+改事件、道具、残响、专长、房间、剧情节点、剧情场景、剧情角色都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。
+数据规则见 [src/data/README.md](src/data/README.md)。敌人的 `cues`（战斗内演出的触发点）仍在 `src/data/prologue/enemies.js` 里手写。
 
 ### 剧情与表情
 
