@@ -27,12 +27,7 @@ export function titleScreen(game, app) {
           h('span', {}, '序 章 · 西 馆 的 午 后'),
           h('span', { class: 'faint' }, 'PROLOGUE'),
         ),
-        h(
-          'button',
-          { class: 'btn btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.newGame() },
-          h('span', {}, '正 篇'),
-          h('span', { class: 'faint' }, 'ARCHIVE'),
-        ),
+        // 正篇入口暂时下线：恢复时在此加回调用 game.newGame() 的按钮即可。
         h(
           'button',
           {
