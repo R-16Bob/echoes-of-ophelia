@@ -156,6 +156,23 @@ export const SFX_EVENTS = {
     synth: { type: 'sine', freq: 660, to: 520, dur: 0.08, gain: 0.06 },
   },
   ui: { label: '界面（旧）', synth: { type: 'triangle', freq: 540, to: 460, dur: 0.045, gain: 0.05 }, priority: 1, maxConcurrent: 2 },
+  // 对白打字机：三个极短的轻响，普通字交替音高、标点落一个更低的尾音。
+  // 默认只走合成（synthOnly 不探测文件，避免无意义的 404）；想换录音就给对应条目加 src。
+  type: {
+    label: '打字机 · 单字',
+    volume: 0.42, priority: 1, maxConcurrent: 4, synthOnly: true,
+    synth: { type: 'square', freq: 760, to: 520, dur: 0.028, gain: 0.075 },
+  },
+  typeAlt: {
+    label: '打字机 · 单字（变调）',
+    volume: 0.42, priority: 1, maxConcurrent: 4, synthOnly: true,
+    synth: { type: 'square', freq: 640, to: 460, dur: 0.032, gain: 0.068 },
+  },
+  typePunct: {
+    label: '打字机 · 标点',
+    volume: 0.44, priority: 1, maxConcurrent: 3, synthOnly: true,
+    synth: { type: 'sine', freq: 420, to: 240, dur: 0.08, gain: 0.11 },
+  },
   hit: {
     label: '命中',
     src: 'assets/audio/se/maou_se_battle12.mp3',

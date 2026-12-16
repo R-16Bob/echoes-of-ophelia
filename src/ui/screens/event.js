@@ -1,7 +1,7 @@
 // 事件卡 / 检定结果。
 
 import { h } from '../dom.js';
-import { art, stage, chapter, hud, prose, checkTag, requiresTag, combatTag, deltaChips } from '../common.js';
+import { art, stage, chapter, hud, prose, checkTag, checkResult, requiresTag, combatTag, deltaChips } from '../common.js';
 import { pad2 } from '../../core/util.js';
 import { ATTR_NAME } from '../../game/stats.js';
 
@@ -79,7 +79,7 @@ export function outcomeScreen(game, app) {
   const check = outcome.check;
   return h(
     'div',
-    { class: 'screen screen--fit' },
+    { class: 'screen screen--fit screen--event screen--result screen--legacy' },
     hud(game),
     stage(
       game,
@@ -106,23 +106,7 @@ export function outcomeScreen(game, app) {
           h(
             'div',
             { class: `outcome ${outcome.ok ? '' : 'outcome--fail'}`.trim() },
-            check
-              ? game.settings && game.settings.showRolls
-                ? h(
-                    'div',
-                    { class: 'outcome__roll' },
-                    h('span', {}, `${ATTR_NAME[check.attrKey]}检定`),
-                    h('span', {}, `1d12 = `, h('b', {}, String(check.die))),
-                    h('span', {}, `需要 ≤ `, h('b', {}, String(check.target))),
-                    h('span', { class: check.success ? 'ok' : 'ng' }, check.success ? '通过' : '失败'),
-                  )
-                : h(
-                    'div',
-                    { class: 'outcome__roll' },
-                    h('span', {}, `${ATTR_NAME[check.attrKey]}检定`),
-                    h('span', { class: check.success ? 'ok' : 'ng' }, check.success ? '成功' : '失败'),
-                  )
-              : null,
+            check ? checkResult(check, check.success, { showRolls: !game.settings || game.settings.showRolls !== false }) : null,
             prose(outcome.text && outcome.text.length ? outcome.text : ['（没有更多可说的了。）']),
             outcome.lines && outcome.lines.length
               ? h('div', { class: 'list__desc', style: { marginTop: '12px' } }, outcome.lines.map((line) => h('p', {}, line)))

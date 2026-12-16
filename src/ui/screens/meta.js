@@ -1,7 +1,7 @@
 // 标题画面 / 序章 / 规则。
 
 import { h } from '../dom.js';
-import { art, prose, stage, chapter } from '../common.js';
+import { prose, windowPanel } from '../common.js';
 import { PROLOGUE } from '../../data/story.js';
 import { ALICE } from '../../data/character.js';
 import { TALENTS } from '../../data/talents.js';
@@ -27,12 +27,7 @@ export function titleScreen(game, app) {
           h('span', {}, '序 章 · 西 馆 的 午 后'),
           h('span', { class: 'faint' }, 'PROLOGUE'),
         ),
-        h(
-          'button',
-          { class: 'btn btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.newGame() },
-          h('span', {}, '正 篇'),
-          h('span', { class: 'faint' }, 'ARCHIVE'),
-        ),
+        // 正篇入口暂时下线：恢复时在此加回调用 game.newGame() 的按钮即可。
         h(
           'button',
           {
@@ -64,12 +59,6 @@ export function titleScreen(game, app) {
         ),
         h(
           'button',
-          { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openBuild() },
-          h('span', {}, '角 色 设 定'),
-          h('span', { class: 'faint' }, 'TEST BUILD'),
-        ),
-        h(
-          'button',
           { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('rules') },
           h('span', {}, '游 戏 规 则'),
           h('span', { class: 'faint' }, 'HOW TO PLAY'),
@@ -91,6 +80,12 @@ export function titleScreen(game, app) {
           { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('credits') },
           h('span', {}, '关 于 本 作'),
           h('span', { class: 'faint' }, 'ABOUT'),
+        ),
+        h(
+          'button',
+          { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('dev') },
+          h('span', {}, '开 发 者 模 式'),
+          h('span', { class: 'faint' }, 'DEV MODE'),
         ),
       ),
       app.ui.titleFlash ? h('div', { class: 'title__flash' }, app.ui.titleFlash) : null,
@@ -189,71 +184,57 @@ const RULES = [
   },
 ];
 
+function windowBack() {
+  return h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu', closePanel: true } }, '返回');
+}
+
 export function rulesScreen(game, app) {
-  return h(
-    'div',
-    { class: 'screen' },
-    h('div', { class: 'stage' }, h(
+  return windowPanel({
+    kicker: 'H O W   T O   P L A Y',
+    title: '游戏规则',
+    closable: true,
+    body: h(
       'div',
-      { class: 'stage__main' },
-      chapter('H O W   T O   P L A Y'),
-      h(
-        'div',
-        { class: 'panel' },
-        h('div', { class: 'panel__head' }, h('span', {}, '游戏规则'), h('button', { class: 'link', onclick: () => app.closePanel() }, '返回')),
+      { class: 'window-doc' },
+      RULES.map((rule) =>
         h(
           'div',
-          { class: 'panel__body' },
-          h(
-            'div',
-            { class: 'list' },
-            RULES.map((rule) =>
-              h(
-                'div',
-                { class: 'list__row', style: { display: 'block' } },
-                h('div', { class: 'list__title' }, rule.title),
-                h('div', { class: 'list__desc' }, rule.lines.map((line) => h('p', {}, line))),
-              ),
-            ),
-          ),
-          h('hr', { class: 'rule' }),
-          h('div', { class: 'kicker' }, '初始角色'),
-          h(
-            'div',
-            { class: 'list__desc', style: { marginTop: '8px' } },
-            `HP ${ALICE.baseMaxHp} · SAN ${ALICE.baseMaxSan} · 起始专长「${TALENTS.courage.name}」`,
-          ),
+          { class: 'modal__section' },
+          h('h4', {}, rule.title),
+          h('div', { class: 'list__desc' }, rule.lines.map((line) => h('p', {}, line))),
         ),
       ),
-    )),
-  );
+      h(
+        'div',
+        { class: 'modal__section' },
+        h('h4', {}, '初始角色'),
+        h('div', { class: 'list__desc' }, `HP ${ALICE.baseMaxHp} · SAN ${ALICE.baseMaxSan} · 起始专长「${TALENTS.courage.name}」`),
+      ),
+    ),
+    foot: windowBack(),
+  });
 }
 
 export function creditsScreen(game, app) {
-  return h(
-    'div',
-    { class: 'screen' },
-    h('div', { class: 'stage' }, h(
+  return windowPanel({
+    kicker: 'A B O U T',
+    title: '关于本作',
+    closable: true,
+    body: h(
       'div',
-      { class: 'stage__main' },
-      chapter('A B O U T'),
+      { class: 'window-doc' },
+      prose([
+        '《残响学园》是一款以文字为主的跑团式生存恐怖游戏。',
+        '小女孩爱丽丝来到三年前废弃的圣艾格尼丝女子学校，寻找失踪的好友奥菲莉亚。她要在这栋楼里活到天亮，然后带她一起离开。',
+        '本 DEMO 为「西馆的午后」序章：一段双人探索、一场分离、一场必败的幻影战。正篇（原 DEMO）作为归档内容保留，当前版本暂不开放入口。',
+      ]),
       h(
         'div',
-        { class: 'panel' },
-        h('div', { class: 'panel__head' }, h('span', {}, '关于本作'), h('button', { class: 'link', onclick: () => app.closePanel() }, '返回')),
-        h(
-          'div',
-          { class: 'panel__body' },
-          prose([
-            '《残响学园》是一款以文字为主的跑团式生存恐怖游戏。',
-            '小女孩爱丽丝来到三年前废弃的圣艾格尼丝女子学校，寻找失踪的好友奥菲莉亚。她要在这栋楼里活到天亮，然后带她一起离开。',
-            '本 DEMO 为「西馆的午后」序章：一段双人探索、一场分离、一场必败的幻影战。正篇（原 DEMO）仍可在标题菜单进入，作为归档内容保留。',
-          ]),
-          h('hr', { class: 'rule' }),
-          h('div', { class: 'kicker' }, '插画位'),
-          h('div', { class: 'list__desc', style: { marginTop: '8px' } }, '当前画面中的插画均为占位图。所有图片位都已在代码中预留，可直接替换 assets/images/ 下的同名文件。'),
-        ),
+        { class: 'modal__section' },
+        h('h4', {}, '插画位'),
+        h('div', { class: 'list__desc' }, '当前画面中的插画均为占位图。所有图片位都已在代码中预留，可直接替换 assets/images/ 下的同名文件。'),
       ),
-    )),
-  );
+    ),
+    foot: windowBack(),
+  });
 }

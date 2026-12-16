@@ -24,7 +24,7 @@ const report = {
 function exerciseUi(app) {
   const game = app.game;
   game.addClue({ id: 'test_clue', title: '测试线索', text: '走廊尽头有一扇不该存在的门。' });
-  for (const id of ['character', 'inventory', 'skills', 'codex', 'clues', 'settings']) {
+  for (const id of ['character', 'inventory', 'skills', 'codex', 'clues', 'settings', 'dev']) {
     app.openPanel(id);
     report.ui.add(`panel:${id}`);
     if (id === 'codex') {

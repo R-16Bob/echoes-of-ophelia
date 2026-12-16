@@ -1,7 +1,7 @@
 // 角色卡 / 背包 / 线索（以浮层形式打开）。
 
 import { h } from '../dom.js';
-import { art, bar, modalPanel, emptyRow } from '../common.js';
+import { art, bar, appPanel, emptyRow } from '../common.js';
 import { ATTRS, ATTR_NAME, getWeaponReport, modSources } from '../../game/stats.js';
 import { SLOT_LABEL, DAMAGE_TYPES, modText, getEquip, ITEMS } from '../../data/equipment.js';
 import { getSkill, UNIVERSAL_SKILLS } from '../../data/skills.js';
@@ -17,6 +17,7 @@ export function panelFor(game, app, id) {
   if (id === 'settings') return settingsPanel(game, app);
   if (id === 'saves') return savePanel(game, app);
   if (id === 'codex') return codexPanel(game, app);
+  if (id === 'dev') return devPanel(game, app);
   if (id === 'tasks' && game.mode === 'prologue') return prologueTasksPanel(game, app);
   if (id === 'tasks') return tasksPanel(game, app);
   if (!game.state) return null;
@@ -28,7 +29,65 @@ export function panelFor(game, app, id) {
 }
 
 function closeFoot(app) {
-  return h('button', { class: 'btn btn--quiet', onclick: () => app.closePanel() }, '关闭');
+  return h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu', closePanel: true } }, '关闭');
+}
+
+/** 开发者模式：把散落在首页 / 设置里的测试入口集中到这里。 */
+export function devPanel(game, app) {
+  const body = h(
+    'div',
+    { class: 'window-doc' },
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '角色设定 · TEST BUILD'),
+      h('p', { class: 'list__desc' }, '自由调整属性、专长、初始装备与道具，并可跳过序章直接进地图。只影响这一局，不写入存档。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.openBuild() }, '打开角色设定'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '图鉴 · 测试'),
+      h('p', { class: 'list__desc' }, '只影响本机的图鉴记录，不改变当前这一局。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--quiet',
+            onclick: () => {
+              game.unlockAllCodex();
+              game.notify('图鉴已全部解锁。');
+            },
+          },
+          '解锁全部图鉴',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--danger',
+            onclick: () => {
+              game.resetCodex();
+              game.notify('图鉴已重置为全部未解锁。');
+            },
+          },
+          '重置图鉴',
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '开发预览'),
+      h('p', { class: 'list__desc' }, '地址后加 ?dev=xxx 可直接跳到指定界面（如 ?dev=title、?dev=build、?dev=prologue-map），详见 README 的预览参数表。正式游玩不要带这些参数。'),
+    ),
+  );
+  return appPanel('开发者模式', body, closeFoot(app), 'DEV MODE');
 }
 
 function equipName(id) {
@@ -359,7 +418,7 @@ export function characterPanel(game, app) {
       ),
     ),
   );
-  return modalPanel('角色卡', body, closeFoot(app));
+  return appPanel('角色卡', body, closeFoot(app), 'CHARACTER');
 }
 
 export function inventoryPanel(game, app) {
@@ -473,7 +532,7 @@ export function inventoryPanel(game, app) {
         : emptyRow('还没有找到关键物品。'),
     ),
   );
-  return modalPanel('背包', body, closeFoot(app));
+  return appPanel('背包', body, closeFoot(app), 'INVENTORY');
 }
 
 function slotRow(slot, id, game) {
@@ -594,7 +653,7 @@ export function codexPanel(game, app) {
     h(
       'div',
       { class: 'codex__head' },
-      h('div', {}, h('div', { class: 'codex__title' }, '图鉴'), h('div', { class: 'codex__sub' }, '遇到、获得或抽到的东西会记录在这里，跨周目保留。')),
+      h('div', {}, h('div', { class: 'codex__sub' }, '遇到、获得或抽到的东西会记录在这里，跨周目保留。')),
       h('div', { class: 'codex__score' }, h('b', {}, `${allUnlocked} / ${allTotal}`), h('span', {}, `收集率 ${percent}%`)),
     ),
     h(
@@ -622,7 +681,7 @@ export function codexPanel(game, app) {
     ),
     h('div', { class: 'codex__grid' }, entries.map((entry) => codexEntryCard(game, app, active.id, entry))),
   );
-  return modalPanel('图鉴', body, closeFoot(app));
+  return appPanel('图鉴', body, closeFoot(app), 'CODEX');
 }
 
 export function tasksPanel(game, app) {
@@ -638,7 +697,7 @@ export function tasksPanel(game, app) {
       h('p', { class: 'list__desc' }, '图鉴与收集记录只在标题菜单里查看；对局中不再打开图鉴。'),
     ),
   );
-  return modalPanel('任务', body, closeFoot(app));
+  return appPanel('任务', body, closeFoot(app), 'TASKS');
 }
 
 export function savePanel(game, app) {
@@ -741,7 +800,7 @@ export function savePanel(game, app) {
   const cards = [];
   if (auto) cards.push(slotCard(auto, { readOnly: true }));
   for (const slot of slots) cards.push(slotCard(slot));
-  return modalPanel(
+  return appPanel(
     mode === 'load' ? '读取存档' : '存档',
     h(
       'div',
@@ -757,6 +816,7 @@ export function savePanel(game, app) {
       h('div', { class: 'saves__list' }, cards),
     ),
     closeFoot(app),
+    mode === 'load' ? 'LOAD GAME' : 'SAVE GAME',
   );
 }
 
@@ -843,38 +903,6 @@ export function settingsPanel(game, app) {
     h(
       'div',
       { class: 'settings__section' },
-      h('b', {}, '图鉴 · 测试'),
-      h('p', { class: 'list__desc' }, '只影响本机的图鉴记录，不改变当前这一局。'),
-      h(
-        'div',
-        { class: 'rest-row', style: { marginTop: '10px' } },
-        h(
-          'button',
-          {
-            class: 'btn btn--small btn--quiet',
-            onclick: () => {
-              game.unlockAllCodex();
-              game.notify('图鉴已全部解锁。');
-            },
-          },
-          '解锁全部图鉴',
-        ),
-        h(
-          'button',
-          {
-            class: 'btn btn--small btn--danger',
-            onclick: () => {
-              game.resetCodex();
-              game.notify('图鉴已重置为全部未解锁。');
-            },
-          },
-          '重置图鉴',
-        ),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'settings__section' },
       h('b', {}, '存档与进度'),
       h('p', { class: 'list__desc' }, '存档记录角色状态、探索度与当前事件；战斗和临时浮层不会写入。'),
       h(
@@ -943,7 +971,7 @@ export function settingsPanel(game, app) {
     ),
     h('p', { class: 'faint', style: { marginTop: '14px', fontSize: '11.5px' } }, '设置会保存在本机浏览器里，下次打开仍然有效。'),
   );
-  return modalPanel('设置', body, closeFoot(app));
+  return appPanel('设置', body, closeFoot(app), 'OPTIONS');
 }
 
 function audioRow(game, label, key) {
@@ -1011,7 +1039,7 @@ export function skillsPanel(game, app) {
     h('div', { class: 'skillbook__grid' }, universalSkills.map((skill) => skillCard(skill, weapon, { universal: true }))),
     h('p', { class: 'faint skillbook__hint' }, '战斗中每个技能都会显示实际伤害与命中拆解；辅助技能不造成伤害，也不会落空。'),
   );
-  return modalPanel('技能', body, closeFoot(app));
+  return appPanel('技能', body, closeFoot(app), 'SKILLS');
 }
 
 export function cluesPanel(game, app) {
@@ -1031,5 +1059,5 @@ export function cluesPanel(game, app) {
         })
       : emptyRow('还没有找到任何线索。'),
   );
-  return modalPanel('线索', body, closeFoot(app));
+  return appPanel('线索', body, closeFoot(app), 'CLUES');
 }

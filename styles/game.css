@@ -32,6 +32,51 @@
 .rail__chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .rail__chips .btn { flex: 1 1 calc(33.333% - 4px); min-width: 0; padding: 7px 3px; font-size: 0.813rem; letter-spacing: 0.04em; }
 
+/* 高桌面窗口：左栏吃满剩余高度，立绘与属性一起分摊空白，操作区始终贴底 */
+@media (min-width: 1081px) {
+  .screen--fit > .stage > .rail {
+    align-self: stretch;
+  }
+  .screen--fit > .stage .rail__portrait {
+    flex: 2 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .screen--fit .rail__portrait .art {
+    flex: 2 1 0;
+    aspect-ratio: auto;
+    height: auto;
+    min-height: 180px;
+    max-height: 60vh;
+  }
+  .screen--fit .rail__face {
+    flex: 2 1 0;
+    width: 100%;
+    height: auto;
+    min-height: 180px;
+    max-height: 60vh;
+    object-fit: cover;
+    object-position: 50% 12%;
+  }
+  .screen--fit .rail__attrs {
+    flex: 1 1 0;
+    min-height: 116px;
+    max-height: 360px;
+    grid-auto-rows: minmax(58px, 1fr);
+  }
+  .screen--fit .rail__attr {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .screen--fit .rail__chips {
+    flex: 0 0 auto;
+    margin-top: auto;
+  }
+}
+
 /* ---------- 章节条 ---------- */
 .chapter {
   display: flex;
@@ -572,25 +617,304 @@
 }
 @keyframes logIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 
-/* ---------- 弹窗 ---------- */
-.modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(3, 5, 8, 0.78); backdrop-filter: blur(7px); animation: fadeIn 0.22s var(--ease); }
+/* ---------- 统一窗口：夜校档案卡 ----------
+   视觉：骨白衬线标题 + 薄荷绿双语眉标 + 血红菱形记号，
+   纸页式分栏卡片、顶部一线血/薄荷微光，保持项目的冷、旧、克制。 */
+body.window-open { overflow: hidden; }
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2.4vw, 28px);
+  background:
+    radial-gradient(62% 56% at 50% 42%, rgba(30, 46, 48, 0.22), transparent 70%),
+    radial-gradient(85% 85% at 50% 50%, rgba(3, 5, 8, 0.72), rgba(2, 3, 6, 0.9));
+  backdrop-filter: blur(10px) saturate(0.82);
+  animation: fadeIn 0.24s var(--ease);
+}
 .modal__panel {
+  position: relative;
   width: min(780px, 100%);
   max-height: min(88vh, 900px);
-  overflow-y: auto;
-  background: var(--panel-2);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  animation: modalIn 0.3s var(--ease);
+  max-height: min(88dvh, 900px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent 140px),
+    radial-gradient(120% 90% at 100% 0%, rgba(143, 224, 182, 0.055), transparent 52%),
+    linear-gradient(180deg, #10151c 0%, #0b0f15 60%, #090c11 100%);
+  border: 1px solid #303b46;
+  box-shadow:
+    0 34px 90px rgba(0, 0, 0, 0.72),
+    0 12px 30px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 0 70px rgba(143, 224, 182, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  animation: modalIn 0.34s var(--ease);
 }
-@keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.99); } to { opacity: 1; transform: none; } }
-.modal__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: rgba(12, 16, 21, 0.97); border-bottom: 1px solid var(--line-2); }
-.modal__title { font-family: var(--serif); font-size: 1.25rem; letter-spacing: 0.16em; color: var(--bone); }
-.modal__close { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line-2); background: transparent; color: var(--text-dim); cursor: pointer; }
-.modal__close:hover { color: var(--blood); border-color: var(--blood-2); }
-.modal__body { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
-.modal__section h4 { font-size: 0.75rem; letter-spacing: 0.3em; color: var(--text-faint); text-transform: uppercase; margin-bottom: 10px; font-weight: 500; }
-.modal__foot { padding: 14px 20px; border-top: 1px solid var(--line-2); display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; background: var(--panel-2); }
+/* 顶部一线：血红在中间，薄荷在两端，像旧档案封口 */
+.modal__panel::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(143, 224, 182, 0.55) 22%, rgba(194, 85, 92, 0.7) 50%, rgba(143, 224, 182, 0.55) 78%, transparent);
+}
+.modal--wide .modal__panel { width: min(1080px, 100%); }
+@keyframes modalIn { from { opacity: 0; transform: translateY(16px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+.modal__head {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 17px clamp(18px, 2.4vw, 26px) 15px;
+  background:
+    radial-gradient(80% 130% at 0% 0%, rgba(143, 224, 182, 0.08), transparent 55%),
+    linear-gradient(180deg, rgba(20, 27, 36, 0.98), rgba(11, 15, 21, 0.96));
+  border-bottom: 1px solid #232d38;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+.modal__head::after {
+  content: "";
+  position: absolute;
+  left: clamp(18px, 2.4vw, 26px);
+  bottom: -1px;
+  width: 76px;
+  height: 1px;
+  background: linear-gradient(90deg, var(--blood), transparent);
+}
+.modal__head-text { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.modal__kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.688rem;
+  letter-spacing: 0.28em;
+  line-height: 1.5;
+  color: #8fc9ae;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modal__kicker::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  background: var(--blood);
+  transform: rotate(45deg);
+  box-shadow: 0 0 10px rgba(194, 85, 92, 0.55);
+}
+.modal__title {
+  font-family: var(--serif);
+  font-size: clamp(1.32rem, 1.1rem + 0.7vw, 1.68rem);
+  line-height: 1.25;
+  letter-spacing: 0.18em;
+  color: var(--bone);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.modal__close {
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #303b46;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-dim);
+  font-size: 1.15rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+.modal__close:hover, .modal__close:focus-visible {
+  color: var(--bone);
+  border-color: rgba(194, 85, 92, 0.7);
+  background: rgba(178, 58, 66, 0.16);
+  box-shadow: 0 0 18px rgba(178, 58, 66, 0.18);
+  outline: none;
+}
+
+.modal__body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: clamp(16px, 2.2vw, 24px) clamp(16px, 2.4vw, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background:
+    linear-gradient(180deg, rgba(143, 224, 182, 0.018), transparent 120px),
+    radial-gradient(90% 80% at 100% 100%, rgba(214, 189, 133, 0.028), transparent 60%);
+  scrollbar-color: #3a4a59 transparent;
+}
+.modal__body::-webkit-scrollbar { width: 8px; }
+.modal__body::-webkit-scrollbar-thumb { background: #3a4a59; border: 2px solid #0b0f15; }
+
+/* 纸页卡片：左侧血红装订线 + 右上角极淡高光 */
+.modal__section {
+  position: relative;
+  padding: 14px 16px 15px;
+  border: 1px solid rgba(53, 63, 76, 0.55);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.008) 60%, rgba(143, 224, 182, 0.02));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+.modal__section::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 14px;
+  bottom: 14px;
+  width: 2px;
+  background: linear-gradient(180deg, var(--blood), rgba(194, 85, 92, 0.12));
+}
+.modal__section h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 7px;
+  font-size: 0.719rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+  color: #9ad7bd;
+  text-transform: uppercase;
+}
+.modal__section h4::before {
+  content: "◆";
+  flex: 0 0 auto;
+  font-size: 0.5rem;
+  letter-spacing: 0;
+  color: var(--blood);
+  transform: translateY(-1px);
+}
+.modal__body .list__desc { color: #b6c2ba; }
+.modal__section .list__desc { margin-top: 0; font-size: 0.844rem; line-height: 1.85; }
+.modal__section .list__desc p + p { margin-top: 6px; }
+
+/* 文档式正文（关于本作等） */
+.window-doc { display: flex; flex-direction: column; gap: 14px; }
+.window-doc > .prose {
+  padding: 4px 2px 2px 16px;
+  border-left: 2px solid var(--line);
+  font-family: var(--serif);
+  font-size: 0.969rem;
+  line-height: 1.95;
+  color: #c2ccc5;
+}
+.window-doc > .prose p + p { margin-top: 10px; }
+.window-doc > .prose p:first-child { color: var(--bone); }
+
+/* 角色设定：说明块做成档案批注，内部卡片与外层同语言 */
+.modal__body .build { max-width: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.modal__body .build__sub {
+  margin: 0;
+  max-width: none;
+  padding: 10px 14px;
+  border-left: 2px solid rgba(194, 85, 92, 0.7);
+  background: linear-gradient(90deg, rgba(178, 58, 66, 0.09), rgba(178, 58, 66, 0.015));
+  font-family: var(--serif);
+  font-size: 0.875rem;
+  line-height: 1.85;
+  color: #c2ccc5;
+}
+.modal__body .build__grid { gap: 12px; }
+.modal__body .build__card {
+  border-color: rgba(53, 63, 76, 0.55);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.008));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+.modal__body .build__label { color: #9ad7bd; letter-spacing: 0.16em; }
+.modal__body .build-chip { background: rgba(255, 255, 255, 0.02); }
+
+/* 设置：去掉为页面预留的底部空白，让行距与窗口一致 */
+.modal__body .settings { padding: 0; }
+.modal__body .settings__row { padding: 14px 0; border-bottom-color: rgba(53, 63, 76, 0.55); }
+.modal__body .settings__row--compact { padding: 11px 0; }
+.modal__body .settings__section { margin-top: 6px; padding-top: 16px; border-top-color: rgba(53, 63, 76, 0.55); }
+.modal__body .settings__text b { font-family: var(--serif); font-size: 1.031rem; letter-spacing: 0.06em; color: var(--bone); }
+.modal__body .settings__text .list__desc { color: #b6c2ba; line-height: 1.8; }
+
+/* 图鉴：窗口标题已写“图鉴”，内容区不再重复 */
+.modal__body .codex__sub { margin-top: 0; max-width: 56ch; font-size: 0.875rem; line-height: 1.75; color: #b6c2ba; }
+.modal__body .codex__score b { font-size: 1.5rem; text-shadow: 0 0 22px rgba(143, 224, 182, 0.22); }
+
+/* 正文内按钮与表单：比普通页更亮一档，保证可点性 */
+.modal__body .btn {
+  border-color: #303b46;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.012));
+}
+.modal__body .btn:not(.btn--danger):hover:not(:disabled),
+.modal__body .btn:not(.btn--danger):focus-visible:not(:disabled) {
+  border-color: rgba(143, 224, 182, 0.55);
+  background: linear-gradient(180deg, rgba(143, 224, 182, 0.1), rgba(143, 224, 182, 0.03));
+}
+.modal__body .btn--danger:hover:not(:disabled),
+.modal__body .btn--danger:focus-visible:not(:disabled) {
+  border-color: var(--blood);
+  background: rgba(178, 58, 66, 0.14);
+  color: #f0c6c6;
+}
+.modal__body .rest-row { gap: 10px; }
+.modal__section .rest-row { margin-top: 12px; }
+
+/* 底部：操作提示靠左，按钮靠右 */
+.modal__foot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 13px clamp(18px, 2.4vw, 26px);
+  border-top: 1px solid #232d38;
+  background: linear-gradient(180deg, rgba(11, 15, 21, 0.96), rgba(8, 11, 16, 0.99));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+.modal__hint {
+  margin-right: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 0.688rem;
+  letter-spacing: 0.08em;
+  color: #7f8d84;
+  user-select: none;
+}
+.modal__hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid #33404c;
+  background: rgba(255, 255, 255, 0.025);
+  color: #c7d2ca;
+  font-family: var(--mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+}
+.modal__hint-dot { color: #3f4d5a; }
+.modal__foot .btn { min-width: 88px; justify-content: center; }
+.modal__foot .btn--quiet { background: rgba(255, 255, 255, 0.025); }
 
 /* ---------- 升级 / 卡牌 ---------- */
 .levelup { display: flex; flex-direction: column; gap: 16px; }
@@ -683,15 +1007,18 @@
   inset: 0;
   z-index: 70;
   display: grid;
-  place-items: start center;
-  padding: 24px;
+  place-items: center;
+  padding: clamp(12px, 2.4vw, 28px);
   overflow-y: auto;
-  background: rgba(3, 5, 8, 0.74);
-  backdrop-filter: blur(4px);
-  animation: fadeIn 0.2s var(--ease);
+  background:
+    radial-gradient(62% 56% at 50% 42%, rgba(30, 46, 48, 0.22), transparent 70%),
+    radial-gradient(85% 85% at 50% 50%, rgba(3, 5, 8, 0.72), rgba(2, 3, 6, 0.9));
+  backdrop-filter: blur(10px) saturate(0.82);
+  animation: fadeIn 0.24s var(--ease);
 }
 .overlay .modal { position: relative; inset: auto; background: transparent; backdrop-filter: none; padding: 0; display: block; }
 .overlay .modal__panel { width: min(880px, 100%); }
+.overlay .modal--wide .modal__panel { width: min(1080px, 100%); }
 
 .sheet { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
 .sheet__left { display: flex; flex-direction: column; gap: 11px; }
@@ -1079,3 +1406,24 @@
   .skill__meta { font-size: 0.719rem; }
   .panel--action .panel__head { padding: 9px 13px; }
 }
+
+/* ---------- 统一窗口：窄屏 / 矮屏 / 减少动态 ---------- */
+@media (max-width: 640px) {
+  .modal { padding: 10px; }
+  .modal__panel { max-height: calc(100dvh - 20px); }
+  .modal__head { padding: 14px 16px 12px; gap: 10px; }
+  .modal__title { font-size: 1.22rem; letter-spacing: 0.14em; }
+  .modal__close { width: 32px; height: 32px; }
+  .modal__body { padding: 14px 16px; gap: 14px; }
+  .modal__section { padding: 12px 13px 13px; }
+  .modal__foot { padding: 11px 16px; }
+  .modal__hint { display: none; }
+  .modal__foot .btn { flex: 1 1 auto; }
+}
+@media (max-height: 560px) {
+  .modal__head { padding-top: 11px; padding-bottom: 10px; }
+  .modal__body { padding-top: 12px; padding-bottom: 12px; gap: 12px; }
+  .modal__foot { padding-top: 9px; padding-bottom: 9px; }
+}
+body.reduce-motion .modal,
+body.reduce-motion .modal__panel { animation: none; }

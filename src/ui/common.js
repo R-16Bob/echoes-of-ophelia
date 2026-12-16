@@ -2,7 +2,7 @@
 
 import { h, paragraphs } from './dom.js';
 import { artOf } from '../data/art.js';
-import { ATTRS, getCheckValue } from '../game/stats.js';
+import { ATTRS, ATTR_NAME, getCheckValue } from '../game/stats.js';
 import { DIFFICULTY } from '../game/checks.js';
 import { getTalent } from '../data/talents.js';
 import { getCard } from '../data/cards.js';
@@ -214,18 +214,129 @@ export function deltaChips(chips = []) {
   );
 }
 
-export function modalPanel(title, body, foot) {
+/** 事件结算的检定结果卡：把属性、骰面、目标值和余量拆开讲清楚。 */
+export function checkResult(check, ok, { showRolls = true } = {}) {
+  if (!check) return null;
+  const success = typeof ok === 'boolean' ? ok : Boolean(check.success);
+  const attr = ATTR_NAME[check.attrKey] || '属性';
+  const diffName =
+    (check.difficulty && check.difficulty.name) || (DIFFICULTY[check.diff] || DIFFICULTY.normal).name;
+  const hasRoll = showRolls && check.die != null && check.target != null;
+  const die = Number(check.die);
+  const target = Number(check.target);
+  const margin = target - die;
+  const bonus = Number(check.bonus) || 0;
   return h(
     'div',
-    { class: 'modal' },
+    { class: `check-result ${success ? 'check-result--ok' : 'check-result--fail'}` },
+    h(
+      'div',
+      { class: 'check-result__main' },
+      h('div', { class: 'check-result__kicker' }, `ABILITY CHECK${diffName ? ` · ${diffName}` : ''}`),
+      h(
+        'div',
+        { class: 'check-result__line' },
+        h('b', { class: 'check-result__attr' }, `${attr}检定`),
+        hasRoll
+          ? h(
+              'span',
+              { class: 'check-roll' },
+              h('span', { class: 'check-roll__cell' }, h('small', {}, '1d12 出目'), h('b', {}, String(die))),
+              h('span', { class: 'check-roll__cmp' }, success ? '≤' : '>'),
+              h('span', { class: 'check-roll__cell' }, h('small', {}, '目标值'), h('b', {}, String(target))),
+              bonus ? h('em', { class: 'check-roll__bonus' }, `含加值 ${bonus > 0 ? '+' : ''}${bonus}`) : null,
+            )
+          : h('span', { class: 'check-result__hidden' }, '已隐藏检定数值'),
+      ),
+      hasRoll ? h('div', { class: 'check-result__rule' }, '成功条件：掷出 ≤ 目标值') : null,
+    ),
+    h(
+      'div',
+      { class: 'check-result__verdict' },
+      h('b', {}, success ? '成功' : '失败'),
+      h(
+        'small',
+        {},
+        hasRoll ? (margin >= 0 ? `余量 +${margin}` : `超出 ${-margin}`) : success ? '检定通过' : '检定未通过',
+      ),
+    ),
+  );
+}
+
+/**
+ * 统一窗口外壳：标题眉标 / 标题 / 关闭按钮 / 内容区 / 操作区。
+ * 所有从首页进入的设置类页面与游戏内浮层都复用这一套结构。
+ * 关闭按钮走 data-close-panel 委托，不需要把 app 传进来。
+ */
+export function windowPanel({
+  title,
+  kicker = '',
+  body,
+  foot = null,
+  closable = false,
+  wide = false,
+  className = '',
+} = {}) {
+  const cls = `modal ${wide ? 'modal--wide' : ''} ${className}`.trim();
+  return h(
+    'div',
+    { class: cls },
     h(
       'div',
       { class: 'modal__panel' },
-      h('div', { class: 'modal__head' }, h('div', { class: 'modal__title' }, title)),
+      h(
+        'div',
+        { class: 'modal__head' },
+        h(
+          'div',
+          { class: 'modal__head-text' },
+          kicker ? h('div', { class: 'modal__kicker' }, kicker) : null,
+          h('div', { class: 'modal__title' }, title),
+        ),
+        closable
+          ? h(
+              'button',
+              {
+                class: 'modal__close',
+                type: 'button',
+                title: '关闭 · Esc',
+                'aria-label': '关闭',
+                dataset: { sfx: 'menu', closePanel: true },
+              },
+              '×',
+            )
+          : null,
+      ),
       h('div', { class: 'modal__body' }, body),
-      foot ? h('div', { class: 'modal__foot' }, foot) : null,
+      foot
+        ? h(
+            'div',
+            { class: 'modal__foot' },
+            closable
+              ? h(
+                  'div',
+                  { class: 'modal__hint' },
+                  h('kbd', {}, 'Esc'),
+                  '关闭',
+                  h('span', { class: 'modal__hint-dot' }, '·'),
+                  '点击空白处返回',
+                )
+              : null,
+            foot,
+          )
+        : null,
     ),
   );
+}
+
+/** 游戏内强制选择弹窗（升级 / 卡牌）：没有关闭按钮，不能任意跳过。 */
+export function modalPanel(title, body, foot, options = {}) {
+  return windowPanel({ title, body, foot, ...options });
+}
+
+/** 可关闭的应用窗口：设置、图鉴、存档等；统一带眉标和右上角关闭。 */
+export function appPanel(title, body, foot, kicker = '') {
+  return windowPanel({ title, kicker, body, foot, closable: true });
 }
 
 export function talentCard(talent, onclick) {
