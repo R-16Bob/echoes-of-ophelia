@@ -368,7 +368,26 @@ a { color: var(--mint); }
 .icon-btn:hover { border-color: var(--mint-2); color: var(--mint); }
 
 /* ---------- 标题画面 ---------- */
-.title { position: relative; min-height: 100vh; display: grid; grid-template-columns: 1.05fr 0.95fr; overflow: hidden; }
+/* 目标：所有内容一屏可见。留白、标题字号和按钮高度都参与视口高度计算，
+   矮屏自动收紧；极端矮屏才退化为左栏内部滚动，绝不裁掉按钮。 */
+.title {
+  --title-pad-x: clamp(22px, 5vw, 90px);
+  --title-pad-y: clamp(14px, 2.6vh, 48px);
+  --title-gap: clamp(8px, 1.8vh, 24px);
+  --title-name-size: clamp(44px, min(8.5vw, 10.5vh), 112px);
+  --title-sub-size: clamp(12px, min(1.5vw, 2vh), 17px);
+  --title-menu-gap: clamp(4px, 0.9vh, 8px);
+  --title-btn-pad: clamp(6px, 1.05vh, 13px);
+  --title-tool-pad: clamp(5px, 0.8vh, 9px);
+  --title-meta-gap: clamp(10px, 1.6vw, 18px);
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  overflow: hidden;
+}
 .title__bg { position: absolute; inset: 0; }
 .title__bg img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.62) saturate(0.75); }
 .title__bg::after {
@@ -384,41 +403,57 @@ a { color: var(--mint); }
   z-index: 2;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 24px;
-  padding: clamp(30px, 6vw, 90px);
+  justify-content: flex-start;
+  gap: var(--title-gap);
+  min-height: 0;
+  padding: var(--title-pad-y) var(--title-pad-x);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
+/* 上下 auto 外边距让内容组垂直居中；空间不够时自动归零，内容仍可滚到 */
+.title__left > :first-child { margin-top: auto; }
+.title__left > :last-child { margin-bottom: auto; }
 .title__eyebrow { display: flex; align-items: center; gap: 14px; }
-.title__eyebrow span { width: 42px; height: 1px; background: var(--blood); opacity: 0.8; }
+.title__eyebrow .kicker { line-height: 1.35; }
+.title__eyebrow span { width: clamp(24px, 3vw, 42px); height: 1px; background: var(--blood); opacity: 0.8; }
 .title__name {
   font-family: var(--serif);
-  font-size: clamp(56px, 8.5vw, 112px);
+  font-size: var(--title-name-size);
   line-height: 1.02;
   letter-spacing: 0.12em;
   color: var(--bone);
   text-shadow: 0 0 60px rgba(143, 224, 182, 0.14), 0 10px 40px rgba(0, 0, 0, 0.8);
   animation: titleFlicker 9s infinite;
 }
-.title__sub { font-family: var(--serif); font-size: clamp(14px, 1.5vw, 17px); letter-spacing: 0.34em; color: var(--text-dim); }
-.title__menu { display: flex; flex-direction: column; gap: 8px; width: min(330px, 100%); margin-top: 10px; }
-.title__menu .btn { background: rgba(8, 11, 15, 0.6); border-color: rgba(42, 52, 64, 0.8); }
-.title__tools { display: flex; gap: 8px; }
-.title__tools .btn { flex: 1; font-size: 0.781rem; letter-spacing: 0.16em; }
-.title__flash { margin-top: 8px; font-size: 0.781rem; letter-spacing: 0.08em; color: var(--mint); }
-.title__meta { display: flex; align-items: center; gap: 18px; margin-top: 12px; font-size: 0.781rem; letter-spacing: 0.2em; color: var(--text-faint); }
-.title__right { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; padding: clamp(20px, 4vw, 60px); }
+.title__sub { font-family: var(--serif); font-size: var(--title-sub-size); line-height: 1.4; letter-spacing: 0.34em; color: var(--text-dim); }
+.title__menu { display: flex; flex-direction: column; gap: var(--title-menu-gap); width: min(330px, 100%); margin-top: clamp(0px, 1vh, 10px); }
+.title__menu .btn { padding: var(--title-btn-pad) 18px; line-height: 1.35; background: rgba(8, 11, 15, 0.6); border-color: rgba(42, 52, 64, 0.8); }
+.title__tools { display: flex; gap: var(--title-menu-gap); }
+.title__tools .btn { flex: 1; padding: var(--title-tool-pad) 13px; font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.16em; }
+.title__flash { margin-top: clamp(2px, 0.6vh, 8px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.08em; color: var(--mint); }
+.title__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--title-meta-gap); margin-top: clamp(4px, 1vh, 12px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.2em; color: var(--text-faint); }
+.title__right { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; min-height: 0; padding: clamp(16px, 3vw, 60px); }
 .title__note {
   max-width: 260px;
-  padding: 18px 20px;
+  padding: clamp(10px, 1.8vh, 18px) 20px;
   border: 1px solid rgba(42, 52, 64, 0.7);
   background: rgba(6, 8, 12, 0.55);
   font-family: var(--serif);
-  font-size: 0.875rem;
-  line-height: 2;
+  font-size: clamp(0.8125rem, 1.4vh, 0.875rem);
+  line-height: 1.8;
   color: var(--text-dim);
   transform: rotate(-1.2deg);
 }
-.title__note b { display: block; margin-bottom: 8px; font-weight: 500; color: var(--blood); letter-spacing: 0.2em; font-size: 0.781rem; }
+.title__note b { display: block; margin-bottom: clamp(4px, 1vh, 8px); font-weight: 500; color: var(--blood); letter-spacing: 0.2em; font-size: 0.781rem; }
+/* 大字号档位：rem 整体放大约 16%，这里同步收紧标题专用尺寸 */
+html[data-text="lg"] .title {
+  --title-pad-y: clamp(10px, 2vh, 36px);
+  --title-gap: clamp(6px, 1.5vh, 18px);
+  --title-name-size: clamp(40px, min(7.8vw, 9.6vh), 96px);
+  --title-menu-gap: clamp(3px, 0.7vh, 6px);
+  --title-btn-pad: clamp(4px, 0.9vh, 10px);
+  --title-tool-pad: clamp(3px, 0.6vh, 7px);
+}
 @keyframes titleFlicker {
   0%, 92%, 100% { opacity: 1; }
   93% { opacity: 0.55; }
@@ -463,6 +498,21 @@ body.reduce-motion .fade-in { animation-duration: 0.01s; }
   .hud { flex-wrap: wrap; gap: 10px 16px; }
   .hud__bars { order: 3; flex-basis: 100%; max-width: none; }
   .hud__id { min-width: 0; }
+}
+
+/* 矮窗口（如 1366×600 以下）：继续压缩，实在放不下时左栏可滚动 */
+@media (max-height: 620px) {
+  .title {
+    --title-pad-y: 10px;
+    --title-gap: 6px;
+    --title-name-size: clamp(32px, 8vh, 52px);
+    --title-sub-size: 12px;
+    --title-menu-gap: 3px;
+    --title-btn-pad: 4px;
+    --title-tool-pad: 3px;
+  }
+  .title__sub { letter-spacing: 0.2em; }
+  .title__meta { margin-top: 2px; }
 }
 
 /* ============================================================
