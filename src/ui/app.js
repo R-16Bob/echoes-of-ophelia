@@ -67,6 +67,9 @@ export class App {
       if (sfxId) this.audio.sfx(sfxId);
       const opener = target && target.closest ? target.closest('[data-open-panel]') : null;
       if (opener) this.openPanel(opener.dataset.openPanel);
+      // 统一窗口的右上角 × / 底部关闭按钮都走这里，避免每个页面各写一遍。
+      const closer = target && target.closest ? target.closest('[data-close-panel]') : null;
+      if (closer) this.closePanel();
       // 点遮罩空白处关闭弹窗：走委托，遮罩元素才能在多次渲染间保持不变。
       if (target && target.classList && target.classList.contains('overlay')) this.closePanel();
     });
@@ -295,6 +298,9 @@ export class App {
     // 字号档位：所有 font-size 走 rem，改根字号即可整体缩放。
     const root = typeof document !== 'undefined' ? document.documentElement : null;
     if (root && root.dataset) root.dataset.text = game.settings.textScale === 'lg' ? 'lg' : 'md';
+    // 窗口打开时锁住背景滚动；Node 测试垫片没有 body，这里需要判空。
+    const body = typeof document !== 'undefined' ? document.body : null;
+    if (body && body.classList) body.classList.toggle('window-open', Boolean(this.ui.panel));
     if (game.screen !== 'safe') this.ui.therapy = false;
     if (game.screen !== 'combat') this.ui.switchPicker = false;
 

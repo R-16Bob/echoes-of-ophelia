@@ -214,18 +214,64 @@ export function deltaChips(chips = []) {
   );
 }
 
-export function modalPanel(title, body, foot) {
+/**
+ * 统一窗口外壳：标题眉标 / 标题 / 关闭按钮 / 内容区 / 操作区。
+ * 所有从首页进入的设置类页面与游戏内浮层都复用这一套结构。
+ * 关闭按钮走 data-close-panel 委托，不需要把 app 传进来。
+ */
+export function windowPanel({
+  title,
+  kicker = '',
+  body,
+  foot = null,
+  closable = false,
+  wide = false,
+  className = '',
+} = {}) {
+  const cls = `modal ${wide ? 'modal--wide' : ''} ${className}`.trim();
   return h(
     'div',
-    { class: 'modal' },
+    { class: cls },
     h(
       'div',
       { class: 'modal__panel' },
-      h('div', { class: 'modal__head' }, h('div', { class: 'modal__title' }, title)),
+      h(
+        'div',
+        { class: 'modal__head' },
+        h(
+          'div',
+          { class: 'modal__head-text' },
+          kicker ? h('div', { class: 'modal__kicker' }, kicker) : null,
+          h('div', { class: 'modal__title' }, title),
+        ),
+        closable
+          ? h(
+              'button',
+              {
+                class: 'modal__close',
+                type: 'button',
+                title: '关闭 · Esc',
+                'aria-label': '关闭',
+                dataset: { sfx: 'menu', closePanel: true },
+              },
+              '×',
+            )
+          : null,
+      ),
       h('div', { class: 'modal__body' }, body),
       foot ? h('div', { class: 'modal__foot' }, foot) : null,
     ),
   );
+}
+
+/** 游戏内强制选择弹窗（升级 / 卡牌）：没有关闭按钮，不能任意跳过。 */
+export function modalPanel(title, body, foot, options = {}) {
+  return windowPanel({ title, body, foot, ...options });
+}
+
+/** 可关闭的应用窗口：设置、图鉴、存档等；统一带眉标和右上角关闭。 */
+export function appPanel(title, body, foot, kicker = '') {
+  return windowPanel({ title, kicker, body, foot, closable: true });
 }
 
 export function talentCard(talent, onclick) {

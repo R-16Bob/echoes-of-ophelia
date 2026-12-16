@@ -1,7 +1,7 @@
 // 测试用角色设定：自由调整属性、专长、初始装备与道具。
 
 import { h } from '../dom.js';
-import { chapter } from '../common.js';
+import { windowPanel } from '../common.js';
 import { ALICE } from '../../data/character.js';
 import { WEAPONS, OUTFITS, TRINKETS, ITEMS } from '../../data/equipment.js';
 import { TALENT_LIST } from '../../data/talents.js';
@@ -56,19 +56,18 @@ export function buildScreen(game, app) {
     app.render();
   };
 
-  return h(
-    'div',
-    { class: 'screen build' },
-    chapter('T E S T   B U I L D'),
-    h(
+  return windowPanel({
+    kicker: 'T E S T   B U I L D',
+    title: '角色设定',
+    wide: true,
+    closable: true,
+    body: h(
       'div',
-      { class: 'build__head' },
-      h('div', { class: 'build__title' }, '角色设定'),
+      { class: 'build' },
       h('p', { class: 'build__sub' }, '只用于测试：自由调整属性、专长、初始装备与道具。开始后仍会正常结算，但这一份配置不会保存。'),
-    ),
-    h(
-      'div',
-      { class: 'build__grid' },
+      h(
+        'div',
+        { class: 'build__grid' },
       h(
         'section',
         { class: 'build__card' },
@@ -212,24 +211,10 @@ export function buildScreen(game, app) {
         ),
       ),
     ),
-    h(
+    ),
+    foot: h(
       'div',
       { class: 'build__foot' },
-      h(
-        'button',
-        {
-          class: 'btn btn--primary',
-          dataset: { sfx: 'confirm' },
-          onclick: () => {
-            const config = draft;
-            app.ui.panel = null;
-            app.ui.build = null;
-            app.ui.selectedArea = null;
-            game.newGame(config);
-          },
-        },
-        '开始游戏',
-      ),
       h(
         'button',
         {
@@ -246,15 +231,28 @@ export function buildScreen(game, app) {
         'button',
         {
           class: 'btn btn--quiet',
-          dataset: { sfx: 'menu' },
+          dataset: { sfx: 'menu', closePanel: true },
           onclick: () => {
-            app.ui.panel = null;
             app.ui.build = null;
-            app.render();
           },
         },
         '取消',
       ),
+      h(
+        'button',
+        {
+          class: 'btn btn--primary',
+          dataset: { sfx: 'confirm' },
+          onclick: () => {
+            const config = draft;
+            app.ui.panel = null;
+            app.ui.build = null;
+            app.ui.selectedArea = null;
+            game.newGame(config);
+          },
+        },
+        '开始游戏',
+      ),
     ),
-  );
+  });
 }

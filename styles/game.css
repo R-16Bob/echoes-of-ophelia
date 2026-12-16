@@ -572,25 +572,38 @@
 }
 @keyframes logIn { from { opacity: 0; transform: translateX(-4px); } to { opacity: 1; transform: none; } }
 
-/* ---------- 弹窗 ---------- */
+/* ---------- 统一窗口 ---------- */
+body.window-open { overflow: hidden; }
 .modal { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(3, 5, 8, 0.78); backdrop-filter: blur(7px); animation: fadeIn 0.22s var(--ease); }
 .modal__panel {
   width: min(780px, 100%);
   max-height: min(88vh, 900px);
-  overflow-y: auto;
+  max-height: min(88dvh, 900px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   background: var(--panel-2);
   border: 1px solid var(--line);
   box-shadow: var(--shadow);
   animation: modalIn 0.3s var(--ease);
 }
+.modal--wide .modal__panel { width: min(1080px, 100%); }
 @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.99); } to { opacity: 1; transform: none; } }
-.modal__head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; background: rgba(12, 16, 21, 0.97); border-bottom: 1px solid var(--line-2); }
+.modal__head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: rgba(12, 16, 21, 0.97); border-bottom: 1px solid var(--line-2); }
+.modal__head-text { min-width: 0; }
+.modal__kicker { font-size: 0.688rem; letter-spacing: 0.3em; color: var(--text-faint); margin-bottom: 3px; }
 .modal__title { font-family: var(--serif); font-size: 1.25rem; letter-spacing: 0.16em; color: var(--bone); }
-.modal__close { width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line-2); background: transparent; color: var(--text-dim); cursor: pointer; }
-.modal__close:hover { color: var(--blood); border-color: var(--blood-2); }
-.modal__body { padding: 20px; display: flex; flex-direction: column; gap: 20px; }
-.modal__section h4 { font-size: 0.75rem; letter-spacing: 0.3em; color: var(--text-faint); text-transform: uppercase; margin-bottom: 10px; font-weight: 500; }
-.modal__foot { padding: 14px 20px; border-top: 1px solid var(--line-2); display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: 0; background: var(--panel-2); }
+.modal__close { flex: 0 0 auto; width: 30px; height: 30px; display: grid; place-items: center; border: 1px solid var(--line-2); background: transparent; color: var(--text-dim); font-size: 1.1rem; line-height: 1; cursor: pointer; transition: 0.2s; }
+.modal__close:hover, .modal__close:focus-visible { color: var(--blood); border-color: var(--blood-2); outline: none; }
+.modal__body { flex: 1 1 auto; min-height: 0; padding: 20px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
+.modal__section h4 { font-size: 0.75rem; letter-spacing: 0.3em; color: var(--text-faint); text-transform: uppercase; margin-bottom: 8px; font-weight: 500; }
+.modal__section + .modal__section { border-top: 1px solid var(--line-3); padding-top: 16px; }
+.modal__foot { flex: 0 0 auto; padding: 12px 20px; border-top: 1px solid var(--line-2); display: flex; align-items: center; justify-content: flex-end; gap: 10px; background: var(--panel-2); }
+/* 次要操作靠左、主操作靠右；单一按钮时仍整体右对齐 */
+.modal__foot > .btn--quiet:first-child:not(:last-child) { margin-right: auto; }
+.window-doc { display: flex; flex-direction: column; gap: 18px; }
+.modal__body .build { max-width: none; margin: 0; padding: 0; }
 
 /* ---------- 升级 / 卡牌 ---------- */
 .levelup { display: flex; flex-direction: column; gap: 16px; }
@@ -692,6 +705,7 @@
 }
 .overlay .modal { position: relative; inset: auto; background: transparent; backdrop-filter: none; padding: 0; display: block; }
 .overlay .modal__panel { width: min(880px, 100%); }
+.overlay .modal--wide .modal__panel { width: min(1080px, 100%); }
 
 .sheet { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 24px; align-items: start; }
 .sheet__left { display: flex; flex-direction: column; gap: 11px; }
@@ -1078,4 +1092,15 @@
   .skill__name { font-size: 0.906rem; }
   .skill__meta { font-size: 0.719rem; }
   .panel--action .panel__head { padding: 9px 13px; }
+}
+
+/* ---------- 统一窗口：窄屏下的边距与按钮排布 ---------- */
+@media (max-width: 640px) {
+  .modal { padding: 10px; }
+  .modal__panel { max-height: calc(100dvh - 20px); }
+  .modal__head, .modal__body, .modal__foot { padding: 12px 14px; }
+  .modal__title { font-size: 1.1rem; }
+  .modal__foot { flex-wrap: wrap; }
+  .modal__foot .btn { flex: 1 1 auto; }
+  .modal__foot > .btn--quiet:first-child:not(:last-child) { margin-right: 0; }
 }

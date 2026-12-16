@@ -915,7 +915,12 @@ export function prologueTasksPanel(game, app) {
     }),
     // h('p', { class: 'faint', style: { marginTop: '12px' } }, '图鉴只在标题菜单。序章结束后，这里会显示正篇的任务。'),
   );
-  return modalPanel('任务', body, h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.closePanel() }, '关闭'));
+  return modalPanel(
+    '任务',
+    body,
+    h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu', closePanel: true } }, '关闭'),
+    { kicker: 'TASKS', closable: true },
+  );
 }
 
 // ── 预览辅助 ─────────────────────────────────────────

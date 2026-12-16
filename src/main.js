@@ -19,10 +19,17 @@ if (root) {
       event.preventDefault();
       return;
     }
-    if (event.key === 'Escape' && app.logOpen) {
-      app.toggleLog();
-      event.preventDefault();
-      return;
+    if (event.key === 'Escape') {
+      if (app.ui.panel) {
+        app.closePanel();
+        event.preventDefault();
+        return;
+      }
+      if (app.logOpen) {
+        app.toggleLog();
+        event.preventDefault();
+        return;
+      }
     }
     if (event.key !== 'Enter' && event.key !== ' ') return;
     if (game.modals.length) return;
