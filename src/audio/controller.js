@@ -36,10 +36,15 @@ export class AudioController {
   attachUnlock() {
     if (!this.enabled || this.unlocked) return;
     const unlock = () => {
+      // WebAudio 可能首次 resume 被宿主/自动播放策略拒绝：每次手势都再试一次，
+      // 直到 context 真正 running；否则 BGM（HTMLAudio）能响而合成音效全哑。
+      const ctx = this.ensureContext();
+      if (ctx && ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        const resumed = ctx.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      }
       if (this.unlocked) return;
       this.unlocked = true;
-      const ctx = this.ensureContext();
-      if (ctx && typeof ctx.resume === 'function') ctx.resume().catch(() => {});
       const id = this.pendingId || this.currentId;
       this.pendingId = null;
       if (id) {
@@ -49,8 +54,8 @@ export class AudioController {
         this.playEvent(id, { force: true });
       }
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    window.addEventListener('keydown', unlock, { once: true });
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock, { passive: true });
   }
 
   ensureContext() {
@@ -219,6 +224,11 @@ export class AudioController {
       this.playBuffer(cached, def, factor, release);
       return;
     }
+    // 纯合成音效（如打字机）跳过文件探测：否则每局都会在控制台留下 404。
+    if (def.synthOnly && !def.src) {
+      this.playSynth(def, factor, release);
+      return;
+    }
     if (!this.sfxCache.has(id)) this.loadSfxBuffer(id, def).catch(() => {});
     this.playSynth(def, factor, release);
   }
@@ -277,6 +287,11 @@ export class AudioController {
     if (!ctx || factor <= 0) {
       release();
       return;
+    }
+    // 某些嵌入预览会把手势外的 context 挂回 suspended；能恢复就顺手恢复。
+    if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+      const resumed = ctx.resume();
+      if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
     }
     const synth = def.synth || {};
     const start = ctx.currentTime;

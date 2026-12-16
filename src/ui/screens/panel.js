@@ -17,6 +17,7 @@ export function panelFor(game, app, id) {
   if (id === 'settings') return settingsPanel(game, app);
   if (id === 'saves') return savePanel(game, app);
   if (id === 'codex') return codexPanel(game, app);
+  if (id === 'dev') return devPanel(game, app);
   if (id === 'tasks' && game.mode === 'prologue') return prologueTasksPanel(game, app);
   if (id === 'tasks') return tasksPanel(game, app);
   if (!game.state) return null;
@@ -29,6 +30,64 @@ export function panelFor(game, app, id) {
 
 function closeFoot(app) {
   return h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu', closePanel: true } }, '关闭');
+}
+
+/** 开发者模式：把散落在首页 / 设置里的测试入口集中到这里。 */
+export function devPanel(game, app) {
+  const body = h(
+    'div',
+    { class: 'window-doc' },
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '角色设定 · TEST BUILD'),
+      h('p', { class: 'list__desc' }, '自由调整属性、专长、初始装备与道具，并可跳过序章直接进地图。只影响这一局，不写入存档。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        h('button', { class: 'btn btn--quiet', dataset: { sfx: 'menu' }, onclick: () => app.openBuild() }, '打开角色设定'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '图鉴 · 测试'),
+      h('p', { class: 'list__desc' }, '只影响本机的图鉴记录，不改变当前这一局。'),
+      h(
+        'div',
+        { class: 'rest-row', style: { marginTop: '10px' } },
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--quiet',
+            onclick: () => {
+              game.unlockAllCodex();
+              game.notify('图鉴已全部解锁。');
+            },
+          },
+          '解锁全部图鉴',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--danger',
+            onclick: () => {
+              game.resetCodex();
+              game.notify('图鉴已重置为全部未解锁。');
+            },
+          },
+          '重置图鉴',
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'modal__section' },
+      h('h4', {}, '开发预览'),
+      h('p', { class: 'list__desc' }, '地址后加 ?dev=xxx 可直接跳到指定界面（如 ?dev=title、?dev=build、?dev=prologue-map），详见 README 的预览参数表。正式游玩不要带这些参数。'),
+    ),
+  );
+  return appPanel('开发者模式', body, closeFoot(app), 'DEV MODE');
 }
 
 function equipName(id) {
@@ -594,7 +653,7 @@ export function codexPanel(game, app) {
     h(
       'div',
       { class: 'codex__head' },
-      h('div', {}, h('div', { class: 'codex__title' }, '图鉴'), h('div', { class: 'codex__sub' }, '遇到、获得或抽到的东西会记录在这里，跨周目保留。')),
+      h('div', {}, h('div', { class: 'codex__sub' }, '遇到、获得或抽到的东西会记录在这里，跨周目保留。')),
       h('div', { class: 'codex__score' }, h('b', {}, `${allUnlocked} / ${allTotal}`), h('span', {}, `收集率 ${percent}%`)),
     ),
     h(
@@ -839,38 +898,6 @@ export function settingsPanel(game, app) {
         },
         h('span', { class: 'toggle__dot' }),
         h('span', { class: 'toggle__label' }, game.settings.muted ? '开' : '关'),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'settings__section' },
-      h('b', {}, '图鉴 · 测试'),
-      h('p', { class: 'list__desc' }, '只影响本机的图鉴记录，不改变当前这一局。'),
-      h(
-        'div',
-        { class: 'rest-row', style: { marginTop: '10px' } },
-        h(
-          'button',
-          {
-            class: 'btn btn--small btn--quiet',
-            onclick: () => {
-              game.unlockAllCodex();
-              game.notify('图鉴已全部解锁。');
-            },
-          },
-          '解锁全部图鉴',
-        ),
-        h(
-          'button',
-          {
-            class: 'btn btn--small btn--danger',
-            onclick: () => {
-              game.resetCodex();
-              game.notify('图鉴已重置为全部未解锁。');
-            },
-          },
-          '重置图鉴',
-        ),
       ),
     ),
     h(

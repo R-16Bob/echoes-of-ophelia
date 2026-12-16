@@ -35,7 +35,14 @@ import { logDrawer, logToggle, showLog } from './log.js';
 import { audio } from '../audio/index.js';
 import { bgmEventFor } from '../data/audio.js';
 
-const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'tasks', 'clues', 'settings', 'saves']);
+const PANELS = new Set(['character', 'inventory', 'skills', 'codex', 'tasks', 'clues', 'settings', 'saves', 'dev']);
+
+// 对白打字机：每秒基础字数 + 标点后的停顿（毫秒），让中文念起来有呼吸。
+const TYPE_CPS = 32;
+const TYPE_PAUSE = {
+  '。': 180, '！': 180, '？': 180, '…': 130,
+  '，': 85, '、': 70, '；': 110, '：': 110, '—': 90,
+};
 
 export class App {
   constructor(root) {
@@ -56,6 +63,8 @@ export class App {
       titleFlash: '',
     };
     this.logOpen = false;
+    this.typewriter = { key: null, full: '', shown: 0, done: true, nextAt: 0, raf: 0, lastShown: -1 };
+    this.typeFlip = false;
     this.game.subscribe(() => this.render());
     this.audio = audio;
     this.audio.configure(() => this.game.settings);
@@ -74,6 +83,159 @@ export class App {
       if (target && target.classList && target.classList.contains('overlay')) this.closePanel();
     });
     this.render();
+  }
+
+  // ── 对话打字机 ────────────────────────────────────────
+  // 渲染函数只读进度（不碰定时器）；App 在一次 patch 之后接管逐字推进。
+  // Node 测试垫片没有 requestAnimationFrame，会直接完整显示，不影响自动试玩。
+
+  canType() {
+    if (typeof requestAnimationFrame !== 'function') return false;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      } catch {}
+    }
+    return true;
+  }
+
+  prepareTyping(key, text) {
+    const t = this.typewriter;
+    if (t.key === key && t.full === text) return;
+    this.cancelTypingFrame();
+    const value = text || '';
+    t.key = key;
+    t.full = value;
+    t.shown = this.canType() ? 0 : value.length;
+    t.done = !this.canType() || !value;
+    t.nextAt = 0;
+    t.lastShown = -1;
+  }
+
+  isTyping(key) {
+    const t = this.typewriter;
+    return t.key === key && !t.done;
+  }
+
+  visibleTyping(key, text) {
+    const t = this.typewriter;
+    if (t.key !== key || t.full !== text) return text;
+    return t.done ? text : text.slice(0, t.shown);
+  }
+
+  cancelTypingFrame() {
+    const t = this.typewriter;
+    if (!t) return;
+    if (t.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(t.raf);
+    t.raf = 0;
+  }
+
+  resetTyping() {
+    this.cancelTypingFrame();
+    const t = this.typewriter;
+    t.key = null;
+    t.full = '';
+    t.shown = 0;
+    t.done = true;
+    t.nextAt = 0;
+    t.lastShown = -1;
+  }
+
+  /** 每次 render 落盘后对齐 DOM：进入新台词就起播，离开对白画面就收掉计时器。 */
+  syncTyping() {
+    const t = this.typewriter;
+    const el = this.root.querySelector ? this.root.querySelector('.dlg__text') : null;
+    if (!el || !t.key || el.dataset.typingKey !== t.key) {
+      this.resetTyping();
+      return;
+    }
+    if (t.done) {
+      this.cancelTypingFrame();
+      el.textContent = t.full;
+      el.classList.remove('dlg__text--typing');
+      return;
+    }
+    const shown = t.full.slice(0, t.shown);
+    if (t.lastShown !== t.shown || el.textContent !== shown) {
+      el.textContent = shown;
+      t.lastShown = t.shown;
+    }
+    el.classList.add('dlg__text--typing');
+    this.startTypingFrame();
+  }
+
+  startTypingFrame() {
+    const t = this.typewriter;
+    if (!t || t.raf || t.done || typeof requestAnimationFrame !== 'function') return;
+    t.raf = requestAnimationFrame((ts) => this._tickTyping(ts));
+  }
+
+  _tickTyping(ts) {
+    const t = this.typewriter;
+    t.raf = 0;
+    if (t.done || !t.key) return;
+    const el = this.root.querySelector ? this.root.querySelector('.dlg__text') : null;
+    if (!el || el.dataset.typingKey !== t.key) {
+      this.resetTyping();
+      return;
+    }
+    if (!t.nextAt) t.nextAt = ts;
+    let guard = 0;
+    const before = t.shown;
+    while (t.shown < t.full.length && ts >= t.nextAt && guard++ < t.full.length + 1) {
+      const ch = t.full[t.shown];
+      t.shown += 1;
+      t.nextAt += 1000 / TYPE_CPS + (TYPE_PAUSE[ch] || 0);
+    }
+    // 一帧可能补出多个字（如切回标签页）：只在确实吐字时给一声，避免连环爆响。
+    if (t.shown > before) this.playTypeSound(t.full[t.shown - 1]);
+    if (t.shown !== t.lastShown) {
+      el.textContent = t.full.slice(0, t.shown);
+      t.lastShown = t.shown;
+    }
+    if (t.shown >= t.full.length) {
+      this.finishTyping(el);
+      return;
+    }
+    this.startTypingFrame();
+  }
+
+  finishTyping(el = null) {
+    const t = this.typewriter;
+    if (!t.key) return;
+    t.done = true;
+    t.shown = t.full.length;
+    t.nextAt = 0;
+    this.cancelTypingFrame();
+    const target = el || (this.root.querySelector ? this.root.querySelector('.dlg__text') : null);
+    if (target) {
+      target.textContent = t.full;
+      target.classList.remove('dlg__text--typing');
+    }
+    t.lastShown = t.shown;
+    const next = this.root.querySelector ? this.root.querySelector('.dlg__next') : null;
+    if (next) next.textContent = '点击继续';
+  }
+
+  /** 打字音：普通字交替音高，标点落一个低而短的尾音。跟随音效音量与静音设置。 */
+  playTypeSound(ch) {
+    if (!ch || !this.audio || typeof this.audio.sfx !== 'function') return;
+    if (TYPE_PAUSE[ch]) {
+      this.audio.sfx('typePunct');
+      return;
+    }
+    this.typeFlip = !this.typeFlip;
+    this.audio.sfx(this.typeFlip ? 'type' : 'typeAlt');
+  }
+
+  /** 点击正文时调用：还在打字就先显示整句，返回 true 表示这次点击已被消耗。 */
+  completeTyping() {
+    const t = this.typewriter;
+    if (!t.key || t.done) return false;
+    this.finishTyping();
+    // 点掉整句时补一声落定的轻响，免得点击瞬间反而听不到反馈。
+    if (this.audio && typeof this.audio.sfx === 'function') this.audio.sfx('typePunct');
+    return true;
   }
 
   openBuild() {
@@ -309,17 +471,20 @@ export class App {
     if (this.ui.panel === 'build') {
       view.append(buildScreen(game, this));
       patchChildren(this.root, view);
+      this.syncTyping();
       this.audio.sync(game, 'title');
       return;
     }
     if (this.ui.panel === 'rules') {
       view.append(rulesScreen(game, this));
       patchChildren(this.root, view);
+      this.syncTyping();
       return;
     }
     if (this.ui.panel === 'credits') {
       view.append(creditsScreen(game, this));
       patchChildren(this.root, view);
+      this.syncTyping();
       return;
     }
 
@@ -354,6 +519,7 @@ export class App {
     const story = this.root.querySelector('.log--story');
     const atBottom = story ? story.scrollHeight - story.scrollTop - story.clientHeight < 80 : false;
     patchChildren(this.root, view);
+    this.syncTyping();
     const storyNext = this.root.querySelector('.log--story');
     if (storyNext && (atBottom || !story)) storyNext.scrollTop = storyNext.scrollHeight;
   }

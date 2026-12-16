@@ -59,12 +59,6 @@ export function titleScreen(game, app) {
         ),
         h(
           'button',
-          { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openBuild() },
-          h('span', {}, '角 色 设 定'),
-          h('span', { class: 'faint' }, 'TEST BUILD'),
-        ),
-        h(
-          'button',
           { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('rules') },
           h('span', {}, '游 戏 规 则'),
           h('span', { class: 'faint' }, 'HOW TO PLAY'),
@@ -86,6 +80,12 @@ export function titleScreen(game, app) {
           { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('credits') },
           h('span', {}, '关 于 本 作'),
           h('span', { class: 'faint' }, 'ABOUT'),
+        ),
+        h(
+          'button',
+          { class: 'btn btn--block', dataset: { sfx: 'menu' }, onclick: () => app.openPanel('dev') },
+          h('span', {}, '开 发 者 模 式'),
+          h('span', { class: 'faint' }, 'DEV MODE'),
         ),
       ),
       app.ui.titleFlash ? h('div', { class: 'title__flash' }, app.ui.titleFlash) : null,

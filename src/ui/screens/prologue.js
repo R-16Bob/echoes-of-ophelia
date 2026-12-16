@@ -2,7 +2,7 @@
 
 import { h } from '../dom.js';
 import {
-  art, bar, chapter, checkTag, modalPanel, prose, requiresTag,
+  art, bar, chapter, checkResult, checkTag, modalPanel, prose, requiresTag,
 } from '../common.js';
 import { artOf } from '../../data/art.js';
 import { getCast, getFace, faceSrc, NARRATOR } from '../../data/cast.js';
@@ -160,6 +160,16 @@ export function dialogueView(game, app, scene, index, opts = {}) {
   const speaker = line.who && line.who !== NARRATOR ? getCast(line.who) : null;
   const bgKey = line.bg || scene.bg;
   const bgSrc = overlay ? null : (bgKey ? artOf(bgKey) : null);
+  const typingKey = `${scene.id || 'scene'}:${index}`;
+  const hasTyping = Boolean(app && typeof app.prepareTyping === 'function');
+  if (hasTyping) app.prepareTyping(typingKey, line.text);
+  const typing = hasTyping && app.isTyping(typingKey);
+  const shownText = hasTyping ? app.visibleTyping(typingKey, line.text) : line.text;
+  const handleAdvance = () => {
+    // 打字途中第一次点击先把整句显完，第二次才翻到下一句。
+    if (hasTyping && app.completeTyping()) return;
+    onAdvance();
+  };
 
   return h(
     'div',
@@ -192,14 +202,18 @@ export function dialogueView(game, app, scene, index, opts = {}) {
     ),
     h(
       'div',
-      { class: 'dlg__bar', onclick: onAdvance },
+      { class: 'dlg__bar', onclick: handleAdvance },
       speaker ? h('div', { class: `dlg__name dlg__name--${speaker.id}` }, speaker.name) : null,
-      h('div', { class: 'dlg__text' }, line.text),
+      h(
+        'div',
+        { class: `dlg__text ${typing ? 'dlg__text--typing' : ''}`.trim(), dataset: { typingKey } },
+        shownText,
+      ),
       h(
         'div',
         { class: 'dlg__foot' },
         h('span', { class: 'faint' }, `${index + 1} / ${total}`),
-        h('span', { class: 'dlg__next' }, '点击继续'),
+        h('span', { class: 'dlg__next' }, typing ? '点击显示全部' : '点击继续'),
       ),
     ),
   );
@@ -507,7 +521,7 @@ export function prologueEventScreen(game, app) {
   const room = getRoom(pro.eventRoom) || getRoom(pro.room);
   return h(
     'div',
-    { class: 'screen screen--fit' },
+    { class: 'screen screen--fit screen--event' },
     prologueHud(game),
     prologueStage(
       game,
@@ -567,13 +581,54 @@ export function prologueEventScreen(game, app) {
   );
 }
 
+function resultTone(line) {
+  const text = String(line);
+  if (/过度警觉|用掉了|失去|^HP\s*-|^心\s*-/.test(text)) return 'cost';
+  if (/^获得|^线索|^支线任务|^水果糖/.test(text)) return 'reward';
+  if (/^HP\s*\+|^心\s*\+|^硬币|^思念/.test(text)) return 'gain';
+  return 'note';
+}
+
+function resultAmount(line) {
+  const text = String(line).trim();
+  const match = text.match(/^(.*?)\s*([+＋-]\s*\d+.*)$/);
+  if (!match || !match[1].trim()) return null;
+  return { label: match[1].trim(), value: match[2].replace(/\s+/g, '') };
+}
+
+/** 事件结算的「所得与变化」：数字项拆成标签 + 数值，并按收益 / 代价 / 奖励着色。 */
+function resultChanges(lines) {
+  if (!lines || !lines.length) return null;
+  return h(
+    'div',
+    { class: 'result-changes' },
+    h('div', { class: 'result-changes__head' }, h('b', {}, '所得与变化'), h('small', {}, 'CHANGES')),
+    h(
+      'div',
+      { class: 'result-changes__list' },
+      lines.map((line) => {
+        const tone = resultTone(line);
+        const amount = resultAmount(line);
+        return h(
+          'span',
+          { class: `delta delta--rich delta--${tone}` },
+          amount
+            ? [h('span', { class: 'delta__label' }, amount.label), h('b', { class: 'delta__value' }, amount.value)]
+            : String(line),
+        );
+      }),
+    ),
+  );
+}
+
 export function prologueOutcomeScreen(game, app) {
   const pro = game.state.pro;
   const outcome = pro.outcome;
   if (!outcome) return prologueMapScreen(game, app);
+  const showRolls = !game.settings || game.settings.showRolls !== false;
   return h(
     'div',
-    { class: 'screen screen--fit' },
+    { class: 'screen screen--fit screen--event screen--result' },
     prologueHud(game),
     prologueStage(
       game,
@@ -584,27 +639,18 @@ export function prologueOutcomeScreen(game, app) {
         chapter('R E S U L T   ·   西 馆'),
         h(
           'div',
-          { class: 'panel scene-panel' },
+          { class: `panel scene-panel result-panel ${outcome.ok ? 'result-panel--ok' : 'result-panel--fail'}` },
           h(
             'div',
             { class: 'scene-head' },
             h('div', { class: 'scene-title' }, h('small', {}, outcome.ok ? 'CONTINUE' : 'SETBACK'), outcome.title),
           ),
-          outcome.check
-            ? h(
-                'div',
-                { class: `check-result ${outcome.ok ? 'check-result--ok' : 'check-result--fail'}` },
-                `${ATTR_NAME[outcome.check.attrKey] || '属性'}检定 1d12 = ${outcome.check.die} / 需要 ≤ ${outcome.check.target}`,
-                h('b', {}, outcome.ok ? '成功' : '失败'),
-              )
-            : null,
-          prose([outcome.text]),
-          outcome.lines.length
-            ? h('div', { class: 'delta-list' }, outcome.lines.map((line) => h('span', { class: 'delta' }, line)))
-            : null,
+          outcome.check ? checkResult(outcome.check, outcome.ok, { showRolls }) : null,
+          prose([outcome.text], 'result-text'),
+          resultChanges(outcome.lines),
           h(
             'div',
-            { class: 'rest-row' },
+            { class: 'rest-row result-actions' },
             h(
               'button',
               {

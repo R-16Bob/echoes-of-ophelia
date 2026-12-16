@@ -6,6 +6,7 @@
 - 不需要改任何代码。
 - 想用别的文件名或别的目录，在 `src/data/audio.js` 的 `SFX_EVENTS` 里给该条加 `src: 'assets/audio/se/你的文件.mp3'`。
 - 音量、并发数、优先级也在 `SFX_EVENTS` 里调：`volume` / `maxConcurrent` / `priority`。
+- `synthOnly: true` 的事件（如打字机三个音）默认直接合成、不探测文件，避免控制台 404；要替换成录音时给该条加 `src: 'assets/audio/se/你的文件.mp3'`。
 
 ## 当前映射（v0.9）
 
@@ -27,6 +28,9 @@
 | `coin` | `maou_se_onepoint07.mp3` | 获得硬币 / 购买 |
 | `clue` | `maou_se_onepoint02.mp3` | 获得线索 |
 | `door` | `maou_se_sound23.mp3` | 推开校门 / 进入新区域 |
+| `type` | 合成音 | 对白打字机 · 普通单字（偶数拍） |
+| `typeAlt` | 合成音 | 对白打字机 · 普通单字（变调拍） |
+| `typePunct` | 合成音 | 对白打字机 · 标点落音 |
 
 ## 按钮音效策略
 
