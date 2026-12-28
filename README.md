@@ -31,13 +31,14 @@ node server.mjs --port 5000
 npm run editor        # 启动并打开 http://127.0.0.1:4173/editor.html
 ```
 
-改事件、道具、残响、专长、房间、剧情节点、剧情场景、剧情角色都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。
+改事件、道具、残响、专长、房间、剧情节点、剧情场景、剧情角色都不用再手写 JSON：左边选数据，中间填表单，右边实时预览并校验，Ctrl+S 保存后刷新游戏即可。剧情场景可以在表单里启用「结尾选项（分支）」，自定义提示语与任意多个选项；预览里可以直接点选项试走分支。
 数据规则见 [src/data/README.md](src/data/README.md)。敌人的 `cues`（战斗内演出的触发点）仍在 `src/data/prologue/enemies.js` 里手写。
 
 ### 剧情与表情
 
 - 角色表：`src/data/cast.js`；表情图：`assets/images/faces/<角色id>/<表情名>.png`（规格与提示词见该目录的 `README.md`）。
 - 新增或重新生成表情后跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填回 `cast.js`，同一角色的头大小和高度才会一致。
+- 剧情分支：场景可以写 `choice: { prompt, options: [{ text, hint?, goto }] }`；台词播完停在选项上，玩家选一个后按 `goto` 进入另一个场景或固定去处（开局 `a0_gate` 的选项分到 `a0_path` / `a0_ask`）。
 - 战斗内演出：在敌人数据的 `cues` 里把 `break` / `phase2` / `regather` / `execute` 接到剧情小场景。
 
 ### 自动试玩 / 冒烟测试

@@ -2,7 +2,7 @@
 // 这里不认识任何具体数据，只认识字段类型；加字段、加效果都只要改 schema.js。
 
 import {
-  REFS, EFFECT_FIELDS, MOD_FIELDS, REQUIRES_KINDS, NARRATOR_ID,
+  REFS, EFFECT_FIELDS, MOD_FIELDS, REQUIRES_KINDS, NARRATOR_ID, NEXT_TARGET_LABELS,
 } from './schema.js';
 import { SKILLS } from '../data/skills.js';
 import { AUDIO_EVENTS } from '../data/audio.js';
@@ -48,6 +48,7 @@ function refName(view, ref, id) {
     case 'cast': return view.cast[id]?.name;
     case 'speaker': return id === NARRATOR_ID ? '旁白' : view.cast[id]?.name;
     case 'scene': return view.prologue.script[id]?.title;
+    case 'nextTarget': return NEXT_TARGET_LABELS[id] || view.prologue.script[id]?.title;
     case 'bgm': return AUDIO_EVENTS[id]?.label;
     default: return null;
   }

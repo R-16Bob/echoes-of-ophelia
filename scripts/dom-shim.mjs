@@ -81,7 +81,12 @@ class DomElement extends DomNode {
     this.tagName = String(tag).toUpperCase();
     this.className = '';
     this.dataset = {};
-    this.style = {};
+    // 和浏览器一样支持 style.setProperty / getPropertyValue（对话立绘的裁剪参数靠它）。
+    this.style = {
+      setProperty(name, value) { this[name] = String(value); },
+      getPropertyValue(name) { return this[name] || ''; },
+      removeProperty(name) { delete this[name]; },
+    };
     this._text = '';
     this._html = null;
   }

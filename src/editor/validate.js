@@ -273,15 +273,33 @@ function crossChecks(data, view, issues) {
 
   for (const [id, scene] of Object.entries(scenes)) {
     const isCue = id.startsWith('cue_');
+    const options = scene.choice && Array.isArray(scene.choice.options) ? scene.choice.options : [];
+    const hasChoice = options.length > 0;
     if (isCue) {
       if (scene.next) add('warn', 'scenes', id, '播完去哪里', '战斗内演出播完直接回战斗，不需要 next');
+      if (scene.choice) add('error', 'scenes', id, '结尾选项（分支）', '战斗内演出播完直接回战斗，不能带选项');
       if (!cueScenes.has(id)) add('warn', 'scenes', id, 'id', '没有任何敌人的 cues 指向它，这个场景不会被播放');
-    } else if (!scene.next) {
-      add('error', 'scenes', id, '播完去哪里', '必填');
-    } else if (!NEXT_TARGETS.includes(scene.next) && !scenes[scene.next]) {
-      add('error', 'scenes', id, '播完去哪里', `「${scene.next}」既不是已知去处，也不是场景 id`);
-    } else if (scene.next === id) {
-      add('error', 'scenes', id, '播完去哪里', '自己接自己会原地打转');
+    } else {
+      if (!scene.next && !hasChoice) {
+        add('error', 'scenes', id, '播完去哪里', '必填：没有结尾选项时，要写播完去哪里');
+      }
+      if (scene.next) {
+        if (!NEXT_TARGETS.includes(scene.next) && !scenes[scene.next]) {
+          add('error', 'scenes', id, '播完去哪里', `「${scene.next}」既不是已知去处，也不是场景 id`);
+        } else if (scene.next === id) {
+          add('error', 'scenes', id, '播完去哪里', '自己接自己会原地打转');
+        }
+      }
+      if (hasChoice && scene.next) {
+        add('warn', 'scenes', id, '播完去哪里', '有结尾选项时这一项不生效，去向由选项的「跳转到」决定');
+      }
+      options.forEach((option, index) => {
+        if (!option || !option.goto) return; // 必填与去处是否存在由 walkFields 查
+        // 去处的引用完整性由 walkFields 统一报；这里只查「跳回自己」这种语义问题。
+        if (option.goto === id) {
+          add('error', 'scenes', id, `选项 ${index + 1} · 跳转到`, '跳回本场景会原地打转');
+        }
+      });
     }
     const onStage = scene.cast || [];
     (scene.lines || []).forEach((line, index) => {

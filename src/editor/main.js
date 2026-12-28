@@ -18,6 +18,7 @@ const state = {
   frameReady: false,
   pendingPreview: false,
   previewLine: 0,
+  previewChoosing: false,
 };
 
 const dom = {
@@ -162,6 +163,7 @@ function select(kindId, entryKey) {
   state.kindId = kindId;
   state.entryKey = entryKey;
   state.previewLine = 0;
+  state.previewChoosing = false;
   renderTree();
   renderForm();
   pushPreview();
@@ -246,10 +248,18 @@ function renderForm() {
   const ctx = {
     view: state.view,
     changed,
-    // 表单里焦点落在第几条台词上，预览就切到那一句。
+    // 表单里焦点落在第几条台词上，预览就切到那一句；落在选项上，预览直接切到选项界面。
     onListItem: (fieldKey, index) => {
-      if (fieldKey !== 'lines' || state.previewLine === index) return;
+      if (fieldKey === 'options') {
+        if (state.previewChoosing) return;
+        state.previewChoosing = true;
+        pushPreview();
+        return;
+      }
+      if (fieldKey !== 'lines') return;
+      if (state.previewLine === index && !state.previewChoosing) return;
       state.previewLine = index;
+      state.previewChoosing = false;
       pushPreview();
     },
   };
@@ -282,12 +292,16 @@ function pushPreview() {
   }
   if (kind.preview === 'scene') {
     const lines = Array.isArray(entry.lines) ? entry.lines : [];
+    const hasChoice = Boolean(entry.choice && Array.isArray(entry.choice.options) && entry.choice.options.length);
     frame.postMessage({
       kind: 'editor-preview',
       type: 'scene',
       id: state.entryKey,
       entry,
       line: Math.min(state.previewLine, Math.max(0, lines.length - 1)),
+      choosing: Boolean(state.previewChoosing && hasChoice),
+      // 整份剧本都带过去：预览里点选项可以直接跳到分支场景。
+      scenes: state.view.prologue.script,
       cast: state.view.cast,
     }, '*');
     return;

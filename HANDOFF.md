@@ -92,7 +92,7 @@ main.js
 | `src/editor/schema.js` | 字段类型、效果、修正、引用表——编辑器表单与校验的唯一事实来源 |
 | `src/editor/validate.js` | 必填 / 取值 / 引用完整性 + 跨表规则 |
 | `src/editor/main.js` `form.js` `preview*.js` | 编辑器界面、schema 驱动表单、iframe 预览 |
-| `src/data/prologue/script.json` | 剧情脚本（`.js` 只是薄封装）：A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast` / `next`，台词行 `who` 是角色 id、`face` 是表情名 |
+| `src/data/prologue/script.json` | 剧情脚本（`.js` 只是薄封装）：A0/A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast` / `next` / `choice`（结尾分支选项），台词行 `who` 是角色 id、`face` 是表情名 |
 | `src/data/cast.json` | 剧情角色表（`.js` 只是薄封装）：`CAST`（名字、站位、表情目录、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.png` |
 | `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
 | `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
@@ -236,6 +236,14 @@ a1_gate: {
     { who: 'alice', face: 'surprised', text: '爱丽丝第一人称。' },
     { who: 'ophelia', face: 'smile', text: '奥菲莉亚第一人称。' },
   ],
+  // 可选：结尾选项。台词播完停在选项上，玩家选一个后按 goto 跳转（另一个场景 id 或固定去处）。
+  choice: {
+    prompt: '……',
+    options: [
+      { text: '第一项', goto: 'a0_ask' },
+      { text: '第二项', goto: 'map', hint: '可选的副标题' },
+    ],
+  },
 }
 ```
 
@@ -243,8 +251,9 @@ a1_gate: {
 - **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.json`。**
 - **版式 C**：表情半身像坐在对话框上沿，说话者高亮（`.is-speaking`），不说话的淡出；某一行没写 `face` 就沿用该角色上一句的表情。
 - 背景三选一：场景的 `bg` → 压暗的现有场景图 → 纯氛围色兜底。
-- 推进：点击文本框 / Enter；右上「跳过」直接跳到结尾。
-- 渲染只有一份 `dialogueView()`，两个宿主：整屏 `prologueDialogueScreen()`、战斗叠层 `combatCueOverlay()`。
+- **结尾选项（v0.17.1）**：`choice: { prompt?, options: [{ text, hint?, goto }] }` 写在场景上，不是台词行。台词播完 `finishScene()` 把 `p.scene.choosing = true` 并停住，界面换成选项面板（角色全部淡出、隐藏「跳过」）；玩家点选项走 `chooseOption(index)` → `enterTarget(goto)`，与 `next` 共用出口。`skipDialogue()` / 播完最后一句都只会停在选项上，不替玩家选；`chooseOption` 只在 `choosing` 状态生效。有 `choice` 时 `next` 不生效；`cue_*` 不能带 `choice`。开场现在是 `a0_gate`（侧门），按选项分到 `a0_path` / `a0_ask`。
+- 推进：点击文本框（打字途中第一次点击先显完整句）；右上「跳过」直接翻到结尾，有选项则停在选项上。
+- 渲染只有一份 `dialogueView()`，两个宿主：整屏 `prologueDialogueScreen()`、战斗叠层 `combatCueOverlay()`；选项界面由 `opts.choosing` + `opts.onChoose` 触发。
 - `grantStoryClue(sceneId)` 在进入场景时发固定主线线索（a2/b1/a4/d1）。
 - A1 不再自动发「铁门上的刻痕」；它由随机事件 `gate_bell` 的第二个选项给。
 
@@ -489,6 +498,8 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
 ### 6.15 内容编辑器（v0.15.0）
 
 > v0.17.0 起编辑器也覆盖**剧情场景**与**剧情角色**（`script.json` / `cast.json`）：台词行可增删排序，说话者 / 表情 / 背景都是下拉，表情下拉带缩略图，右侧用游戏自己的 `dialogueView` 实时预览，焦点落在哪一句预览就切到哪一句。敌人的 `cues` 仍在 `enemies.js` 里手写，编辑器只校验它指向的场景存在。
+>
+> v0.17.1 起剧情场景表单多了可选的**「结尾选项（分支）」**：启用后填提示语与选项列表（选项文字 / 副标题 / 跳转到，至少 2 个）；「跳转到」是下拉，列出所有场景与固定去处。焦点落在选项上时预览直接切到选项界面，点选项会跳到分支场景继续预览（可一键返回正在编辑的场景），跳到地图 / 商店等固定去处时显示提示卡。校验：非 cue 场景必须至少有 `next` 或 `choice`；有 `choice` 时 `next` 给出提示；`goto` 不能跳回本场景；`cue_*` 不能带选项。
 
 - 数据从 `.js` 搬成 `.json`，用 `import data from './x.json' with { type: 'json' }` 同步导入（Chrome 123+ / Node 22），游戏逻辑一行没改。
 - `npm run editor` 打开编辑器：左树、中表单、右预览 + 校验，Ctrl+S 保存。保存走 `POST /api/save`，只接受本机、`src/data` 下的 `.json`，且内容必须能解析成 JSON。

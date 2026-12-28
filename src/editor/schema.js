@@ -21,8 +21,19 @@ export const DIFF_OPTIONS = Object.values(DIFFICULTY).map((d) => ({ value: d.key
 /** 旁白的说话者 id（cast.js 的 NARRATOR）。 */
 export const NARRATOR_ID = 'n';
 
-/** 剧本播完之后可以去的固定去处（见 game/prologue.js 的 finishScene）。 */
+/** 剧本播完之后可以去的固定去处（见 game/prologue.js 的 enterTarget）。 */
 export const NEXT_TARGETS = ['map', 'shop', 'battleCat', 'battleDoll', 'battleFirst', 'battlePhantom', 'ending'];
+
+/** 固定去处在编辑器下拉里的显示名。 */
+export const NEXT_TARGET_LABELS = {
+  map: '探索地图',
+  shop: '保健室商店',
+  battleCat: '战斗 · 懒散的黑猫',
+  battleDoll: '战斗 · 手工社的人偶',
+  battleFirst: '战斗 · 最初之作',
+  battlePhantom: '战斗 · 奥菲莉亚的幻影',
+  ending: '结局',
+};
 
 
 // ── 引用来源 ──────────────────────────────────────────
@@ -379,6 +390,32 @@ const LINE_FIELDS = [
   { key: 'text', label: '台词', type: 'longtext', required: true },
 ];
 
+const STORY_OPTION_FIELDS = [
+  { key: 'text', label: '选项文字', type: 'text', required: true, hint: '玩家看到的选项内容' },
+  { key: 'hint', label: '副标题', type: 'text', hint: '可选的补充说明，显示在选项文字下面' },
+  {
+    key: 'goto',
+    label: '跳转到',
+    type: 'ref',
+    ref: 'nextTarget',
+    required: true,
+    hint: '另一个场景 id，或 map / shop / battleCat / battleDoll / battleFirst / battlePhantom / ending',
+  },
+];
+
+const STORY_CHOICE_FIELDS = [
+  { key: 'prompt', label: '提示语', type: 'longtext', hint: '显示在选项上方，例如「……」；不填就只显示选项' },
+  {
+    key: 'options',
+    label: '选项',
+    type: 'list',
+    of: STORY_OPTION_FIELDS,
+    required: true,
+    min: 2,
+    hint: '至少两个；玩家选一个后按「跳转到」继续',
+  },
+];
+
 const SCENE_FIELDS = [
   { key: 'id', label: 'id', type: 'id', required: true, hint: 'cue_ 开头的是战斗内演出' },
   { key: 'title', label: '章节条', type: 'text', required: true },
@@ -399,7 +436,15 @@ const SCENE_FIELDS = [
     ref: 'nextTarget',
     free: true,
     optional: true,
-    hint: 'map / shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 另一个场景 id；战斗内演出不填',
+    hint: 'map / shop / battleCat / battleDoll / battleFirst / battlePhantom / ending / 另一个场景 id；有结尾选项或战斗内演出时不用填',
+  },
+  {
+    key: 'choice',
+    label: '结尾选项（分支）',
+    type: 'object',
+    optional: true,
+    hint: '台词播完停在选项上，玩家选一个后按选项的「跳转到」继续；这时「播完去哪里」不生效',
+    fields: STORY_CHOICE_FIELDS,
   },
   { key: 'lines', label: '台词', type: 'list', of: LINE_FIELDS, required: true, min: 1 },
 ];

@@ -1,4 +1,69 @@
 {
+  "a0_gate": {
+    "id": "a0_gate",
+    "bgm": "prologueWarm",
+    "title": "A0 · 侧门",
+    "bg": "gate",
+    "cast": ["alice", "ophelia"],
+    "lines": [
+      { "who": "n", "text": "蝉鸣。山风。你在侧门前回过神来——不记得自己走了多久。" },
+      { "who": "n", "text": "门缝的另一边，站着一个梦里的女孩子。" },
+      { "who": "ophelia", "face": "smile", "text": "爱丽丝——！" },
+      { "who": "ophelia", "face": "smile", "text": "终于来了。我都以为你要放我鸽子了。" },
+      { "who": "alice", "face": "surprised", "text": "你……认识我？" },
+      { "who": "ophelia", "face": "neutral", "text": "嗯？约都约好了，装什么傻呀。" }
+    ],
+    "choice": {
+      "prompt": "女孩在等着你的回应。",
+      "options": [
+        { "text": "「约好了……吗。」（身体先点了头）", "goto": "a0_path" },
+        { "text": "「这里，是哪里？」", "goto": "a0_ask" }
+      ]
+    }
+  },
+  "a0_ask": {
+    "id": "a0_ask",
+    "bgm": "prologueWarm",
+    "title": "A0 · 侧门",
+    "bg": "gate",
+    "cast": ["alice", "ophelia"],
+    "next": "a0_path",
+    "lines": [
+      { "who": "n", "text": "她歪了歪头。笑容没变，绿眼睛却像隔了一层水。" },
+      { "who": "ophelia", "face": "serious", "text": "你约我来玩，却问这种问题？" },
+      { "who": "ophelia", "face": "smile", "text": "不许装傻哦。今天可是很重要的日子。" },
+      { "who": "n", "text": "指尖轻轻点了点你的额头。" },
+      { "who": "alice", "face": "neutral", "text": "（……今天是，什么日子。想不起来。但我点了头。）" },
+      { "who": "n", "text": "铁锈爬满栅栏。她先退开半步，把那道锈死的缝隙让了出来。" },
+      { "who": "ophelia", "face": "smile", "text": "欢迎来到圣艾格尼丝。" }
+    ]
+  },
+  "a0_path": {
+    "id": "a0_path",
+    "bgm": "prologueWarm",
+    "title": "A0 · 通学路",
+    "bg": "gate",
+    "cast": ["alice", "ophelia"],
+    "lines": [
+      { "who": "n", "text": "车道裂开，杂草齐膝，白花一路开到看不见的尽头。" },
+      { "who": "n", "text": "风里有百合香。远处，好像有合唱。" },
+      { "who": "n", "text": "一瞬——干净的柏油路、晾在窗边的队服、抱着乐谱说笑的身影。然后，杂草归位。" },
+      { "who": "alice", "face": "surprised", "text": "刚才，那边……有人……" },
+      { "who": "ophelia", "face": "neutral", "text": "嗯？" },
+      { "who": "n", "text": "她顺着看过去。只有齐膝的草，在无风处轻轻伏下去。" },
+      { "who": "alice", "face": "surprised", "text": "……没什么。" },
+      { "who": "ophelia", "face": "smile", "text": "走吧。今天的约会，从贵宾接待开始。" },
+      { "who": "ophelia", "face": "smile", "text": "这座学校的事——没有人比我更清楚。" },
+      { "who": "n", "text": "她朝你伸出手。掌心向上，很暖。" }
+    ],
+    "choice": {
+      "prompt": "女孩在等着你的回应。",
+      "options": [
+        { "text": "握住她的手", "goto": "map" },
+        { "text": "犹豫了一下，还是握住", "goto": "map" }
+      ]
+    }
+  },
   "a1_gate": {
     "id": "a1_gate",
     "bgm": "prologueWarm",

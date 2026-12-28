@@ -6,7 +6,7 @@ import {
 } from '../common.js';
 import { artOf } from '../../data/art.js';
 import { getCast, getFace, faceSrc, NARRATOR } from '../../data/cast.js';
-import { getScene } from '../../data/prologue/script.js';
+import { getScene, sceneChoice } from '../../data/prologue/script.js';
 import { ATTRS, ATTR_NAME } from '../../game/stats.js';
 import { getPrologueCard } from '../../data/prologue/cards.js';
 import { PROLOGUE_TASKS, TASK_LABELS, SHOP_INTRO_SOLO } from '../../data/prologue/meta.js';
@@ -138,33 +138,77 @@ export function faceBox(cast, faceName) {
   return box;
 }
 
+/** 结尾选项面板：提示语 + 选项按钮（编号 / 文字 / 可选副标题）。 */
+function choiceBar(choice, total, onChoose) {
+  return h(
+    'div',
+    { class: 'dlg__bar dlg__bar--choice' },
+    choice.prompt ? h('div', { class: 'dlg__prompt' }, choice.prompt) : null,
+    h(
+      'div',
+      { class: 'dlg__options' },
+      choice.options.map((option, index) =>
+        h(
+          'button',
+          {
+            class: 'dlg__option',
+            dataset: { sfx: 'menu' },
+            onclick: () => {
+              if (onChoose) onChoose(index);
+            },
+          },
+          h('span', { class: 'dlg__option-idx' }, String(index + 1).padStart(2, '0')),
+          h(
+            'span',
+            { class: 'dlg__option-body' },
+            h('span', { class: 'dlg__option-label' }, option.text),
+            option.hint ? h('span', { class: 'dlg__option-hint' }, option.hint) : null,
+          ),
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'dlg__foot' },
+      h('span', { class: 'faint' }, `${total} / ${total}`),
+      h('span', { class: 'dlg__next' }, '选择后继续'),
+    ),
+  );
+}
+
 /**
  * 剧情演出的画面。普通剧情与战斗内演出共用这一份，只是宿主不同：
  * 整屏（screen）或盖在战斗界面上的叠层（overlay）。
  * 版式：表情半身像浮在对话框上方，说话的人亮，其余淡出；不在 cast 里的角色不渲染。
+ * 结尾有选项（opts.choosing）时，对话框换成选项面板，角色全部淡出等玩家选。
  */
 export function dialogueView(game, app, scene, index, opts = {}) {
   const {
     overlay = false,
+    choosing = false,
     onAdvance = () => {},
+    onChoose = null,
     onSkip = null,
     chapterText = 'P R O L O G U E   ·   西 馆 的 午 后',
   } = opts;
   const line = scene.lines[index];
   if (!line) return h('div', { class: 'screen' });
   const total = scene.lines.length;
+  const choice = choosing ? sceneChoice(scene) : null;
+  const atChoice = Boolean(choice);
   const cast = (scene.cast && scene.cast.length ? scene.cast : partyCast(game))
     .map((id) => getCast(id))
     .filter(Boolean)
     .sort((a, b) => (a.side === 'right' ? 1 : 0) - (b.side === 'right' ? 1 : 0));
-  const speaker = line.who && line.who !== NARRATOR ? getCast(line.who) : null;
+  // 选项界面不指定说话者：所有角色淡出，把注意力留给选项。
+  const speaker = !atChoice && line.who && line.who !== NARRATOR ? getCast(line.who) : null;
   const bgKey = line.bg || scene.bg;
   const bgSrc = overlay ? null : (bgKey ? artOf(bgKey) : null);
   const typingKey = `${scene.id || 'scene'}:${index}`;
   const hasTyping = Boolean(app && typeof app.prepareTyping === 'function');
-  if (hasTyping) app.prepareTyping(typingKey, line.text);
-  const typing = hasTyping && app.isTyping(typingKey);
-  const shownText = hasTyping ? app.visibleTyping(typingKey, line.text) : line.text;
+  if (hasTyping && !atChoice) app.prepareTyping(typingKey, line.text);
+  const typing = !atChoice && hasTyping && app.isTyping(typingKey);
+  const shownText = atChoice ? '' : hasTyping ? app.visibleTyping(typingKey, line.text) : line.text;
   const handleAdvance = () => {
     // 打字途中第一次点击先把整句显完，第二次才翻到下一句。
     if (hasTyping && app.completeTyping()) return;
@@ -173,13 +217,13 @@ export function dialogueView(game, app, scene, index, opts = {}) {
 
   return h(
     'div',
-    { class: overlay ? 'dlg dlg--overlay' : 'screen dlg' },
+    { class: `${overlay ? 'dlg dlg--overlay' : 'screen dlg'}${atChoice ? ' dlg--choice' : ''}` },
     h('div', { class: 'dlg__bg' }, bgSrc ? h('img', { class: 'dlg__bg-img', src: bgSrc, alt: '' }) : null),
     h(
       'div',
       { class: 'dlg__top' },
       h('div', { class: 'dlg__chapter' }, chapter(scene.title || chapterText)),
-      onSkip
+      onSkip && !atChoice
         ? h(
             'div',
             { class: 'dlg__tools' },
@@ -200,22 +244,24 @@ export function dialogueView(game, app, scene, index, opts = {}) {
         );
       }),
     ),
-    h(
-      'div',
-      { class: 'dlg__bar', onclick: handleAdvance },
-      speaker ? h('div', { class: `dlg__name dlg__name--${speaker.id}` }, speaker.name) : null,
-      h(
-        'div',
-        { class: `dlg__text ${typing ? 'dlg__text--typing' : ''}`.trim(), dataset: { typingKey } },
-        shownText,
-      ),
-      h(
-        'div',
-        { class: 'dlg__foot' },
-        h('span', { class: 'faint' }, `${index + 1} / ${total}`),
-        h('span', { class: 'dlg__next' }, typing ? '点击显示全部' : '点击继续'),
-      ),
-    ),
+    atChoice
+      ? choiceBar(choice, total, onChoose)
+      : h(
+          'div',
+          { class: 'dlg__bar', onclick: handleAdvance },
+          speaker ? h('div', { class: `dlg__name dlg__name--${speaker.id}` }, speaker.name) : null,
+          h(
+            'div',
+            { class: `dlg__text ${typing ? 'dlg__text--typing' : ''}`.trim(), dataset: { typingKey } },
+            shownText,
+          ),
+          h(
+            'div',
+            { class: 'dlg__foot' },
+            h('span', { class: 'faint' }, `${index + 1} / ${total}`),
+            h('span', { class: 'dlg__next' }, typing ? '点击显示全部' : '点击继续'),
+          ),
+        ),
   );
 }
 
@@ -224,7 +270,9 @@ export function prologueDialogueScreen(game, app) {
   const scene = pro && pro.scene ? game.prologue.scene() : null;
   if (!scene) return h('div', { class: 'screen' });
   return dialogueView(game, app, scene, pro.scene.index, {
+    choosing: Boolean(pro.scene.choosing),
     onAdvance: () => game.prologue.advanceDialogue(),
+    onChoose: (index) => game.prologue.chooseOption(index),
     onSkip: () => game.prologue.skipDialogue(),
   });
 }

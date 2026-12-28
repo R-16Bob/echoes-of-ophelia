@@ -81,8 +81,16 @@
 | `bg` | 背景图（`art.js` 里的 key）；不填就压暗现有场景图，再没有就用氛围色 |
 | `bgm` | 背景音乐事件（`audio.js`） |
 | `cast` | 出场角色（`cast.json` 里的 id）。**不在 `cast` 里的角色不会出现在画面上**——独白就只写一个人 |
-| `next` | 播完去哪里：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 另一个场景 id |
+| `next` | 播完去哪里：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 另一个场景 id。有 `choice` 时可不填 |
 | `lines` | 台词行：`who`（角色 id，`n` 是旁白）、`face`（表情名，不填就沿用这个角色上一句的）、`text` |
+| `choice` | 结尾选项（可选）：`prompt` 是选项上方的提示语，`options` 是 `{ text, hint?, goto }` 数组。台词播完停在选项上，玩家选一个后按 `goto` 跳转 |
+
+**选项（分支）**：
+
+- `choice.options` 至少两个；每个选项的 `goto` 和 `next` 一样，可以是另一个场景 id，也可以是 `map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending`。
+- 有 `choice` 的场景以选项为准：`next` 不生效（同时写会被编辑器提示）；`goto` 不能跳回本场景。
+- 点击「跳过」或播完最后一句只会把剧情停在选项上，不会替玩家做选择；选完后控制器走和 `next` 相同的出口（`enterTarget()`）。
+- 战斗内演出（`cue_*`）播完直接回战斗，不能带 `choice`。
 
 - 说话者必须在 `cast` 里，否则画面上不显示也不高亮（编辑器会提示）。
 - id 以 `cue_` 开头的是**战斗内演出**：由 `prologue/enemies.js` 里敌人数据的 `cues` 触发，播完回到战斗，**不要写 `next`**。

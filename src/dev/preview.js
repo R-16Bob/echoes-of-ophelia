@@ -236,14 +236,24 @@ function previewPrologue(app, view, params) {
     if (sceneId) pro.playScene(sceneId);
     const line = Number(params.get('line') || 0);
     if (line > 0) {
-      const pro = game.prologue;
       pro.p.scene.index = Math.min(line, pro.sceneLength(pro.p.scene.id) - 1);
+      game.emit();
+    }
+    // ?choice=1：直接停在当前场景的结尾选项界面
+    if (params.get('choice') === '1' && pro.p.scene) {
+      pro.skipDialogue();
       game.emit();
     }
     return;
   }
 
-  pro.skipDialogue();
+  // 离开开场演出（遇到选项选第一项），后面各预览直接摆到目标界面。
+  let guard = 0;
+  while (pro.p.scene && guard < 20) {
+    guard += 1;
+    if (pro.p.scene.choosing) pro.chooseOption(0);
+    else pro.skipDialogue();
+  }
   const p = game.state.pro;
 
   switch (view) {

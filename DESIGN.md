@@ -418,12 +418,12 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 
 阶段推进：
 
-1. `a1_gate` 对话 → 地图；
+1. `a0_gate` 对话 → 结尾选项分到 `a0_path`（直接握住她的手）或 `a0_ask`（问这里是哪里，再按 `next` 接回 `a0_path`）→ `a0_path` 结尾选项 → 地图；
 2. 探索事件累计到 **10%** 触发黑猫教学战，**20%** 触发手工社门口剧情，**25%** 进入保健室（安全屋 + 贩卖机，拿到球棒）；
 3. **32%** 人偶战，**50%** 「最初之作」剧情战，两人分开，转独自态；
 4. 独自态 **75%** 回忆场景，**100%** 幻影战（必败），进入 ED。
 
-`a3_after` 之后接 `a4_alone`；`finishScene()` 的 `next` 可以是任意场景 id 或 `map`。
+`a3_after` 之后接 `a4_alone`；`finishScene()` 的 `next` 可以是任意场景 id 或 `map`。场景带 `choice: { prompt?, options: [{ text, hint?, goto }] }` 时，台词播完停在选项界面（`p.scene.choosing = true`），不自动走 `next`；玩家选一项后 `chooseOption(index)` 按 `goto` 调 `enterTarget()`，与 `next` 走同一个出口。
 
 ### 9.2 数据表
 

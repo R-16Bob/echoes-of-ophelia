@@ -10,7 +10,7 @@ const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/ca
 const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
-const { prologueHud, prologueCardsScreen } = await import('../src/ui/screens/prologue.js');
+const { prologueHud, prologueCardsScreen, prologueDialogueScreen } = await import('../src/ui/screens/prologue.js');
 const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
 const {
@@ -29,6 +29,16 @@ function ok(name, cond, detail = '') {
 function textOf(node) {
   if (node.constructor.name === 'DomText') return node.textContent;
   return (node.childNodes || []).map(textOf).join(' ');
+}
+
+function skipStory(g, pick = 0) {
+  let guard = 0;
+  while (g.screen === 'pro-dialogue' && guard++ < 30) {
+    const pro = g.prologue;
+    const scene = g.state.pro && g.state.pro.scene;
+    if (scene && scene.choosing) pro.chooseOption(pick);
+    else pro.skipDialogue();
+  }
 }
 
 const game = new Game();
@@ -168,6 +178,7 @@ const { SCENES } = await import('../src/data/prologue/script.js');
 const { CAST, NARRATOR } = await import('../src/data/cast.js');
 const { ART } = await import('../src/data/art.js');
 const badLines = [];
+const FIXED_STORY_TARGETS = ['map', 'shop', 'battleCat', 'battleDoll', 'battleFirst', 'battlePhantom', 'ending'];
 for (const [sid, scene] of Object.entries(SCENES)) {
   if (scene.bg && !ART[scene.bg]) badLines.push(`${sid} 的背景 ${scene.bg}`);
   for (const id of scene.cast || []) if (!CAST[id]) badLines.push(`${sid} 的出场角色 ${id}`);
@@ -175,8 +186,15 @@ for (const [sid, scene] of Object.entries(SCENES)) {
     if (ln.who !== NARRATOR && !CAST[ln.who]) badLines.push(`${sid} 的说话者 ${ln.who}`);
     if (ln.face && CAST[ln.who] && !CAST[ln.who].faces[ln.face]) badLines.push(`${sid} 的表情 ${ln.who}.${ln.face}`);
   }
+  for (const [index, option] of (scene.choice?.options || []).entries()) {
+    if (!option.goto) badLines.push(`${sid} 的选项 ${index + 1} 没有跳转目标`);
+    else if (option.goto === sid) badLines.push(`${sid} 的选项 ${index + 1} 跳回自己`);
+    else if (!SCENES[option.goto] && !FIXED_STORY_TARGETS.includes(option.goto)) {
+      badLines.push(`${sid} 的选项 ${index + 1} 跳转到不存在的 ${option.goto}`);
+    }
+  }
 }
-ok('剧本里的角色 / 表情 / 背景都在表里', badLines.length === 0, badLines.join('；'));
+ok('剧本里的角色 / 表情 / 背景 / 选项去处都在表里', badLines.length === 0, badLines.join('；'));
 ok(
   '每个角色的表情数不超过 8',
   Object.values(CAST).every((c) => Object.keys(c.faces).length <= 8),
@@ -469,9 +487,76 @@ ok('序章以对话开场', pro.mode === 'prologue' && pro.screen === 'pro-dialo
 ok('序章初始空手、心为满值', pro.state.equipment.weapon === 'fists' && pro.state.san === pro.maxSan);
 ok('序章初始没有专长与饰品', pro.state.talents.length === 0 && pro.state.equipment.trinkets.length === 0);
 ok('序章初始携带奥菲莉亚的鼓励', pro.state.cards.some((c) => c.id === 'encouragement'));
-pro.prologue.skipDialogue();
+skipStory(pro);
 ok('序章开场后进入地图', pro.screen === 'pro-map');
 ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0);
+
+// ── 剧情分支选项：停在选项、按选项跳转、跳过不替玩家选 ─────────
+{
+  const branch = new Game();
+  branch.startPrologue();
+  const bp = branch.prologue;
+  const bstate = branch.state.pro;
+  ok('开场从 A0 侧门开始', branch.screen === 'pro-dialogue' && bstate.scene.id === 'a0_gate');
+  const gate = SCENES.a0_gate;
+  while (bstate.scene.index < gate.lines.length - 1) bp.advanceDialogue();
+  ok('最后一句台词还没播完时不显示选项', !bstate.scene.choosing);
+  bp.advanceDialogue();
+  ok('台词播完停在结尾选项上', bstate.scene.choosing === true && branch.screen === 'pro-dialogue');
+  const stuckIndex = bstate.scene.index;
+  bp.advanceDialogue();
+  ok('停在选项上时点文本框不会翻页或跳过', bstate.scene.choosing === true && bstate.scene.index === stuckIndex);
+  ok('停在选项上时选不存在的选项无效', bp.chooseOption(9) === false && bstate.scene.choosing === true);
+  ok(
+    '选择第一个选项进入 a0_path',
+    bp.chooseOption(0) === true && bstate.scene.id === 'a0_path' && bstate.scene.index === 0 && !bstate.scene.choosing,
+  );
+  ok('不在选项状态时 chooseOption 无效', bp.chooseOption(0) === false && bstate.scene.id === 'a0_path');
+
+  const second = new Game();
+  second.startPrologue();
+  const sp = second.prologue;
+  sp.skipDialogue();
+  ok('跳过台词也会停在选项上，不替玩家做选择', second.state.pro.scene.id === 'a0_gate' && second.state.pro.scene.choosing === true);
+  sp.skipDialogue();
+  ok('选项界面上再点跳过没有副作用', second.state.pro.scene.choosing === true && second.state.pro.scene.id === 'a0_gate');
+  sp.chooseOption(1);
+  ok('选择第二个选项进入 a0_ask', second.state.pro.scene.id === 'a0_ask' && second.state.pro.scene.index === 0);
+  sp.skipDialogue();
+  ok('a0_ask 没有选项，播完按 next 进入 a0_path', second.state.pro.scene.id === 'a0_path' && second.state.pro.scene.index === 0);
+  sp.skipDialogue();
+  ok('a0_path 播完同样停在选项上', second.state.pro.scene.choosing === true);
+  sp.chooseOption(1);
+  ok(
+    'a0_path 的选项可以直接去固定去处（地图）',
+    second.screen === 'pro-map' && second.state.pro.phase === 'map' && second.state.pro.scene === null,
+  );
+  ok(
+    '分支选择记进事件日志',
+    second.state.log.some((entry) => entry.kind === 'choice' && entry.text.includes('A0 · 侧门') && entry.text.includes('这里，是哪里')),
+  );
+
+  // 选项界面：用游戏自己的 dialogueView 渲染，点选项按钮就能走分支。
+  const ui = new Game();
+  ui.startPrologue();
+  ui.prologue.skipDialogue();
+  const view = prologueDialogueScreen(ui, {});
+  const viewText = textOf(view);
+  ok(
+    '选项界面渲染出提示语与全部选项',
+    viewText.includes('约好了……吗') && viewText.includes('这里，是哪里') && viewText.includes('选择后继续'),
+  );
+  const optionButtons = [];
+  const walk = (node) => {
+    if (node && typeof node.className === 'string' && node.className.split(/\s+/).includes('dlg__option')) optionButtons.push(node);
+    (node && node.childNodes ? node.childNodes : []).forEach(walk);
+  };
+  walk(view);
+  ok('选项渲染为可点击按钮', optionButtons.length === 2 && typeof optionButtons[0].__on?.click === 'function');
+  optionButtons[1].__on.click();
+  ok('点第二个选项按钮后进入对应分支', ui.state.pro.scene.id === 'a0_ask' && !ui.state.pro.scene.choosing);
+}
+
 ok('序章任务进度可读', pro.prologue.taskProgress('main') === 0);
 // 走廊是枢纽：从房间里出发只能先走回走廊（抽一张走廊卡），站在走廊时推门进别的房间不抽卡。
 ok('从门厅只能走回走廊', pro.prologue.canReach('hall') && !pro.prologue.canReach('council'));
@@ -530,7 +615,7 @@ ok('铃铛项圈提供幸运与免伤', pro.maxSan === 20 && pro.mods().attr.luk
 
 const leanSave = new Game(9091);
 leanSave.startPrologue();
-leanSave.prologue.skipDialogue();
+skipStory(leanSave);
 leanSave.state.cards.push({ id: 'tremor', name: '旧卡名', text: '旧文本', mods: { dmgBonus: 9 } });
 leanSave.state.clues.push({ id: 'm_gate', title: '旧标题', text: '旧正文', task: 'main' });
 leanSave.state.pro.shopStock = [{ id: 'candy', price: 99, label: '旧价格', sold: true }];
@@ -552,7 +637,7 @@ ok('读档按 id 补回商店价格与文案', leanSave.state.pro.shopStock[0].p
 
 const dodgeGame = new Game(6666);
 dodgeGame.startPrologue();
-dodgeGame.prologue.skipDialogue();
+skipStory(dodgeGame);
 dodgeGame.prologue.startBattle('cat');
 const dodgeCombat = dodgeGame.combat;
 dodgeCombat.enemyTurnIndex = 1; // 下一次是哈气（心伤）
@@ -566,7 +651,7 @@ ok('闪避成功免除本回合伤害', dodgeGame.state.san === dodgeSanBefore &
 
 const wardGame = new Game(7777);
 wardGame.startPrologue();
-wardGame.prologue.skipDialogue();
+skipStory(wardGame);
 wardGame.addItem('bell_collar');
 wardGame.equipItem('bell_collar');
 wardGame.prologue.startBattle('cat');
@@ -584,7 +669,7 @@ ok('铃铛项圈只免除第一次伤害', wardGame.state.hp < wardHpBefore && w
 
 const wardMissGame = new Game(7778);
 wardMissGame.startPrologue();
-wardMissGame.prologue.skipDialogue();
+skipStory(wardMissGame);
 wardMissGame.addItem('bell_collar');
 wardMissGame.equipItem('bell_collar');
 wardMissGame.prologue.startBattle('cat');
@@ -610,14 +695,14 @@ ok('猫的专属残响在卡池里', EROSION_CARDS.nightwatch?.name === '共守�
 // 残响池：已持有排除、单人卡、敌人专属优先、伤害分键、处决经验、回合到期
 const dedupeGame = new Game(9210);
 dedupeGame.startPrologue();
-dedupeGame.prologue.skipDialogue();
+skipStory(dedupeGame);
 dedupeGame.state.cards.push({ id: 'nightwatch', kind: 'erosion', name: '共守空室', mods: EROSION_CARDS.nightwatch.mods });
 dedupeGame.prologue.offerCards(true, 'cat');
 ok('残响抽取排除已持有', !dedupeGame.state.pro.cardChoices.includes('nightwatch'), dedupeGame.state.pro.cardChoices.join(','));
 
 const exclusiveGame = new Game(9211);
 exclusiveGame.startPrologue();
-exclusiveGame.prologue.skipDialogue();
+skipStory(exclusiveGame);
 for (const id of Object.keys(EROSION_CARDS)) {
   exclusiveGame.state.cards.push({ id, kind: 'erosion', name: EROSION_CARDS[id].name, mods: EROSION_CARDS[id].mods });
 }
@@ -630,7 +715,7 @@ ok('单人专属卡有标记', AWAKENING_CARDS.warmth?.solo === true && AWAKENIN
 
 const sanCardGame = new Game(9212);
 sanCardGame.startPrologue();
-sanCardGame.prologue.skipDialogue();
+skipStory(sanCardGame);
 sanCardGame.state.cards.push({ id: 'warmth', kind: 'awakening', name: '掌心余烬', mods: AWAKENING_CARDS.warmth.mods, battles: 1 });
 sanCardGame.prologue.startBattle('cat');
 sanCardGame.combat.enemyTurnIndex = 1;
@@ -641,7 +726,7 @@ ok('掌心余烬只减心伤（SAN 攻击被挡下）', sanCardGame.state.san ==
 
 const hpCardGame = new Game(9213);
 hpCardGame.startPrologue();
-hpCardGame.prologue.skipDialogue();
+skipStory(hpCardGame);
 hpCardGame.state.talents.push('thickhide');
 hpCardGame.prologue.startBattle('cat');
 hpCardGame.combat.enemyTurnIndex = 2;
@@ -652,7 +737,7 @@ ok('皮糙肉厚只减 HP 伤害（HP 攻击被挡下）', hpCardGame.state.hp =
 
 const perGame = new Game(9214);
 perGame.startPrologue();
-perGame.prologue.skipDialogue();
+skipStory(perGame);
 perGame.state.attrs.per = 6;
 perGame.state.attrs.knw = 6;
 perGame.state.cards.push({ id: 'vigilance', kind: 'erosion', name: '过度警觉', mods: EROSION_CARDS.vigilance.mods });
@@ -684,7 +769,7 @@ ok(
 
 const perCostGame = new Game(9217);
 perCostGame.startPrologue();
-perCostGame.prologue.skipDialogue();
+skipStory(perCostGame);
 perCostGame.state.cards.push({ id: 'vigilance', kind: 'erosion', name: '过度警觉', mods: EROSION_CARDS.vigilance.mods });
 perCostGame.state.pro.eventId = 'vending';
 perCostGame.state.pro.phase = 'event';
@@ -698,7 +783,7 @@ ok(
 
 const execGame = new Game(9215);
 execGame.startPrologue();
-execGame.prologue.skipDialogue();
+skipStory(execGame);
 execGame.state.talents.push('specimen');
 execGame.prologue.startBattle('cat');
 const execXpBefore = execGame.state.xp;
@@ -707,7 +792,7 @@ ok('标本制作：处决额外 +5 经验', execGame.state.xp === execXpBefore +
 
 const petExecGame = new Game(9218);
 petExecGame.startPrologue();
-petExecGame.prologue.skipDialogue();
+skipStory(petExecGame);
 petExecGame.state.talents.push('specimen');
 petExecGame.prologue.startBattle('cat');
 petExecGame.combat.broken = true;
@@ -718,7 +803,7 @@ ok('黑猫第二次抚摸也吃处决经验', petExecGame.state.xp === petXpBefo
 
 const roundsGame = new Game(9216);
 roundsGame.startPrologue();
-roundsGame.prologue.skipDialogue();
+skipStory(roundsGame);
 roundsGame.state.cards.push({ id: 'intuition', kind: 'awakening', name: '先知微光', mods: AWAKENING_CARDS.intuition.mods, rounds: 3 });
 roundsGame.prologue.startBattle('cat');
 roundsGame.combat.tickCardRounds();
@@ -728,7 +813,7 @@ ok('三回合觉醒到期后离场', !roundsGame.state.cards.some((card) => card
 
 const cardsUiGame = new Game(9219);
 cardsUiGame.startPrologue();
-cardsUiGame.prologue.skipDialogue();
+skipStory(cardsUiGame);
 cardsUiGame.state.pro.cardChoices = ['intuition'];
 const cardsUiText = textOf(prologueCardsScreen(cardsUiGame, {})).replace(/\s+/g, ' ');
 ok('残响卡面按 rounds 标三回合', cardsUiText.includes('觉醒 · 三回合'));
@@ -736,7 +821,7 @@ ok('残响卡面按 rounds 标三回合', cardsUiText.includes('觉醒 · 三回
 // 商店 v2：价格、免费服务、硬币回收与战斗掉落
 const shop = new Game(9101);
 shop.startPrologue();
-shop.prologue.skipDialogue();
+skipStory(shop);
 const batGoods = shop.state.pro.shopStock.find((goods) => goods.id === 'baseball_bat');
 ok(
   '序章商店价格与初始硬币',
@@ -755,7 +840,7 @@ ok(
 
 const svc = new Game(9102);
 svc.startPrologue();
-svc.prologue.skipDialogue();
+skipStory(svc);
 svc.state.hp = 10;
 svc.state.san = 15;
 svc.state.pro.yearning = { red: 0, blue: 0, count: 0 };
@@ -768,7 +853,7 @@ ok('休息每次商店只能一次', svc.prologue.restAtBed() === false && svc.s
 
 const sell = new Game(9103);
 sell.startPrologue();
-sell.prologue.skipDialogue();
+skipStory(sell);
 sell.addItem('candy');
 sell.addItem('bell_collar');
 const sellCoinsBefore = sell.state.coins;
@@ -777,7 +862,7 @@ ok('专属饰品不进入回收池', sell.sellItem('bell_collar') === false && !
 
 const coinCat = new Game(9104);
 coinCat.startPrologue();
-coinCat.prologue.skipDialogue();
+skipStory(coinCat);
 coinCat.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 const coinCatBefore = coinCat.state.coins;
 coinCat.prologue.startBattle('cat');
@@ -787,7 +872,7 @@ ok('黑猫战斗给 2 枚硬币', coinCat.state.coins === coinCatBefore + 2);
 
 const scav = new Game(9105);
 scav.startPrologue();
-scav.prologue.skipDialogue();
+skipStory(scav);
 scav.state.talents.push('scavenger');
 scav.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 const scavBefore = scav.state.coins;
@@ -798,7 +883,7 @@ ok('拾荒者每场战斗额外 1 枚硬币', scav.state.coins === scavBefore + 
 
 const kindhands = new Game(9106);
 kindhands.startPrologue();
-kindhands.prologue.skipDialogue();
+skipStory(kindhands);
 kindhands.state.talents.push('kindhands');
 kindhands.state.hp = 10;
 kindhands.state.san = 15;
@@ -810,7 +895,7 @@ ok('温柔的手只加成 HP，不额外回复心', kindhands.state.hp === 12 &&
 
 const clean = new Game(4321);
 clean.startPrologue();
-clean.prologue.skipDialogue();
+skipStory(clean);
 const prologueCardsBefore = clean.state.cards.length;
 for (let i = 0; i < 4; i += 1) clean.changeSan(-5);
 ok('序章不再触发旧疯狂 / 美德卡', clean.state.cards.length === prologueCardsBefore);
@@ -824,7 +909,7 @@ ok('幻影战失败直接进入序章 ED', clean.screen === 'pro-ending' && clea
 
 const combatSan = new Game(2468);
 combatSan.startPrologue();
-combatSan.prologue.skipDialogue();
+skipStory(combatSan);
 combatSan.prologue.startBattle('cat');
 const redBefore = combatSan.state.pro.yearning.red;
 combatSan.combat.enemyTurnIndex = 1;
@@ -833,7 +918,7 @@ ok('战斗中损失心会积累红色思念', combatSan.state.pro.yearning.red >
 
 const cardFight = new Game(1357);
 cardFight.startPrologue();
-cardFight.prologue.skipDialogue();
+skipStory(cardFight);
 cardFight.prologue.startBattle('cat');
 cardFight.prologue.gainYearning('red', 5);
 cardFight.combat.win();
@@ -844,7 +929,7 @@ ok('抽完残响回到战斗后的剧情', cardFight.screen === 'pro-dialogue' &
 
 const midFight = new Game(8642);
 midFight.startPrologue();
-midFight.prologue.skipDialogue();
+skipStory(midFight);
 midFight.prologue.startBattle('cat');
 midFight.prologue.gainYearning('red', 5);
 midFight.combat.enemyTurnIndex = 1;
@@ -855,7 +940,7 @@ ok('战斗中抽完残响立刻回到同一场战斗', midFight.screen === 'comb
 
 const capSan = new Game(9753);
 capSan.startPrologue();
-capSan.prologue.skipDialogue();
+skipStory(capSan);
 capSan.state.san = 20;
 capSan.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 capSan.prologue.applyEffects({ san: -4 });
@@ -864,7 +949,7 @@ ok('思念点数等于实际心伤害', capSan.state.pro.yearning.red === 3 && c
 
 const blueOk = new Game(1111);
 blueOk.startPrologue();
-blueOk.prologue.skipDialogue();
+skipStory(blueOk);
 blueOk.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueOk.rng.d = () => 1;
 blueOk.prologue.p.eventId = 'gate_bell';
@@ -873,7 +958,7 @@ ok('探索检定成功获得 1 点蓝思念', blueOk.state.pro.yearning.blue ===
 
 const blueFail = new Game(2222);
 blueFail.startPrologue();
-blueFail.prologue.skipDialogue();
+skipStory(blueFail);
 blueFail.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueFail.rng.d = () => 12;
 blueFail.prologue.p.eventId = 'gate_bell';
@@ -882,7 +967,7 @@ ok('检定失败不产生蓝思念', blueFail.state.pro.yearning.blue === 0 && b
 
 const blueClue = new Game(3333);
 blueClue.startPrologue();
-blueClue.prologue.skipDialogue();
+skipStory(blueClue);
 blueClue.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueClue.prologue.p.eventId = 'notice_board';
 blueClue.prologue.choose(0);
@@ -890,7 +975,7 @@ ok('无检定但获得线索也给 1 点蓝思念', blueClue.state.pro.yearning.
 
 const blueCap = new Game(4444);
 blueCap.startPrologue();
-blueCap.prologue.skipDialogue();
+skipStory(blueCap);
 blueCap.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueCap.rng.d = () => 1;
 blueCap.prologue.p.eventId = 'sewing_table';
@@ -899,7 +984,7 @@ ok('成功与线索同时只给 1 点蓝思念', blueCap.state.pro.yearning.blue
 
 const phBreak = new Game(5555);
 phBreak.startPrologue();
-phBreak.prologue.skipDialogue();
+skipStory(phBreak);
 phBreak.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 phBreak.state.san = 20;
 phBreak.prologue.startBattle('phantom');
@@ -915,7 +1000,7 @@ ok('幻影转阶段抽完残响回到同一场战斗', phBreak.screen === 'comba
 // 最初之作崩解：当回合跳过的是它自己，爬行者下一回合才出场
 const fw = new Game(5656);
 fw.startPrologue();
-fw.prologue.skipDialogue();
+skipStory(fw);
 fw.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 fw.prologue.startBattle('firstwork');
 fw.combat.enemyHp = 1;
@@ -942,7 +1027,7 @@ ok(
 
 const fw0 = new Game(5657);
 fw0.startPrologue();
-fw0.prologue.skipDialogue();
+skipStory(fw0);
 fw0.prologue.startBattle('firstwork');
 fw0.combat.enemyHp = 0;
 fw0.combat.checkBreak();
@@ -950,7 +1035,7 @@ ok('最初之作被打空也先走二阶段', fw0.combat.enemy.id === 'firstwork
 
 const fwHit = new Game(5658);
 fwHit.startPrologue();
-fwHit.prologue.skipDialogue();
+skipStory(fwHit);
 fwHit.prologue.startBattle('firstwork');
 fwHit.combat.sureHit = true;
 fwHit.combat.enemyHp = 15;
@@ -1012,14 +1097,14 @@ ok(
 // 序章经验：线索与战斗同一量级
 const xpClue = new Game(8383);
 xpClue.startPrologue();
-xpClue.prologue.skipDialogue();
+skipStory(xpClue);
 const clueXpBefore = xpClue.state.xp;
 xpClue.prologue.addClue({ id: 'xp_check', task: 'main', title: '经验测试', text: '测试线索。' });
 ok('线索给 10 经验', xpClue.state.xp === clueXpBefore + 10);
 
 const xpCat = new Game(8484);
 xpCat.startPrologue();
-xpCat.prologue.skipDialogue();
+skipStory(xpCat);
 xpCat.prologue.startBattle('cat');
 const catXpBefore = xpCat.state.xp;
 xpCat.combat.win();
@@ -1028,7 +1113,7 @@ ok('普通战斗给 10 经验', xpCat.state.xp === catXpBefore + 10);
 
 const xpBoss = new Game(8585);
 xpBoss.startPrologue();
-xpBoss.prologue.skipDialogue();
+skipStory(xpBoss);
 xpBoss.prologue.startBattle('firstwork');
 const bossXpBefore = xpBoss.state.xp;
 xpBoss.combat.win();
@@ -1038,7 +1123,7 @@ ok('最初之作给 20 经验', xpBoss.state.xp === bossXpBefore + 20);
 // 序章 HUD：经验放在心旁边，探索度只留在 map 上
 const hudGame = new Game(8787);
 hudGame.startPrologue();
-hudGame.prologue.skipDialogue();
+skipStory(hudGame);
 hudGame.state.level = 2;
 hudGame.state.xp = 40;
 const hudText = textOf(prologueHud(hudGame)).replace(/\s+/g, ' ').trim();
@@ -1095,7 +1180,7 @@ ok('序章地图显示事件日志', showLog({ screen: 'pro-map', state: {} }) =
 
 const proSave = new Game();
 proSave.startPrologue();
-proSave.prologue.skipDialogue();
+skipStory(proSave);
 proSave.state.hp = 9;
 proSave.state.pro.progress = 33;
 ok('序章可以存档', proSave.saveGame(3) === true);
@@ -1108,7 +1193,7 @@ flow.startPrologue();
 for (let step = 0; step < 200; step += 1) {
   await Promise.resolve();
   if (flow.screen === 'pro-ending') break;
-  if (flow.screen === 'pro-dialogue') flow.prologue.skipDialogue();
+  if (flow.screen === 'pro-dialogue') skipStory(flow);
   else if (flow.screen === 'pro-map') {
     // 跟着流程走：剧情就绪就去触发，否则去推进房间调查；不连通就先回走廊。
     const node = flow.prologue.currentNode();

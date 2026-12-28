@@ -18,7 +18,7 @@ import {
 } from '../data/prologue/events.js';
 import { getRoom } from '../data/prologue/rooms.js';
 import { PROLOGUE_FLOW } from '../data/prologue/flow.js';
-import { getScene } from '../data/prologue/script.js';
+import { getScene, sceneChoice } from '../data/prologue/script.js';
 import {
   PROLOGUE_TASKS, STORY_CLUES, PROLOGUE_SHOP_STOCK, PROLOGUE_START,
   PROLOGUE_MILESTONES,
@@ -101,7 +101,7 @@ export class Prologue {
     game.combat = null;
     game.modals = [];
     game.ending = null;
-    this.playScene('a1_gate');
+    this.playScene('a0_gate');
     game.emit();
   }
 
@@ -167,7 +167,7 @@ export class Prologue {
   playScene(id) {
     const scene = getScene(id);
     if (!scene) return;
-    this.p.scene = { id, index: 0 };
+    this.p.scene = { id, index: 0, choosing: false };
     this.p.phase = 'dialogue';
     this.p.bgm = scene.bgm || 'prologueExplore';
     this.grantStoryClue(id);
@@ -212,6 +212,8 @@ export class Prologue {
   advanceDialogue() {
     const scene = getScene(this.p.scene.id);
     if (!scene) return;
+    // 停在选项上时点文本框不推进：必须从选项里选一个。
+    if (this.p.scene.choosing) return;
     if (this.p.scene.index < scene.lines.length - 1) {
       this.p.scene.index += 1;
       this.game.emit();
@@ -220,17 +222,51 @@ export class Prologue {
     this.finishScene();
   }
 
+  /**
+   * 跳过：直接翻到本场景最后一句。
+   * 有结尾选项的场景会停在选项界面，不会替玩家做选择。
+   */
   skipDialogue() {
     const scene = getScene(this.p.scene.id);
     if (!scene) return;
+    if (this.p.scene.choosing) return;
     this.p.scene.index = scene.lines.length - 1;
     this.finishScene();
   }
 
+  /**
+   * 玩家选了结尾选项里的第 index 项：记日志，然后按选项的 goto 跳转。
+   * 只有停在选项界面时才允许选；选项不存在或不在选择状态时忽略。
+   */
+  chooseOption(index) {
+    const p = this.p;
+    const scene = getScene(p && p.scene ? p.scene.id : null);
+    const choice = sceneChoice(scene);
+    if (!choice || !p.scene.choosing) return false;
+    const option = choice.options[index];
+    if (!option) return false;
+    this.game.logEvent('choice', `「${scene.title || scene.id}」${option.text}`);
+    p.scene = null;
+    this.enterTarget(option.goto);
+    return true;
+  }
+
   finishScene() {
     const scene = getScene(this.p.scene.id);
-    const next = scene ? scene.next : 'map';
+    if (!scene) return;
+    // 结尾有选项：先停在选项上，等玩家自己选，不自动往下走。
+    if (sceneChoice(scene) && !this.p.scene.choosing) {
+      this.p.scene.choosing = true;
+      this.game.emit();
+      return;
+    }
+    const next = scene.next;
     this.p.scene = null;
+    this.enterTarget(next);
+  }
+
+  /** 离开当前场景，去下一个场景或固定去处（地图 / 商店 / 战斗 / 结局）。 */
+  enterTarget(next) {
     switch (next) {
       case 'shop':
         this.openShop();

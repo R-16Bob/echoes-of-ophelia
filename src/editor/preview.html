@@ -21,6 +21,29 @@
     .ed-cast__item .dlg__face { --face-h: 220px; }
     .ed-cast__label { color: #8b9790; font: 12px/1.4 sans-serif; }
     .ed-preview-empty { padding: 24px; color: #8b9790; font: 13px/1.6 sans-serif; }
+    /* 剧情场景预览：跳去分支场景时的返回按钮、固定去处提示卡 */
+    .ed-preview-wrap { position: relative; height: 100%; }
+    .ed-preview-back {
+      position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 5;
+      padding: 5px 12px; border: 1px solid rgba(147, 228, 187, 0.35); border-radius: 999px;
+      background: rgba(8, 11, 16, 0.9); color: #cfd8d3; font: 12px/1.4 sans-serif; cursor: pointer;
+      white-space: nowrap;
+    }
+    .ed-preview-back:hover { border-color: #93e4bb; color: #f2ece0; }
+    .ed-preview-end {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+      height: 100%; padding: 24px; text-align: center; color: #cfd8d3; font: 13px/1.6 sans-serif;
+      background: radial-gradient(ellipse at 50% 30%, #1a242b 0%, #0a0e12 55%, #05070a 100%);
+    }
+    .ed-preview-end__kicker { font-size: 11px; letter-spacing: 0.18em; color: #8b9790; }
+    .ed-preview-end__choice { font-size: 16px; color: #f2ece0; }
+    .ed-preview-end__target { font-size: 14px; color: #93e4bb; }
+    .ed-preview-end__hint { font-size: 12px; color: #8b9790; }
+    .ed-preview-end__btn {
+      margin-top: 6px; padding: 7px 14px; border: 1px solid rgba(147, 228, 187, 0.35); border-radius: 6px;
+      background: transparent; color: #cfd8d3; font: 12px/1.4 sans-serif; cursor: pointer;
+    }
+    .ed-preview-end__btn:hover { border-color: #93e4bb; color: #f2ece0; }
   </style>
 </head>
 <body>
