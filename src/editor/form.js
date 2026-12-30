@@ -358,6 +358,12 @@ function modsControl(field, obj, ctx) {
         el('span', { class: 'ed-effect__label' }, def.label),
         el('div', { class: 'ed-sub ed-sub--grid' }, renderFields(def.fields, mods[key], ctx)),
       );
+    } else if (def.type === 'list') {
+      if (!Array.isArray(mods[key])) mods[key] = [];
+      row.append(
+        el('span', { class: 'ed-effect__label' }, def.label),
+        listControl({ ...def, key }, mods, ctx),
+      );
     } else {
       row.append(el('span', { class: 'ed-effect__label' }, def.label), numberControl({ ...def, key }, mods, ctx));
     }
@@ -376,7 +382,7 @@ function modsControl(field, obj, ctx) {
       const def = MOD_FIELDS.find((f) => f.key === picker.value);
       if (!def) return;
       if (!obj[field.key] || typeof obj[field.key] !== 'object') obj[field.key] = {};
-      obj[field.key][def.key] = def.type === 'object' ? {} : 0;
+      obj[field.key][def.key] = def.type === 'object' ? {} : def.type === 'list' ? [] : 0;
       ctx.changed(true);
     });
     box.append(picker);
@@ -507,7 +513,11 @@ function listControl(field, obj, ctx) {
     class: 'ed-btn',
     onclick: () => {
       if (!Array.isArray(obj[field.key])) obj[field.key] = [];
-      obj[field.key].push(Array.isArray(field.of) ? {} : '');
+      if (Array.isArray(field.of)) {
+        obj[field.key].push(field.defaultItem ? JSON.parse(JSON.stringify(field.defaultItem)) : {});
+      } else {
+        obj[field.key].push('');
+      }
       ctx.changed(true);
     },
   }, `＋ 添加${field.label}`));

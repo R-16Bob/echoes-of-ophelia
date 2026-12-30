@@ -1329,14 +1329,17 @@ export class Game {
     if (!entry || entry.uses <= 0) return;
 
     // 道具数据直接写 heal / san 字段，这里统一结算（含专长加成）。
+    // 正值吃治疗加成；负值按原值扣除，不吃治疗加成。
     let used = false;
     if (def.heal) {
-      const heal = Math.max(0, Math.round(def.heal + this.mods().healBonus));
+      const base = Math.round(def.heal);
+      const heal = base > 0 ? Math.max(0, base + this.mods().healBonus) : base;
       this.changeHp(heal);
       used = true;
     }
     if (def.san) {
-      const san = Math.max(0, Math.round(def.san + this.mods().sanOnHeal));
+      const base = Math.round(def.san);
+      const san = base > 0 ? Math.max(0, base + this.mods().sanOnHeal) : base;
       this.changeSan(san);
       used = true;
     }

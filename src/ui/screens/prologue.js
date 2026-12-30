@@ -717,6 +717,12 @@ export function prologueOutcomeScreen(game, app) {
 
 // ── 残响 ─────────────────────────────────────────────
 
+function cardKindLabel(card) {
+  if (card.kind === 'erosion') return '侵蚀 · 会留下';
+  if (card.permanentDuo) return '觉醒 · 同行';
+  return card.rounds ? '觉醒 · 三回合' : '觉醒 · 下一场战斗';
+}
+
 export function prologueCardsScreen(game, app) {
   const cards = game.prologue.cardChoices();
   return h(
@@ -734,12 +740,70 @@ export function prologueCardsScreen(game, app) {
             dataset: { sfx: 'card' },
             onclick: () => game.prologue.chooseCard(card.id),
           },
-          h('div', { class: 'pcard__kind' }, card.kind === 'erosion' ? '侵蚀 · 会留下' : card.rounds ? '觉醒 · 三回合' : '觉醒 · 下一场战斗'),
+          h('div', { class: 'pcard__kind' }, cardKindLabel(card)),
           h('div', { class: 'pcard__name' }, card.name),
           h('div', { class: 'pcard__en' }, card.en || ''),
           h('div', { class: 'pcard__text' }, card.text),
           h('div', { class: 'pcard__effect' }, card.effectText),
         ),
+      ),
+    ),
+  );
+}
+
+/** 残响获得 / 失去的演出：一张放大的卡 + 标题，确认后继续流程。 */
+export function prologueCardRevealScreen(game, app) {
+  const pro = game.state.pro;
+  const reveal = pro && pro.cardReveal;
+  const card = reveal && getPrologueCard(reveal.cardId);
+  if (!reveal || !card) return h('div', { class: 'screen' });
+  const gain = reveal.mode !== 'lose';
+  const name = card.name || reveal.cardId;
+  return h(
+    'div',
+    { class: `screen card-reveal ${gain ? 'card-reveal--gain' : 'card-reveal--lose'}` },
+    h('div', { class: 'card-reveal__aura', 'aria-hidden': 'true' }),
+    h(
+      'div',
+      { class: 'card-reveal__body' },
+      h(
+        'div',
+        { class: 'card-reveal__head' },
+        chapter(gain ? 'R E S O N A N C E' : 'R E S O N A N C E   ·   L O S T'),
+        h('h2', { class: 'card-reveal__title' }, `${gain ? '获得残响' : '失去残响'} · ${name}`),
+        h(
+          'p',
+          { class: 'card-reveal__lead' },
+          gain ? '回应她的那只手，成了此刻最清晰的东西。' : '她松开了手。那份温度正从掌心退去。',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'card-reveal__stage' },
+        h(
+          'div',
+          { class: `pcard pcard--${card.kind} card-reveal__card${gain ? '' : ' card-reveal__card--lost'}` },
+          h('div', { class: 'pcard__kind' }, cardKindLabel(card)),
+          h('div', { class: 'pcard__name' }, name),
+          h('div', { class: 'pcard__en' }, card.en || ''),
+          h('div', { class: 'pcard__text' }, card.text),
+          h('div', { class: 'pcard__effect' }, card.effectText),
+          gain ? null : h('div', { class: 'card-reveal__stamp' }, '已失去'),
+        ),
+      ),
+      h(
+        'p',
+        { class: 'card-reveal__note' },
+        gain ? `残响「${name}」会一直留在你身上。` : `残响「${name}」从你身上消散了。`,
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn--primary card-reveal__btn',
+          dataset: { sfx: gain ? 'card' : 'hurt' },
+          onclick: () => game.prologue.continueCardReveal(),
+        },
+        gain ? '收下' : '继续',
       ),
     ),
   );

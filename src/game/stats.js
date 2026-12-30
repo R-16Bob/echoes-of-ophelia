@@ -5,6 +5,7 @@ import { getEquip, ITEMS } from '../data/equipment.js';
 import { getTalent } from '../data/talents.js';
 import { getCard } from '../data/cards.js';
 import { getPrologueCard } from '../data/prologue/cards.js';
+import { normalizeCheckEffects } from './checkEffects.js';
 
 function cardDef(state, id) {
   const prologue = state.mode === 'prologue' || Boolean(state.pro);
@@ -30,17 +31,18 @@ const MOD_KEYS = [
   'maxHp', 'maxSan', 'dmgBonus', 'hitBonus', 'dmgTaken', 'checkBonus',
   'healBonus', 'timeBonus', 'xpMult', 'sanOnKill', 'sanOnHeal',
   'sanPerRound', 'sanRegen', 'coinBonus', 'combatCoinBonus', 'firstHitWard',
-  'sanDmgTaken', 'hpDmgTaken', 'perCheckBonus', 'perCheckHpCost', 'xpOnExecute',
+  'sanDmgTaken', 'hpDmgTaken', 'perCheckBonus', 'xpOnExecute',
 ];
 
 export function emptyMods() {
   const mods = Object.fromEntries(MOD_KEYS.map((k) => [k, 0]));
   mods.attr = Object.fromEntries(ATTR_KEYS.map((k) => [k, 0]));
+  mods.checkEffects = [];
   mods.xpMult = 1;
   return mods;
 }
 
-export function addMods(target, source) {
+export function addMods(target, source, sourceLabel = '') {
   if (!source) return target;
   for (const key of MOD_KEYS) {
     if (typeof source[key] === 'number') target[key] += source[key];
@@ -50,6 +52,8 @@ export function addMods(target, source) {
       if (typeof source.attr[key] === 'number') target.attr[key] += source.attr[key];
     }
   }
+  const checkEffects = normalizeCheckEffects(source, sourceLabel);
+  if (checkEffects.length) target.checkEffects.push(...checkEffects);
   return target;
 }
 
@@ -60,22 +64,25 @@ export function collectMods(state) {
 
   if (eq.weapon) {
     const def = getEquip(eq.weapon);
-    if (def) addMods(mods, def.mods);
+    if (def) addMods(mods, def.mods, def.name);
   }
   if (eq.outfit) {
     const def = getEquip(eq.outfit);
-    if (def) addMods(mods, def.mods);
+    if (def) addMods(mods, def.mods, def.name);
   }
   for (const id of eq.trinkets) {
     if (!id) continue;
     const def = getEquip(id);
-    if (def) addMods(mods, def.mods);
+    if (def) addMods(mods, def.mods, def.name);
   }
-  for (const id of state.talents) addMods(mods, getTalent(id).mods);
+  for (const id of state.talents) {
+    const def = getTalent(id);
+    if (def) addMods(mods, def.mods, def.name);
+  }
   for (const entry of state.cards) {
     // 存档只记 id；修正表始终以定义为准。
     const def = cardDef(state, entry.id);
-    if (def) addMods(mods, def.mods);
+    if (def) addMods(mods, def.mods, def.name);
   }
 
   return mods;
@@ -110,9 +117,18 @@ export function getCheckValue(state, key) {
   return getAttr(state, key) + mods.checkBonus + (key === 'per' ? mods.perCheckBonus : 0);
 }
 
-/** 感知检定后的 HP 代价（过度警觉 B 版）。 */
+/** 汇总的检定后 HP/心变化规则（每条带 source）。 */
+export function getCheckEffects(state) {
+  return collectMods(state).checkEffects;
+}
+
+/** 兼容旧接口：感知检定后的 HP 代价（正篇归档代码仍引用，保留旧语义）。 */
 export function getPerCheckHpCost(state) {
-  return collectMods(state).perCheckHpCost || 0;
+  let total = 0;
+  for (const effect of getCheckEffects(state)) {
+    if (effect.attr === 'per' && effect.when === 'always' && effect.hp < 0) total += -effect.hp;
+  }
+  return total;
 }
 
 export function getInventoryEntry(state, itemId) {

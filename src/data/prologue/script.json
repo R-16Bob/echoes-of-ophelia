@@ -210,10 +210,6 @@
       {
         "who": "n",
         "text": "她朝你伸出手。掌心向上，很暖。"
-      },
-      {
-        "who": "n",
-        "text": "女孩在等着你的回应。"
       }
     ],
     "choice": {
@@ -221,65 +217,18 @@
       "options": [
         {
           "text": "握住她的手",
-          "goto": "a1_gate"
+          "goto": "map",
+          "card": "encouragement"
         },
         {
           "text": "犹豫了一下，还是握住",
-          "goto": "a1_gate"
+          "goto": "map",
+          "card": "encouragement"
         }
       ]
     }
   },
-  "a1_gate": {
-    "id": "a1_gate",
-    "bgm": "prologueWarm",
-    "title": "A1 · 校门",
-    "bg": "gate",
-    "cast": [
-      "alice",
-      "ophelia"
-    ],
-    "next": "map",
-    "lines": [
-      {
-        "who": "n",
-        "text": "西馆的铁门只开了一条缝。门轴叫了一声，像有人在你身后把气吸了回去。"
-      },
-      {
-        "who": "ophelia",
-        "face": "serious",
-        "text": "爱丽丝，走前面。"
-      },
-      {
-        "who": "alice",
-        "face": "surprised",
-        "text": "……为什么是我走前面？"
-      },
-      {
-        "who": "ophelia",
-        "face": "smile",
-        "text": "怕的人才该走前面。这样她就不敢从背后吓你了。"
-      },
-      {
-        "who": "n",
-        "text": "奥菲莉亚说这话的时候，正把手伸过来。你握住她。她的手心是暖的。"
-      },
-      {
-        "who": "alice",
-        "face": "surprised",
-        "text": "你别松手。"
-      },
-      {
-        "who": "ophelia",
-        "face": "neutral",
-        "text": "不松。"
-      },
-      {
-        "who": "n",
-        "text": "午后的西馆没有开灯。走廊尽头有一点白，像谁把窗帘忘在了风里。"
-      }
-    ]
-  },
+
   "a2_infirmary": {
     "id": "a2_infirmary",
     "bgm": "prologueWarm",

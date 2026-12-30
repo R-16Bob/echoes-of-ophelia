@@ -300,8 +300,8 @@ function actionPanel(game, combat, app) {
                   h(
                     'div',
                     { class: 'tag-row' },
-                    def.heal ? h('span', { class: 'tag' }, `回复 ${def.heal} HP`) : null,
-                    def.san ? h('span', { class: 'tag' }, `回复 ${def.san} SAN`) : null,
+                    def.heal ? h('span', { class: 'tag' }, def.heal > 0 ? `回复 ${def.heal} HP` : `HP ${def.heal}`) : null,
+                    def.san ? h('span', { class: 'tag' }, def.san > 0 ? `回复 ${def.san} SAN` : `SAN ${def.san}`) : null,
                     h('span', { class: 'tag' }, `剩余 ${entry.uses} 次`),
                   ),
                   h('div', { class: 'tip-note' }, '使用道具不消耗时间。'),

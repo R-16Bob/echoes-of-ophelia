@@ -10,7 +10,7 @@ const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/ca
 const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
-const { prologueHud, prologueCardsScreen, prologueDialogueScreen } = await import('../src/ui/screens/prologue.js');
+const { prologueHud, prologueCardsScreen, prologueCardRevealScreen, prologueDialogueScreen } = await import('../src/ui/screens/prologue.js');
 const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
 const {
@@ -33,7 +33,13 @@ function textOf(node) {
 
 function skipStory(g, pick = 0) {
   let guard = 0;
-  while (g.screen === 'pro-dialogue' && guard++ < 30) {
+  while (guard++ < 60) {
+    // 残响获得 / 失去演出：确认后继续，跳过剧情时当作自动点掉。
+    if (g.screen === 'pro-card-reveal') {
+      g.prologue.continueCardReveal();
+      continue;
+    }
+    if (g.screen !== 'pro-dialogue') break;
     const pro = g.prologue;
     const scene = g.state.pro && g.state.pro.scene;
     if (scene && scene.choosing) pro.chooseOption(pick);
@@ -486,9 +492,10 @@ pro.startPrologue();
 ok('序章以对话开场', pro.mode === 'prologue' && pro.screen === 'pro-dialogue');
 ok('序章初始空手、心为满值', pro.state.equipment.weapon === 'fists' && pro.state.san === pro.maxSan);
 ok('序章初始没有专长与饰品', pro.state.talents.length === 0 && pro.state.equipment.trinkets.length === 0);
-ok('序章初始携带奥菲莉亚的鼓励', pro.state.cards.some((c) => c.id === 'encouragement'));
+ok('序章初始没有残响（执手同往要等 a0_path 选完才获得）', pro.state.cards.length === 0);
 skipStory(pro);
 ok('序章开场后进入地图', pro.screen === 'pro-map');
+ok('序章开场后获得执手同往', pro.state.cards.some((c) => c.id === 'encouragement'));
 ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0);
 
 // ── 剧情分支选项：停在选项、按选项跳转、跳过不替玩家选 ─────────
@@ -497,7 +504,9 @@ ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0
   branch.startPrologue();
   const bp = branch.prologue;
   const bstate = branch.state.pro;
-  ok('开场从 A0 侧门开始', branch.screen === 'pro-dialogue' && bstate.scene.id === 'a0_gate');
+  ok('开场从 A0 序章开始', branch.screen === 'pro-dialogue' && bstate.scene.id === 'a0_prologue');
+  for (let i = 0; i < SCENES.a0_prologue.lines.length; i += 1) bp.advanceDialogue();
+  ok('序章播完进入 A0 侧门', bstate.scene.id === 'a0_gate' && bstate.scene.index === 0);
   const gate = SCENES.a0_gate;
   while (bstate.scene.index < gate.lines.length - 1) bp.advanceDialogue();
   ok('最后一句台词还没播完时不显示选项', !bstate.scene.choosing);
@@ -517,23 +526,40 @@ ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0
   second.startPrologue();
   const sp = second.prologue;
   sp.skipDialogue();
-  ok('跳过台词也会停在选项上，不替玩家做选择', second.state.pro.scene.id === 'a0_gate' && second.state.pro.scene.choosing === true);
+  ok(
+    '一次跳过连续无选项场景（a0_prologue → a0_gate），停在选项上不替玩家选',
+    second.state.pro.scene.id === 'a0_gate' && second.state.pro.scene.choosing === true,
+  );
   sp.skipDialogue();
   ok('选项界面上再点跳过没有副作用', second.state.pro.scene.choosing === true && second.state.pro.scene.id === 'a0_gate');
   sp.chooseOption(1);
   ok('选择第二个选项进入 a0_ask', second.state.pro.scene.id === 'a0_ask' && second.state.pro.scene.index === 0);
-  sp.skipDialogue();
+  for (let i = 0; i < SCENES.a0_ask.lines.length; i += 1) sp.advanceDialogue();
   ok('a0_ask 没有选项，播完按 next 进入 a0_path', second.state.pro.scene.id === 'a0_path' && second.state.pro.scene.index === 0);
   sp.skipDialogue();
   ok('a0_path 播完同样停在选项上', second.state.pro.scene.choosing === true);
   sp.chooseOption(1);
   ok(
-    'a0_path 的选项可以直接去固定去处（地图）',
-    second.screen === 'pro-map' && second.state.pro.phase === 'map' && second.state.pro.scene === null,
+    'a0_path 的选项先触发获得残响演出',
+    second.screen === 'pro-card-reveal'
+      && second.state.pro.phase === 'reveal'
+      && second.state.pro.cardReveal?.mode === 'gain'
+      && second.state.pro.cardReveal?.cardId === 'encouragement'
+      && second.state.cards.some((c) => c.id === 'encouragement'),
+  );
+  const revealText = textOf(prologueCardRevealScreen(second, {}));
+  ok(
+    '获得残响演出席醒目显示「获得残响 · 执手同往」',
+    revealText.includes('获得残响 · 执手同往') && revealText.includes('HELD FAST') && revealText.includes('每回合回复 1 心'),
+  );
+  sp.continueCardReveal();
+  ok(
+    '获得残响演出结束后前往地图',
+    second.screen === 'pro-map' && second.state.pro.phase === 'map' && second.state.pro.scene === null && second.state.pro.cardReveal === null,
   );
   ok(
     '分支选择记进事件日志',
-    second.state.log.some((entry) => entry.kind === 'choice' && entry.text.includes('A0 · 侧门') && entry.text.includes('这里，是哪里')),
+    second.state.log.some((entry) => entry.kind === 'choice' && entry.text.includes('A0 · 侧门') && entry.text.includes('约会……？和你？')),
   );
 
   // 选项界面：用游戏自己的 dialogueView 渲染，点选项按钮就能走分支。
@@ -544,7 +570,7 @@ ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0
   const viewText = textOf(view);
   ok(
     '选项界面渲染出提示语与全部选项',
-    viewText.includes('约好了……吗') && viewText.includes('这里，是哪里') && viewText.includes('选择后继续'),
+    viewText.includes('女孩在等着你的回应。') && viewText.includes('约好了……吧') && viewText.includes('约会……？和你？') && viewText.includes('选择后继续'),
   );
   const optionButtons = [];
   const walk = (node) => {
@@ -781,6 +807,76 @@ ok(
   perCostGame.state.hp === perCostHp - 1 && perCostGame.state.pro.outcome.lines.some((line) => line.includes('过度警觉')),
 );
 
+// 检定后效果统一模板：老式打火机（感知检定成功回心）与旧键兼容。
+const lighterGame = new Game(9220);
+lighterGame.startPrologue();
+skipStory(lighterGame);
+lighterGame.state.equipment.trinkets = ['lighter'];
+lighterGame.state.san = 10;
+lighterGame.state.hp = 10;
+lighterGame.state.pro.eventId = 'vending';
+lighterGame.state.pro.phase = 'event';
+lighterGame.rng.d = () => 1;
+lighterGame.prologue.choose(1);
+ok(
+  '老式打火机：感知检定成功回复 1 心',
+  lighterGame.state.san === 11
+    && lighterGame.state.pro.outcome.lines.some((line) => line.includes('老式打火机') && line.includes('心 +1')),
+  `san=${lighterGame.state.san} · ${lighterGame.state.pro.outcome.lines.join(' / ')}`,
+);
+
+const lighterFailGame = new Game(9221);
+lighterFailGame.startPrologue();
+skipStory(lighterFailGame);
+lighterFailGame.state.equipment.trinkets = ['lighter'];
+lighterFailGame.state.san = 10;
+lighterFailGame.state.hp = 10;
+lighterFailGame.state.pro.eventId = 'vending';
+lighterFailGame.state.pro.phase = 'event';
+lighterFailGame.rng.d = () => 12;
+lighterFailGame.prologue.choose(1);
+ok(
+  '老式打火机只在感知检定成功时生效',
+  lighterFailGame.state.san === 9 && lighterFailGame.state.hp === 9,
+  `hp=${lighterFailGame.state.hp} san=${lighterFailGame.state.san}`,
+);
+
+const lighterKnwGame = new Game(9222);
+lighterKnwGame.startPrologue();
+skipStory(lighterKnwGame);
+lighterKnwGame.state.equipment.trinkets = ['lighter'];
+lighterKnwGame.state.san = 10;
+lighterKnwGame.state.pro.eventId = 'locker';
+lighterKnwGame.state.pro.phase = 'event';
+lighterKnwGame.rng.d = () => 1;
+lighterKnwGame.prologue.choose(0);
+ok('老式打火机不响应非感知检定', lighterKnwGame.state.san === 10, `san=${lighterKnwGame.state.san}`);
+
+const { normalizeCheckEffects, checkEffectApplies } = await import('../src/game/checkEffects.js');
+const { modText, TRINKETS } = await import('../src/data/equipment.js');
+const normalizedCheckFx = normalizeCheckEffects({
+  checkEffects: [{ attr: 'knw', when: 'fail', hp: -2, san: 1 }],
+  perCheckHpCost: 1,
+  sanOnPerCheckSuccess: 2,
+}, '测试来源');
+ok(
+  '检定后效果统一模板：新规则 + 旧键兼容',
+  normalizedCheckFx.length === 3
+    && normalizedCheckFx.some((e) => e.attr === 'knw' && e.when === 'fail' && e.hp === -2 && e.san === 1 && e.source === '测试来源')
+    && normalizedCheckFx.some((e) => e.attr === 'per' && e.when === 'always' && e.hp === -1)
+    && normalizedCheckFx.some((e) => e.attr === 'per' && e.when === 'success' && e.san === 2),
+  JSON.stringify(normalizedCheckFx),
+);
+ok(
+  '检定后效果支持任意属性与成功/失败条件',
+  checkEffectApplies({ attr: 'any', when: 'success' }, { attrKey: 'dex', success: true })
+    && !checkEffectApplies({ attr: 'any', when: 'success' }, { attrKey: 'dex', success: false })
+    && checkEffectApplies({ attr: 'knw', when: 'fail' }, { attrKey: 'knw', success: false })
+    && !checkEffectApplies({ attr: 'knw', when: 'fail' }, { attrKey: 'per', success: false }),
+);
+const lighterText = modText(TRINKETS.lighter.mods).join(' ');
+ok('老式打火机显示为感知检定成功时 心 +1', lighterText.includes('感知检定成功时 心 +1'), lighterText);
+
 const execGame = new Game(9215);
 execGame.startPrologue();
 skipStory(execGame);
@@ -893,6 +989,21 @@ candyEntry.uses = 1;
 kindhands.useItem('candy');
 ok('温柔的手只加成 HP，不额外回复心', kindhands.state.hp === 12 && kindhands.state.san === 17);
 
+// 回复值可以为负：负值按原值扣除，不吃治疗加成。
+const blackVial = new Game(9107);
+blackVial.startPrologue();
+skipStory(blackVial);
+blackVial.state.hp = 10;
+blackVial.state.san = 5;
+blackVial.state.talents.push('kindhands');
+blackVial.addItem('black_vial');
+blackVial.useItem('black_vial');
+ok(
+  '回复为负的消耗品按扣除结算，不吃治疗加成（黑色小瓶：HP -2 / 心 +10）',
+  blackVial.state.hp === 8 && blackVial.state.san === 15,
+  `hp=${blackVial.state.hp} san=${blackVial.state.san}`,
+);
+
 const clean = new Game(4321);
 clean.startPrologue();
 skipStory(clean);
@@ -952,8 +1063,8 @@ blueOk.startPrologue();
 skipStory(blueOk);
 blueOk.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueOk.rng.d = () => 1;
-blueOk.prologue.p.eventId = 'gate_bell';
-blueOk.prologue.choose(0);
+blueOk.prologue.p.eventId = 'vending';
+blueOk.prologue.choose(1);
 ok('探索检定成功获得 1 点蓝思念', blueOk.state.pro.yearning.blue === 1 && blueOk.state.pro.yearning.count === 1);
 
 const blueFail = new Game(2222);
@@ -961,9 +1072,13 @@ blueFail.startPrologue();
 skipStory(blueFail);
 blueFail.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 blueFail.rng.d = () => 12;
-blueFail.prologue.p.eventId = 'gate_bell';
-blueFail.prologue.choose(0);
-ok('检定失败不产生蓝思念', blueFail.state.pro.yearning.blue === 0 && blueFail.state.pro.yearning.count === 0);
+blueFail.prologue.p.eventId = 'vending';
+blueFail.prologue.choose(1);
+ok(
+  '检定失败不产生蓝思念',
+  blueFail.state.pro.yearning.blue === 0 && blueFail.state.pro.yearning.count === blueFail.state.pro.yearning.red,
+  JSON.stringify(blueFail.state.pro.yearning),
+);
 
 const blueClue = new Game(3333);
 blueClue.startPrologue();
@@ -1119,6 +1234,20 @@ const bossXpBefore = xpBoss.state.xp;
 xpBoss.combat.win();
 xpBoss.finishCombat();
 ok('最初之作给 20 经验', xpBoss.state.xp === bossXpBefore + 20);
+ok(
+  '击败最初之作后失去执手同往并弹出失去演出',
+  xpBoss.screen === 'pro-card-reveal'
+    && xpBoss.state.pro.cardReveal?.mode === 'lose'
+    && xpBoss.state.pro.cardReveal?.cardId === 'encouragement'
+    && !xpBoss.state.cards.some((c) => c.id === 'encouragement'),
+);
+const lossText = textOf(prologueCardRevealScreen(xpBoss, {}));
+ok(
+  '失去残响演出席醒目显示「失去残响 · 执手同往」',
+  lossText.includes('失去残响 · 执手同往') && lossText.includes('已失去') && lossText.includes('从你身上消散了'),
+);
+xpBoss.prologue.continueCardReveal();
+ok('失去演出结束后进入 a3_after', xpBoss.screen === 'pro-dialogue' && xpBoss.state.pro.scene?.id === 'a3_after');
 
 // 序章 HUD：经验放在心旁边，探索度只留在 map 上
 const hudGame = new Game(8787);
@@ -1207,6 +1336,7 @@ for (let step = 0; step < 200; step += 1) {
   }
   else if (flow.screen === 'pro-outcome') flow.prologue.continueOutcome();
   else if (flow.screen === 'pro-cards') flow.prologue.chooseCard(flow.state.pro.cardChoices[0]);
+  else if (flow.screen === 'pro-card-reveal') flow.prologue.continueCardReveal();
   else if (flow.screen === 'pro-shop') flow.prologue.leaveShop();
   else if (flow.screen === 'combat') {
     flow.combat.win();

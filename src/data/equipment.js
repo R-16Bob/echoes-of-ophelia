@@ -1,6 +1,7 @@
 // 装备与道具。数据在 equipment.json（由编辑器读写），这里只保留查询与文案函数。
 // 规则说明见 src/data/README.md。
 import data from './equipment.json' with { type: 'json' };
+import { normalizeCheckEffects, checkEffectText } from '../game/checkEffects.js';
 
 /** 伤害类型：武器与敌人弱点使用同一套 key。 */
 export const DAMAGE_TYPES = data.damageTypes;
@@ -66,7 +67,7 @@ export function modText(mods, attrs = {}) {
   if (mods.sanDmgTaken) out.push(`受到的心伤 ${mods.sanDmgTaken > 0 ? '+' : ''}${mods.sanDmgTaken}`);
   if (mods.checkBonus) out.push(`检定 ${mods.checkBonus > 0 ? '+' : ''}${mods.checkBonus}`);
   if (mods.perCheckBonus) out.push(`感知检定 ${mods.perCheckBonus > 0 ? '+' : ''}${mods.perCheckBonus}`);
-  if (mods.perCheckHpCost) out.push(`感知检定后 HP -${mods.perCheckHpCost}`);
+  for (const effect of normalizeCheckEffects(mods)) out.push(checkEffectText(effect, labels));
   if (mods.firstHitWard) out.push(`每场战斗 ${mods.firstHitWard}% 免除第一次伤害`);
   if (mods.healBonus) out.push(`治疗量 ${mods.healBonus > 0 ? '+' : ''}${mods.healBonus}`);
   if (mods.timeBonus) out.push(`每回合时间 +${mods.timeBonus}t`);

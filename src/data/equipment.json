@@ -182,10 +182,15 @@
       "name": "老式打火机",
       "en": "OLD LIGHTER",
       "rare": true,
-      "_comment": "TODO(程序)：sanOnPerCheckSuccess 是新 mod key，stats.js 目前不识别，需在属性汇总中加上「感知检定成功时回复 1 SAN」的钩子，否则该效果会被忽略。",
       "desc": "门卫留下的，火苗有点飘。火光照到的地方，那些东西会慢半拍。每次感知检定成功时，火苗会稳一下，心也跟着稳一下。",
       "mods": {
-        "sanOnPerCheckSuccess": 1
+        "checkEffects": [
+          {
+            "attr": "per",
+            "when": "success",
+            "san": 1
+          }
+        ]
       }
     },
     "earplugs": {

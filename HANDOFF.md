@@ -148,7 +148,7 @@ dialogue ──▶ map ──┬─▶ milestone ──▶ dialogue ──▶ ma
 ```
 
 - `screenForPhase()` 把 phase 映射到 `pro-map/pro-event/...`。
-- `playScene(id)` → `pro-dialogue`；`skipDialogue()` 直接到场景末尾并 `finishScene()`。
+- `playScene(id)` → `pro-dialogue`；`skipDialogue()` 连续跳过没有结尾选项的对话场景（一路 `finishScene()`），停在下一个选项界面或非对话去处，最多跳 100 段防死循环。
 - `finishScene()` 按 `scene.next` 分流：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 其它场景 id。
 - `toMap()` 不再自动触发剧情。探索度到点后，对应房间在地图上挂「有动静」标记，玩家自己走进去调查时 `explore()` 用固定剧情代替事件卡（见 `storyReady()` / `triggerNode()`）。
 - `openMilestone(sceneId)` 先给一张事件卡（`pro-milestone`），玩家点固定选项后 `enterMilestone()` 才进对话。这是用户要求的「固定剧情先出卡」。
@@ -251,8 +251,8 @@ a1_gate: {
 - **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.json`。**
 - **版式 C**：表情半身像坐在对话框上沿，说话者高亮（`.is-speaking`），不说话的淡出；某一行没写 `face` 就沿用该角色上一句的表情。
 - 背景三选一：场景的 `bg` → 压暗的现有场景图 → 纯氛围色兜底。
-- **结尾选项（v0.17.1）**：`choice: { prompt?, options: [{ text, hint?, goto }] }` 写在场景上，不是台词行。台词播完 `finishScene()` 把 `p.scene.choosing = true` 并停住，界面换成选项面板（角色全部淡出、隐藏「跳过」）；玩家点选项走 `chooseOption(index)` → `enterTarget(goto)`，与 `next` 共用出口。`skipDialogue()` / 播完最后一句都只会停在选项上，不替玩家选；`chooseOption` 只在 `choosing` 状态生效。有 `choice` 时 `next` 不生效；`cue_*` 不能带 `choice`。开场现在是 `a0_gate`（侧门），按选项分到 `a0_path` / `a0_ask`。
-- 推进：点击文本框（打字途中第一次点击先显完整句）；右上「跳过」直接翻到结尾，有选项则停在选项上。
+- **结尾选项（v0.17.1）**：`choice: { prompt?, options: [{ text, hint?, goto }] }` 写在场景上，不是台词行。台词播完 `finishScene()` 把 `p.scene.choosing = true` 并停住，界面换成选项面板（角色全部淡出、隐藏「跳过」）；玩家点选项走 `chooseOption(index)` → `enterTarget(goto)`，与 `next` 共用出口。`skipDialogue()` / 播完最后一句都只会停在选项上，不替玩家选；`chooseOption` 只在 `choosing` 状态生效。有 `choice` 时 `next` 不生效；`cue_*` 不能带 `choice`。开场先播 `a0_prologue`（A0 · 序），再接 `a0_gate`（侧门），按选项分到 `a0_path` / `a0_ask`。
+- 推进：点击文本框（打字途中第一次点击先显完整句）；右上「跳过」会连续跳过没有选项的场景，有选项则停在选项上（a0_prologue → a0_gate 一次跳过到底）。
 - 渲染只有一份 `dialogueView()`，两个宿主：整屏 `prologueDialogueScreen()`、战斗叠层 `combatCueOverlay()`；选项界面由 `opts.choosing` + `opts.onChoose` 触发。
 - `grantStoryClue(sceneId)` 在进入场景时发固定主线线索（a2/b1/a4/d1）。
 - A1 不再自动发「铁门上的刻痕」；它由随机事件 `gate_bell` 的第二个选项给。
@@ -338,10 +338,12 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
   - 战斗胜利后：`afterCombat()` 检查，抽完执行 `afterCards` 记录的后续剧情。
 - `offerCards()` 从侵蚀/觉醒混合池抽 2 张；红思念越多，越偏向侵蚀。
   - 先排除 `state.cards` 里已持有的残响实例；觉醒到期被 `expireBattleCards()` 移除后，会重新回到池里。
-  - 双人态过滤 `permanentDuo` 与 `solo`（`warmth`/`resolve` 只在单人池）；`encouragement` 仍只在开局发放。
+  - 双人态过滤 `permanentDuo` 与 `solo`（`warmth`/`resolve` 只在单人池）；`encouragement`（执手同往）不进抽卡池，而是 a0_path 选项带 `card` 字段，选完由 `chooseOption()` 发给玩家并弹出 `pro-card-reveal` 获得演出（`p.cardReveal`）。
+  - 失去「执手同往」：`dropEncouragement()` 在击败最初之作（`afterCombat('firstwork')`）时移除，并通过 `runAfter({ type: 'reveal', mode: 'lose', cardId: 'encouragement', next: a3_after })` 先播失去演出再进 `a3_after`。
+  - 演出控制器：`startCardReveal(mode, cardId, next)` 切到 `pro-card-reveal`，`continueCardReveal()` 清掉 `p.cardReveal` 后走 `runAfter(next)`；`runAfter` 额外支持 `{ type: 'reveal' }` 与 `{ type: 'goto' }` 两种步骤。
   - 敌人专属：卡上标 `enemyId`（目前 `nightwatch`/`purr` → `cat`）。抽卡时传入当前敌人 id，有专属且未持有时优先从专属里抽；专属已持有则回大池。
   - 池子被抽空时才退回全池（此时可能重复），正常流程不会走到。
-- **感知检定专用键**：`perCheckBonus` 只加 `PER` 检定；`perCheckHpCost` 在检定结束后扣 HP（过度警觉）。两者都在 `getCheckValue()` / `Prologue.choose()` / `Game.resolveChoice()` 里处理。
+- **感知检定专用键**：`perCheckBonus` 只加 `PER` 检定。检定后的 HP/心变化统一走 `mods.checkEffects` 数组（`{ attr, when: 'always'|'success'|'fail', hp?, san? }`），由序章 `Prologue.choose()` 在事件检定后调用 `applyCheckEffects()` 结算（支持任意属性 / 成功失败条件）；正篇已归档，`Game.chooseChoice()` 里仍保留旧的 `getPerCheckHpCost()` 调用（stats.js 里留了同名兼容函数），不再新增正篇钩子。旧的 `perCheckHpCost` 与 `sanOnPerCheckSuccess` 只在 `normalizeCheckEffects()` 里做兼容换算，新数据一律写 `checkEffects`。
 - **伤害拆分**：`dmgTaken` 同时影响 HP/SAN；`hpDmgTaken` 只减 HP，`sanDmgTaken` 只减心（负值即减伤）。敌人攻击与主篇/序章事件伤害都吃对应键；`enemyAct()` 用 `value + dmgTaken + 专属键` 计算实际伤害。
 - 战斗状态面板有「角色卡」入口（`app.openPanel('character')`）；卡牌来源会标成「残响」，`modText()` 已补 `sanRegen/sanOnHeal/coinBonus/combatCoinBonus/xpOnExecute` 等常驻修正。
 - 侵蚀卡常驻；觉醒卡 `battles:1`，在 `afterCombat()` 的 `expireBattleCards()` 消耗；`permanentDuo` 的「鼓励」不消耗。

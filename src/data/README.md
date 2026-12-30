@@ -66,7 +66,14 @@
 ## `equipment.json` / `talents.json` · 装备、道具与专长
 
 - `mods` 会被 `stats.js` 汇总成玩家的最终修正值：
-  `maxHp` / `maxSan` / `dmgBonus` / `hitBonus` / `dmgTaken` / `hpDmgTaken` / `sanDmgTaken` / `checkBonus` / `perCheckBonus` / `perCheckHpCost` / `firstHitWard` / `healBonus` / `timeBonus` / `xpMult` / `sanOnKill` / `sanPerRound` / `sanRegen` / `sanOnHeal` / `coinBonus` / `combatCoinBonus` / `xpOnExecute` / `attr`。
+  `maxHp` / `maxSan` / `dmgBonus` / `hitBonus` / `dmgTaken` / `hpDmgTaken` / `sanDmgTaken` / `checkBonus` / `perCheckBonus` / `checkEffects` / `firstHitWard` / `healBonus` / `timeBonus` / `xpMult` / `sanOnKill` / `sanPerRound` / `sanRegen` / `sanOnHeal` / `coinBonus` / `combatCoinBonus` / `xpOnExecute` / `attr`。
+- **检定后效果统一模板** `checkEffects`：数组，每条 `{ attr, when, hp?, san? }`。
+  - `attr`：`str` / `dex` / `per` / `knw` / `chr` / `luk`，或 `any`（任意属性）；
+  - `when`：`always`（每次检定后）/ `success`（检定成功时）/ `fail`（检定失败时）；
+  - `hp` / `san`：直接变化量（负数扣、正数回），不经过治疗/受伤加成。
+  - 例：`{ "attr": "per", "when": "success", "san": 1 }` = 感知检定成功时回复 1 心；`{ "attr": "per", "when": "always", "hp": -1 }` = 每次感知检定后 HP -1。
+  - 旧键 `perCheckHpCost` / `sanOnPerCheckSuccess` 仍会在读取时换算成同样的规则，但编辑器里统一用 `checkEffects`。
+- 消耗品的 `heal` / `san` 可以为负：正值按回复结算并吃治疗加成，负值按原值扣除（不吃治疗加成）。
 - 伤害类型 `damageTypes`：武器与敌人弱点共用同一套 key。
 - `thermosWeapon` 是保温杯当武器用的形态，单独放一份，避免被商店 / 掉落当成普通武器刷出来。
 - 专长是偶数级三选一，只提供机制、不附带裸属性；`flavor` 是卡片上常驻的风味描述。
@@ -83,13 +90,14 @@
 | `cast` | 出场角色（`cast.json` 里的 id）。**不在 `cast` 里的角色不会出现在画面上**——独白就只写一个人 |
 | `next` | 播完去哪里：`map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending` / 另一个场景 id。有 `choice` 时可不填 |
 | `lines` | 台词行：`who`（角色 id，`n` 是旁白）、`face`（表情名，不填就沿用这个角色上一句的）、`text` |
-| `choice` | 结尾选项（可选）：`prompt` 是选项上方的提示语，`options` 是 `{ text, hint?, goto }` 数组。台词播完停在选项上，玩家选一个后按 `goto` 跳转 |
+| `choice` | 结尾选项（可选）：`prompt` 是选项上方的提示语，`options` 是 `{ text, hint?, goto, card? }` 数组。台词播完停在选项上，玩家选一个后按 `goto` 跳转；带 `card`（残响 id）时先发这张残响并弹出获得演出，确认后再去 `goto` |
 
 **选项（分支）**：
 
 - `choice.options` 至少两个；每个选项的 `goto` 和 `next` 一样，可以是另一个场景 id，也可以是 `map` / `shop` / `battleCat` / `battleDoll` / `battleFirst` / `battlePhantom` / `ending`。
 - 有 `choice` 的场景以选项为准：`next` 不生效（同时写会被编辑器提示）；`goto` 不能跳回本场景。
-- 点击「跳过」或播完最后一句只会把剧情停在选项上，不会替玩家做选择；选完后控制器走和 `next` 相同的出口（`enterTarget()`）。
+- 点击「跳过」或播完最后一句只会把剧情停在选项上，不会替玩家做选择；「跳过」会连续跳过没有 `choice` 的场景，直到遇到选项或地图 / 商店 / 战斗等非对话去处。选完后控制器走和 `next` 相同的出口（`enterTarget()`）。
+- 选项的 `card` 是「选了就直接获得」的残响（如 a0_path 的 `encouragement` / 执手同往），不走抽卡池，获得后全屏展示「获得残响 · 卡名」演出；失去残响（如击败最初之作）也走同一个演出界面，显示「失去残响 · 卡名」与「已失去」印章。
 - 战斗内演出（`cue_*`）播完直接回战斗，不能带 `choice`。
 
 - 说话者必须在 `cast` 里，否则画面上不显示也不高亮（编辑器会提示）。

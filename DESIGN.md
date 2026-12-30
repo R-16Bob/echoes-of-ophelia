@@ -222,6 +222,7 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 | `dmgTaken` | 受到伤害增减（负数 = 减伤） |
 | `hitBonus` | 命中率百分点 |
 | `checkBonus` | 检定目标值 |
+| `checkEffects` | 检定后 HP/心变化（`{ attr, when, hp?, san? }` 数组） |
 | `healBonus` / `sanOnHeal` | 治疗量 / 治疗时额外 SAN |
 | `timeBonus` | 行动耗时减少（%） |
 | `xpMult` / `coinBonus` | XP 倍率 / 硬币加成 |
@@ -459,7 +460,7 @@ sanMark >= 阈值 → 抽一张卡，sanMark -= 阈值
 
 ### 9.6 v0.13 调整
 
-- 初始不再带专长与饰品；改为觉醒「奥菲莉亚的鼓励」（`sanRegen: 1`，`permanentDuo`，两人分开时由 `dropEncouragement()` 移除）。
+- 初始不再带专长与饰品；a0_path 选完选项后获得觉醒「执手同往」（`encouragement`，`sanRegen: 1`，`permanentDuo`），伴随专门的获得演出；两人分开时由 `dropEncouragement()` 移除，并播失去演出。
 - 觉醒卡统一为「持续到下一场战斗」：`expireBattleCards()` 只在 `afterCombat()` 里扣减 `battles`，非战斗不消耗。
 - 球棒改为 `baseball_bat`（STR / 打击 / 伤害 5 / 55t），商店离开时赠送并装备；指挥棒只属于正篇合唱团掉落。
 - 稳态条显示 `breakThreshold` 线与 BREAK 标记；技能卡标注伤害类型；`抚摸` 与 `处决` 消耗全部剩余时间。

@@ -2,7 +2,8 @@
 
 import { h } from '../dom.js';
 import { art, bar, appPanel, emptyRow } from '../common.js';
-import { ATTRS, ATTR_NAME, getWeaponReport, modSources } from '../../game/stats.js';
+import { ATTRS, ATTR_NAME, getWeaponReport, modSources, getCheckEffects } from '../../game/stats.js';
+import { checkEffectText } from '../../game/checkEffects.js';
 import { SLOT_LABEL, DAMAGE_TYPES, modText, getEquip, ITEMS } from '../../data/equipment.js';
 import { getSkill, UNIVERSAL_SKILLS } from '../../data/skills.js';
 import { getTalent } from '../../data/talents.js';
@@ -161,6 +162,7 @@ function summaryRows(game, report) {
       ? `-${m.sanPerRound}`
       : `+${-m.sanPerRound}`
     : '—';
+  const checkFx = getCheckEffects(game.state).map((effect) => checkEffectText(effect, ATTR_NAME)).join(' · ') || '—';
   return h(
     'div',
     { class: 'summary__grid' },
@@ -183,7 +185,7 @@ function summaryRows(game, report) {
 
     group('检定'),
     ...ATTRS.map((attr) => row(`${attr.abbr} 检定`, mod(attrBonus(attr.key)))),
-    row('感知检定代价', m.perCheckHpCost ? `HP -${m.perCheckHpCost}` : '—'),
+    row('检定后效果', checkFx),
 
     group('恢复与资源'),
     row('击败回心', mod(m.sanOnKill)),
@@ -587,8 +589,8 @@ function codexEntryCard(game, app, categoryId, def) {
   } else if (categoryId === 'outfits' || categoryId === 'trinkets') {
     tags.push(...modText(def.mods));
   } else if (categoryId === 'items') {
-    if (def.heal) tags.push(`回复 ${def.heal} HP`);
-    if (def.san) tags.push(`回复 ${def.san} SAN`);
+    if (def.heal) tags.push(def.heal > 0 ? `回复 ${def.heal} HP` : `HP ${def.heal}`);
+    if (def.san) tags.push(def.san > 0 ? `回复 ${def.san} SAN` : `SAN ${def.san}`);
     tags.push(def.maxUses ? `${def.maxUses} 次` : '一次性');
     if (def.refillable) tags.push('可在安全屋补充');
   } else if (categoryId === 'talents') {

@@ -197,8 +197,8 @@ function shopRow(game, goods) {
     effects.push(...modText(equip.mods || {}));
   }
   if (item) {
-    if (item.heal) effects.push(`回复 ${item.heal} HP`);
-    if (item.san) effects.push(`回复 ${item.san} SAN`);
+    if (item.heal) effects.push(item.heal > 0 ? `回复 ${item.heal} HP` : `HP ${item.heal}`);
+    if (item.san) effects.push(item.san > 0 ? `回复 ${item.san} SAN` : `SAN ${item.san}`);
     if (item.maxUses) effects.push(`最多使用 ${item.maxUses} 次`);
   }
   if (goods.id === 'thermos_refill') effects.push('把保温杯补满到 3 次');

@@ -82,7 +82,7 @@ function walkFields(data, fields, value, push) {
     } else if (field.type === 'effects') {
       checkEffects(data, current, push, field);
     } else if (field.type === 'mods') {
-      checkMods(current, push, field);
+      checkMods(data, current, push, field);
     } else if (field.type === 'rooms') {
       const ids = refIds(data, 'room');
       if (current !== '*') {
@@ -145,7 +145,7 @@ function checkEffects(data, effects, push, field) {
   }
 }
 
-function checkMods(mods, push, field) {
+function checkMods(data, mods, push, field) {
   const known = new Map(MOD_FIELDS.map((f) => [f.key, f]));
   for (const [key, value] of Object.entries(mods)) {
     const def = known.get(key);
@@ -156,6 +156,15 @@ function checkMods(mods, push, field) {
         if (!attrs.has(attr)) push('error', def, `未知属性「${attr}」`);
         else if (typeof amount !== 'number') push('error', def, `属性「${attr}」应该是数字`);
       }
+    } else if (def.type === 'list') {
+      if (!Array.isArray(value)) { push('error', def, '应该是数组'); continue; }
+      value.forEach((item, index) => {
+        const suffix = `[${index + 1}]`;
+        walkFields(data, def.of, item, (level, f, message) => push(level, f, message, suffix));
+        if (!item || typeof item !== 'object' || (!item.hp && !item.san)) {
+          push('error', def, '每条检定后效果至少要填 HP 或心变化', suffix);
+        }
+      });
     } else if (typeof value !== 'number') {
       push('error', def, '应该是数字');
     }

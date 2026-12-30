@@ -36,7 +36,13 @@
         "attr": {
           "per": 1
         },
-        "perCheckHpCost": 1
+        "checkEffects": [
+          {
+            "attr": "per",
+            "when": "always",
+            "hp": -1
+          }
+        ]
       },
       "effectText": "感知+1 · 每次感知检定后 HP -1"
     },

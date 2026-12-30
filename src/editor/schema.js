@@ -103,6 +103,29 @@ export const EFFECT_FIELDS = [
   },
 ];
 
+export const CHECK_EFFECT_FIELDS = [
+  {
+    key: 'attr',
+    label: '属性',
+    type: 'select',
+    required: true,
+    options: [...ATTR_OPTIONS, { value: 'any', label: '任意属性' }],
+  },
+  {
+    key: 'when',
+    label: '触发时机',
+    type: 'select',
+    required: true,
+    options: [
+      { value: 'always', label: '每次检定后' },
+      { value: 'success', label: '检定成功时' },
+      { value: 'fail', label: '检定失败时' },
+    ],
+  },
+  { key: 'hp', label: 'HP 变化', type: 'number', hint: '负数为扣血，正数为回复' },
+  { key: 'san', label: '心变化', type: 'number', hint: '正数为回复，负数为受伤' },
+];
+
 /** 数值修正：装备、专长、残响共用。 */
 export const MOD_FIELDS = [
   { key: 'maxHp', label: '体力上限', type: 'number' },
@@ -114,7 +137,14 @@ export const MOD_FIELDS = [
   { key: 'sanDmgTaken', label: '受到的心伤', type: 'number' },
   { key: 'checkBonus', label: '检定', type: 'number' },
   { key: 'perCheckBonus', label: '感知检定', type: 'number' },
-  { key: 'perCheckHpCost', label: '感知检定后 HP 代价', type: 'number', min: 0 },
+  {
+    key: 'checkEffects',
+    label: '检定后效果',
+    type: 'list',
+    of: CHECK_EFFECT_FIELDS,
+    defaultItem: { attr: 'per', when: 'always' },
+    hint: '检定结束后结算的 HP / 心变化，可指定属性与成功 / 失败条件',
+  },
   { key: 'firstHitWard', label: '首次伤害免除 %', type: 'number' },
   { key: 'healBonus', label: '治疗量', type: 'number' },
   { key: 'timeBonus', label: '行动耗时 %', type: 'number' },
@@ -301,8 +331,8 @@ const ITEM_FIELDS = [
   { key: 'name', label: '名称', type: 'text', required: true },
   { key: 'en', label: '英文名', type: 'text' },
   { key: 'maxUses', label: '最大次数', type: 'number', min: 1 },
-  { key: 'heal', label: '回复 HP', type: 'number', min: 0 },
-  { key: 'san', label: '回复 SAN', type: 'number', min: 0 },
+  { key: 'heal', label: '回复 HP', type: 'number', hint: '负数表示扣除 HP' },
+  { key: 'san', label: '回复 SAN', type: 'number', hint: '负数表示扣除 SAN' },
   { key: 'refillable', label: '可在安全屋补充', type: 'boolean' },
   { key: 'desc', label: '描述', type: 'text', required: true },
 ];
@@ -400,6 +430,14 @@ const STORY_OPTION_FIELDS = [
     ref: 'nextTarget',
     required: true,
     hint: '另一个场景 id，或 map / shop / battleCat / battleDoll / battleFirst / battlePhantom / ending',
+  },
+  {
+    key: 'card',
+    label: '获得残响',
+    type: 'ref',
+    ref: 'card',
+    optional: true,
+    hint: '选了这一项后立即获得该残响，并先播放获得演出',
   },
 ];
 

@@ -9,7 +9,8 @@
 //     涨到节点阈值就封顶；到点后那间房挂出剧情标记，玩家自己走进去才触发固定剧情。
 
 import { Rng, randomSeed } from '../core/rng.js';
-import { getAttr, getPerCheckHpCost } from './stats.js';
+import { getAttr } from './stats.js';
+import { applyCheckEffects } from './checkEffects.js';
 import { rollCheck } from './checks.js';
 import { Combat } from './combat.js';
 import { getPrologueEnemy } from '../data/prologue/enemies.js';
@@ -90,6 +91,7 @@ export class Prologue {
       outcome: null,
       cardChoices: [],
       afterCards: null,
+      cardReveal: null,
       shopDone: false,
       shopVisits: 0,
       shopStock: clone(PROLOGUE_SHOP_STOCK),
@@ -130,6 +132,7 @@ export class Prologue {
     if (!Array.isArray(p.recent)) p.recent = [];
     if (p.travel === undefined) p.travel = null;
     if (p.eventRoom === undefined) p.eventRoom = null;
+    if (p.cardReveal === undefined) p.cardReveal = null;
     if (typeof p.shopVisits !== 'number') p.shopVisits = p.shopDone ? 1 : 0;
     if (!Array.isArray(p.done)) {
       const f = p.flags || {};
@@ -154,6 +157,7 @@ export class Prologue {
       outcome: 'pro-outcome',
       shop: 'pro-shop',
       cards: 'pro-cards',
+      reveal: 'pro-card-reveal',
       combat: 'combat',
       ending: 'pro-ending',
       gameover: 'pro-gameover',
@@ -223,15 +227,19 @@ export class Prologue {
   }
 
   /**
-   * 跳过：直接翻到本场景最后一句。
-   * 有结尾选项的场景会停在选项界面，不会替玩家做选择。
+   * 跳过：连续跳过没有结尾选项的对话场景，直到停在需要玩家做决定的地方。
+   * 带选项的场景会停在选项界面（不替玩家选）；推进到地图 / 商店 / 战斗等非对话去处也会停下。
    */
   skipDialogue() {
-    const scene = getScene(this.p.scene.id);
-    if (!scene) return;
-    if (this.p.scene.choosing) return;
-    this.p.scene.index = scene.lines.length - 1;
-    this.finishScene();
+    if (!this.p || !this.p.scene) return;
+    // 防御：场景链成环或异常数据时最多跳 100 段，避免死循环。
+    for (let guard = 0; guard < 100; guard += 1) {
+      if (!this.p.scene || this.p.scene.choosing) return;
+      const scene = getScene(this.p.scene.id);
+      if (!scene || !scene.lines.length) return;
+      this.p.scene.index = scene.lines.length - 1;
+      this.finishScene();
+    }
   }
 
   /**
@@ -247,6 +255,14 @@ export class Prologue {
     if (!option) return false;
     this.game.logEvent('choice', `「${scene.title || scene.id}」${option.text}`);
     p.scene = null;
+    // 选项附带残响：先发卡，再播获得演出，演完继续走 goto。
+    if (option.card) {
+      const card = this.gainCard(option.card);
+      if (card) {
+        this.startCardReveal('gain', option.card, { type: 'goto', goto: option.goto });
+        return true;
+      }
+    }
     this.enterTarget(option.goto);
     return true;
   }
@@ -547,14 +563,7 @@ export class Prologue {
     const effects = branch.effects || {};
     this.game.logEvent('choice', `选择「${choice.label}」`);
     const lines = this.applyEffects(effects);
-    if (check && check.attrKey === 'per') {
-      const cost = getPerCheckHpCost(this.state);
-      if (cost > 0) {
-        this.game.changeHp(-cost);
-        lines.push(`过度警觉：HP -${cost}`);
-        this.game.logEvent('damage', `过度警觉 → HP -${cost}`);
-      }
-    }
+    lines.push(...applyCheckEffects(this.game, check));
     // 探索里的正向思念：检定成功、或拿到线索时 +1 蓝；一次事件最多 1 点。
     if ((choice.check && ok) || effects.clue) {
       this.gainYearning('blue', 1);
@@ -763,6 +772,42 @@ export class Prologue {
     return (this.p.cardChoices || []).map((id) => getPrologueCard(id)).filter(Boolean);
   }
 
+  /** 直接获得一张残响（不经过抽卡）；已经持有就不再重复添加。 */
+  gainCard(id) {
+    const def = getPrologueCard(id);
+    if (!def) return null;
+    const existing = this.state.cards.find((card) => card.id === id);
+    if (existing) return existing;
+    const card = makeCardInstance(id);
+    if (!card) return null;
+    this.state.cards.push(card);
+    this.game.logEvent('system', `获得残响「${def.name}」。`);
+    return card;
+  }
+
+  /**
+   * 残响获得 / 失去的小演出：切到全屏卡片揭示界面，
+   * 玩家点确认后继续执行 next（runAfter 支持的任意下一步）。
+   */
+  startCardReveal(mode, cardId, next = null) {
+    const def = getPrologueCard(cardId);
+    if (!def) {
+      this.runAfter(next);
+      return;
+    }
+    this.p.cardReveal = { mode: mode === 'lose' ? 'lose' : 'gain', cardId, next: next || { type: 'map' } };
+    this.p.phase = 'reveal';
+    this.game.setScreen('pro-card-reveal');
+  }
+
+  /** 关闭残响演出，继续后续流程。 */
+  continueCardReveal() {
+    const reveal = this.p && this.p.cardReveal;
+    if (!reveal) return;
+    this.p.cardReveal = null;
+    this.runAfter(reveal.next);
+  }
+
   /** 战斗里强制获得的侵蚀（幻影每一阶段一次）。 */
   grantErosion() {
     const held = new Set(this.state.cards.map((card) => card.id));
@@ -796,9 +841,10 @@ export class Prologue {
   dropEncouragement() {
     const before = this.state.cards.length;
     this.state.cards = this.state.cards.filter((card) => card.id !== 'encouragement');
-    if (this.state.cards.length < before) {
-      this.game.logEvent('system', '奥菲莉亚不在身边了，「奥菲莉亚的鼓励」消散。');
-    }
+    if (this.state.cards.length >= before) return false;
+    const def = getPrologueCard('encouragement');
+    this.game.logEvent('system', `失去残响「${def ? def.name : '执手同往'}」。`);
+    return true;
   }
 
   tickCards() {
@@ -1009,12 +1055,14 @@ export class Prologue {
         });
         next = { type: 'scene', id: 'b2_after' };
         break;
-      case 'firstwork':
+      case 'firstwork': {
         this.p.duo = false;
         this.p.progress = 50;
-        this.dropEncouragement();
-        next = { type: 'scene', id: 'a3_after', save: true };
+        const lost = this.dropEncouragement();
+        const after = { type: 'scene', id: 'a3_after', save: true };
+        next = lost ? { type: 'reveal', mode: 'lose', cardId: 'encouragement', next: after } : after;
         break;
+      }
       case 'phantom':
         next = { type: 'scene', id: 'ed' };
         break;
@@ -1033,6 +1081,14 @@ export class Prologue {
   runAfter(next) {
     if (!next) {
       this.toMap();
+      return;
+    }
+    if (next.type === 'reveal') {
+      this.startCardReveal(next.mode, next.cardId, next.next);
+      return;
+    }
+    if (next.type === 'goto') {
+      this.enterTarget(next.goto);
       return;
     }
     if (next.type === 'scene') {

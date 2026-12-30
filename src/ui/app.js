@@ -25,6 +25,7 @@ import {
   prologueEventScreen,
   prologueOutcomeScreen,
   prologueCardsScreen,
+  prologueCardRevealScreen,
   prologueShopScreen,
   prologueEndingScreen,
   prologueGameOverScreen,
@@ -426,6 +427,8 @@ export class App {
         return prologueOutcomeScreen(game, this);
       case 'pro-cards':
         return prologueCardsScreen(game, this);
+      case 'pro-card-reveal':
+        return prologueCardRevealScreen(game, this);
       case 'pro-shop':
         return prologueShopScreen(game, this);
       case 'pro-ending':
