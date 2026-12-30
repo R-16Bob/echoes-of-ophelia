@@ -82,9 +82,9 @@
     "encouragement": {
       "id": "encouragement",
       "kind": "awakening",
-      "name": "奥菲莉亚的呢喃",
-      "en": "HER WHISPER",
-      "text": "她说「别怕，我一直都在」。这句低语像一盏微弱的灯，至少在这个漫长的下午未曾熄灭。",
+      "name": "执手同往",
+      "en": "HELD FAST",
+      "text": "她回握住你的手，很用力。只要这只手还没有松开，废墟里的黑暗就追不上你。",
       "mods": {
         "sanRegen": 1
       },

@@ -101,7 +101,7 @@ export class Prologue {
     game.combat = null;
     game.modals = [];
     game.ending = null;
-    this.playScene('a0_gate');
+    this.playScene('a0_prologue');
     game.emit();
   }
 

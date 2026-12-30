@@ -166,6 +166,60 @@
     }
   },
   "trinkets": {
+    "flashlight": {
+      "id": "flashlight",
+      "type": "trinket",
+      "name": "手电筒",
+      "en": "FLASHLIGHT",
+      "desc": "门卫室抽屉里的旧手电，电池还剩一半。光圈落在墙上，墙上的水渍看起来就像只是水渍。",
+      "mods": {
+        "perCheckBonus": 1
+      }
+    },
+    "lighter": {
+      "id": "lighter",
+      "type": "trinket",
+      "name": "老式打火机",
+      "en": "OLD LIGHTER",
+      "rare": true,
+      "_comment": "TODO(程序)：sanOnPerCheckSuccess 是新 mod key，stats.js 目前不识别，需在属性汇总中加上「感知检定成功时回复 1 SAN」的钩子，否则该效果会被忽略。",
+      "desc": "门卫留下的，火苗有点飘。火光照到的地方，那些东西会慢半拍。每次感知检定成功时，火苗会稳一下，心也跟着稳一下。",
+      "mods": {
+        "sanOnPerCheckSuccess": 1
+      }
+    },
+    "earplugs": {
+      "id": "earplugs",
+      "type": "trinket",
+      "name": "海绵耳塞",
+      "en": "FOAM EARPLUGS",
+      "desc": "实验室抽屉里的一对，装在洗不干净的塑料盒里。戴上之后，走廊里的低语就变成了背景噪音。",
+      "mods": {
+        "sanDmgTaken": -1
+      }
+    },
+    "multi_tool": {
+      "id": "multi_tool",
+      "type": "trinket",
+      "name": "多功能小刀",
+      "en": "MULTI-TOOL",
+      "desc": "失物招领箱底的一把，螺丝刀、锉刀、开罐器都还在。修得好坏掉的锁，也拆得开贴着封条的木板。",
+      "mods": {
+        "attr": {
+          "dex": 1
+        }
+      }
+    },
+    "stretch_bandage": {
+      "id": "stretch_bandage",
+      "type": "trinket",
+      "name": "弹性绷带卷",
+      "en": "STRETCH BANDAGE",
+      "desc": "保健室架子上一整卷，没用过。缠在手腕或脚踝上，跑起来会稳很多，包扎伤口时也更顺手。",
+      "mods": {
+        "healBonus": 1
+      }
+    },
     "hairband": {
       "id": "hairband",
       "type": "trinket",
@@ -239,7 +293,7 @@
       "maxUses": 3,
       "heal": 2,
       "refillable": true,
-      "desc": "妈妈塞进书包里的。水早就凉了，但喝下去还是暖的。回复 2 HP，可在安全屋补充次数。"
+      "desc": "爱丽丝总是随身带着的保温杯，里面装满了温开水，喝下去心里会暖暖的。回复 2 HP，可以在饮水机补充使用次数。"
     },
     "bandage": {
       "id": "bandage",
@@ -265,6 +319,58 @@
       "heal": 1,
       "san": 2,
       "desc": "奥菲莉亚总在口袋里放着这种糖。回复 1 HP、2 SAN。"
+    },
+    "energy_drink": {
+      "id": "energy_drink",
+      "type": "consumable",
+      "name": "能量饮料",
+      "en": "ENERGY DRINK",
+      "heal": 2,
+      "san": 2,
+      "desc": "自动贩卖机最底下一排，罐身冰得扎手。喝完整条走廊的灯都亮了一点。回复 2 HP、2 SAN。"
+    },
+    "chips": {
+      "id": "chips",
+      "type": "consumable",
+      "name": "压扁的薯片",
+      "en": "CRUSHED CHIPS",
+      "heal": 2,
+      "desc": "小卖部货架后面滚出来的一包，气已经跑光了，嚼起来还是咸的。回复 2 HP。"
+    },
+    "painkillers": {
+      "id": "painkillers",
+      "type": "consumable",
+      "name": "止痛药",
+      "en": "PAINKILLERS",
+      "heal": 4,
+      "desc": "保健室柜子里的常备药，铝板还完整。咽下去之后，疼的地方还在，只是不再喊了。回复 4 HP。"
+    },
+    "black_vial": {
+      "id": "black_vial",
+      "type": "consumable",
+      "name": "黑色小瓶",
+      "en": "BLACK VIAL",
+      "san": 10,
+      "heal": -2,
+      "desc": "科学教室试剂架上没有标签的一瓶。液体不沾瓶壁，倒出来时在往上走。喝下去之后，那些声音会离你很远，但你的指尖会凉上一阵子。"
+    },
+    "pale_vial": {
+      "id": "pale_vial",
+      "type": "consumable",
+      "name": "乳白小瓶",
+      "en": "PALE VIAL",
+      "san": 4,
+      "heal": 3,
+      "desc": "同一排架子上更小的一瓶，塞着软木塞。液体闻起来像雨后的操场，入口有点涩。身上会轻松一些，脑子却没那么清楚。"
+    },
+    "rust_vial": {
+      "id": "rust_vial",
+      "type": "consumable",
+      "name": "锈红小瓶",
+      "en": "RUST VIAL",
+      "san": 6,
+      "heal": -1,
+      "desc": "瓶底沉着一层暗红色的渣，摇一摇也不散。喝起来像含过一枚旧硬币。那些低语会退到走廊尽头，代价是你得扶着墙走一会儿。"
     },
     "key_old": {
       "id": "key_old",

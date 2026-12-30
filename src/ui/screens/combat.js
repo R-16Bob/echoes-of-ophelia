@@ -217,7 +217,7 @@ function storyBlock(combat) {
     h(
       'div',
       { class: 'arena__head' },
-      h('div', { class: 'arena__title' }, '战斗叙述'),
+      h('div', { class: 'arena__title' }, '战斗记录'),
       h('div', { class: 'arena__round' }, `第 ${combat.round} 回合`),
     ),
     h(
