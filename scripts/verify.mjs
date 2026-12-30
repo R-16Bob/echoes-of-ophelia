@@ -12,6 +12,7 @@ const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
 const { prologueHud, prologueCardsScreen, prologueCardRevealScreen, prologueDialogueScreen } = await import('../src/ui/screens/prologue.js');
 const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
+const { combatScreen } = await import('../src/ui/screens/combat.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
 const {
   applySaveBundle,
@@ -623,9 +624,9 @@ pro.combat.addAction('pet', null);
 pro.combat.execute();
 ok('第一次抚摸让黑猫崩解', pro.combat.broken === true && pro.combat.result === null);
 pro.combat.enemyAct();
-const idleSan = pro.state.san;
+const idleDamage = pro.combat.damageTaken;
 pro.combat.enemyAct();
-ok('崩解后的下一个回合敌人仍能行动', pro.state.san < idleSan);
+ok('崩解后的下一个回合敌人仍能行动', pro.combat.damageTaken > idleDamage);
 const hazeLine = [...pro.combat.log].reverse().find((l) => l.kind === 'enemy' && l.text.includes('弓起背'));
 ok('敌人行动文本自动接伤害结果', Boolean(hazeLine) && /——心 -\d+。$/.test(hazeLine.text));
 ok('不再输出通用心伤句', !pro.combat.log.some((l) => l.text.includes('不属于人的声音')));
@@ -702,10 +703,10 @@ wardMissGame.prologue.startBattle('cat');
 const wardMissCombat = wardMissGame.combat;
 wardMissCombat.enemyTurnIndex = 1;
 wardMissGame.rng.chance = () => false;
-const wardMissSanBefore = wardMissGame.state.san;
+const wardMissDamageBefore = wardMissCombat.damageTaken;
 wardMissCombat.addAction('aim');
 wardMissCombat.execute();
-ok('铃铛项圈首次未触发后不再补掷', wardMissGame.state.san < wardMissSanBefore && wardMissCombat.wardUsed === true);
+ok('铃铛项圈首次未触发后不再补掷', wardMissCombat.damageTaken > wardMissDamageBefore && wardMissCombat.wardUsed === true);
 const wardMissHpBefore = wardMissGame.state.hp;
 wardMissCombat.addAction('aim');
 wardMissCombat.execute();
@@ -1022,6 +1023,8 @@ const combatSan = new Game(2468);
 combatSan.startPrologue();
 skipStory(combatSan);
 combatSan.prologue.startBattle('cat');
+// 去掉「执手同往」的每回合回心，单独验证战斗掉心会累积红色思念。
+combatSan.state.cards = combatSan.state.cards.filter((card) => card.id !== 'encouragement');
 const redBefore = combatSan.state.pro.yearning.red;
 combatSan.combat.enemyTurnIndex = 1;
 combatSan.combat.enemyAct();
@@ -1102,6 +1105,8 @@ phBreak.startPrologue();
 skipStory(phBreak);
 phBreak.state.pro.yearning = { red: 0, blue: 0, count: 0 };
 phBreak.state.san = 20;
+// 单独验证转阶段固定失去 5 点心；每回合回心在别的用例里验证。
+phBreak.state.cards = phBreak.state.cards.filter((card) => card.id !== 'encouragement');
 phBreak.prologue.startBattle('phantom');
 phBreak.combat.sureHit = true;
 phBreak.combat.enemyHp = 1;
@@ -1316,6 +1321,65 @@ ok('序章可以存档', proSave.saveGame(3) === true);
 proSave.state.hp = 15;
 ok('序章读档恢复状态', proSave.loadGame(3) === true && proSave.mode === 'prologue' && proSave.state.hp === 9 && proSave.state.pro.progress === 33);
 proSave.deleteSave(3);
+
+// ── 战斗系统细节：空手、回合结算顺序、战斗记录分回合 ─────────────
+{
+  const fistsGame = new Game(3131);
+  fistsGame.startPrologue();
+  skipStory(fistsGame);
+  ok(
+    '序章初始空手只作为默认状态，不在背包里',
+    fistsGame.state.equipment.weapon === 'fists' && !fistsGame.state.inventory.some((e) => e.id === 'fists'),
+  );
+  fistsGame.prologue.giveItem('baseball_bat');
+  ok(
+    '自动装备球棒后背包不出现空手',
+    fistsGame.state.equipment.weapon === 'baseball_bat' &&
+      !fistsGame.state.inventory.some((e) => e.id === 'fists'),
+  );
+  fistsGame.unequip('weapon');
+  ok(
+    '卸下武器后回到空手，空手仍不进入背包',
+    fistsGame.weapon().id === 'fists' && !fistsGame.state.inventory.some((e) => e.id === 'fists'),
+  );
+  fistsGame.state.inventory.push({ id: 'fists', uses: 1 });
+  fistsGame.prologue.restore();
+  ok('旧存档里的空手在恢复时被清理', !fistsGame.state.inventory.some((e) => e.id === 'fists'));
+}
+{
+  const orderGame = new Game(4242);
+  orderGame.startPrologue();
+  skipStory(orderGame);
+  orderGame.state.san = 10;
+  // 执手同往：每回合回复 1 心；幻听：每回合失去 1 心。
+  orderGame.state.cards.push({ id: 'hallucination' });
+  orderGame.prologue.startBattle('cat');
+  const oc = orderGame.combat;
+  oc.addAction('aim');
+  oc.execute();
+  const texts = oc.log.map((entry) => entry.text);
+  const at = (part) => texts.findIndex((text) => text.includes(part));
+  const iPlayer = at('深吸一口气');
+  const iEnemy = at('前爪伸得很长');
+  const iRegen = at('让你缓过来');
+  const iDrain = at('脑子里的声音');
+  ok(
+    '回合顺序：我方行动 → 敌方行动 → 每回合回复 → 每回合失去心',
+    iPlayer >= 0 && iPlayer < iEnemy && iEnemy < iRegen && iRegen < iDrain,
+    `${iPlayer},${iEnemy},${iRegen},${iDrain}`,
+  );
+  ok('首回合的战斗记录带第 1 回合标记', oc.log.every((entry) => entry.round === 1) && oc.round === 2);
+  const beforeSecond = oc.log.length;
+  oc.addAction('aim');
+  oc.execute();
+  const secondLogs = oc.log.slice(beforeSecond);
+  ok(
+    '第二回合的战斗记录带第 2 回合标记',
+    secondLogs.length > 0 && secondLogs.every((entry) => entry.round === 2) && oc.round === 3,
+  );
+  const uiText = textOf(combatScreen(orderGame, { ui: {}, openPanel() {} }));
+  ok('战斗记录界面按回合分组显示', uiText.includes('第 1 回合') && uiText.includes('第 2 回合'));
+}
 
 const flow = new Game(97531);
 flow.startPrologue();

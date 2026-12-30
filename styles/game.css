@@ -594,6 +594,18 @@
 .log__line--miss { border-left-color: #3a3f44; color: var(--text-faint); }
 .log__line--hurt { border-left-color: var(--blood-2); color: #d9aeae; }
 .log__line--sys { border-left-color: var(--gold); color: #cdbb95; }
+.log__round {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  font-family: var(--mono);
+  font-size: 0.719rem;
+  letter-spacing: 0.18em;
+  color: var(--text-faint);
+}
+.log__round:first-child { margin-top: 0; }
+.log__round::after { content: ''; flex: 1; height: 1px; background: var(--line-2); }
 
 /* 战斗叙述：主视觉。正文用衬线、行距放宽，最新一条加左缘高亮 */
 .log--story { max-height: none; padding: 14px 20px 18px; gap: 11px; }

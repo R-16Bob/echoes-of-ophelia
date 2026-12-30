@@ -224,11 +224,13 @@ export class Game {
           trinkets: Array.isArray(build.equipment.trinkets) ? build.equipment.trinkets.slice(0, 5) : [],
         }
       : deepClone(ALICE.equipment);
-    const inventory = build && Array.isArray(build.inventory)
+    // 空手是「没有武器」时的默认状态，不是一件可以放进背包的装备。
+    const rawInventory = build && Array.isArray(build.inventory)
       ? build.inventory
           .filter((entry) => entry && entry.id)
           .map((entry) => ({ id: entry.id, uses: entry.uses || ITEMS[entry.id]?.maxUses || 1 }))
       : deepClone(ALICE.inventory);
+    const inventory = rawInventory.filter((entry) => entry.id !== 'fists');
     const talents = build && Array.isArray(build.talents) ? [...new Set(build.talents)] : [...ALICE.talents];
     const state = {
       seed,
@@ -458,6 +460,10 @@ export class Game {
     }
     this.state = deepClone(entry.state);
     this.state.playSeconds = entry.playSeconds || 0;
+    // 旧存档可能把默认的「空手」写进了背包，读档时顺手清掉。
+    if (Array.isArray(this.state.inventory)) {
+      this.state.inventory = this.state.inventory.filter((item) => item && item.id && item.id !== 'fists');
+    }
     this.sessionStartedAt = Date.now();
     this.rng = new Rng(entry.rng || randomSeed());
     this.combat = null;
@@ -717,6 +723,7 @@ export class Game {
 
   addItem(itemId) {
     const s = this.state;
+    if (itemId === 'fists') return false;
     const def = getThing(itemId);
     if (!def) return false;
     const existing = s.inventory.find((entry) => entry.id === itemId);
@@ -1360,6 +1367,10 @@ export class Game {
       this.notify('保温杯不能当武器装备。战斗中可以用「抡杯」。');
       return;
     }
+    if (itemId === 'fists') {
+      this.notify('空手不需要装备。');
+      return;
+    }
 
     const def = getEquip(itemId);
     if (!def) {
@@ -1378,7 +1389,8 @@ export class Game {
     if (def.type === 'weapon' || def.type === 'outfit') {
       const current = s.equipment[def.type];
       s.equipment[def.type] = itemId;
-      if (current) s.inventory.push({ id: current, uses: 1 });
+      // 换下的是空手时不回背包：它只是「没有武器」的默认状态。
+      if (current && current !== itemId && current !== 'fists') s.inventory.push({ id: current, uses: 1 });
     } else {
       s.equipment.trinkets.push(itemId);
     }
@@ -1399,8 +1411,8 @@ export class Game {
       if (!current) return;
       removedId = current;
       s.equipment[slot] = null;
-      // 保温杯本来就在背包里，不要复制一份。
-      if (current !== 'thermos') s.inventory.push({ id: current, uses: 1 });
+      // 保温杯本来就在背包里，不要复制一份；空手是默认状态，也不回背包。
+      if (current !== 'thermos' && current !== 'fists') s.inventory.push({ id: current, uses: 1 });
     } else if (slot === 'trinket') {
       const current = s.equipment.trinkets[index];
       if (!current) return;
@@ -1408,7 +1420,7 @@ export class Game {
       s.equipment.trinkets.splice(index, 1);
       s.inventory.push({ id: current, uses: 1 });
     }
-    if (removedId) this.logEvent('item', `卸下「${getThing(removedId)?.name || removedId}」`);
+    if (removedId && removedId !== 'fists') this.logEvent('item', `卸下「${getThing(removedId)?.name || removedId}」`);
     this.clampVitals();
     this.emit();
   }
@@ -1428,6 +1440,7 @@ export class Game {
   equipableItems() {
     return this.state.inventory
       .filter((entry) => {
+        if (entry.id === 'fists') return false;
         try {
           return Boolean(getEquip(entry.id));
         } catch {

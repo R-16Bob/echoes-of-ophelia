@@ -366,7 +366,7 @@ export class Combat {
   }
 
   push(kind, text) {
-    this.log.push({ kind, text });
+    this.log.push({ kind, text, round: this.round });
   }
 
   addAction(skillId, weaponId = null) {
@@ -409,21 +409,9 @@ export class Combat {
     return { hit, chance, consumed: bonus };
   }
 
-  /** 执行排好的行动，然后敌人行动 */
+  /** 执行排好的行动，然后敌人行动，最后结算每回合效果。 */
   execute() {
     if (this.finished || this.queue.length === 0) return;
-    const regen = this.game.mods().sanRegen || 0;
-    if (regen > 0) {
-      const sources = modSources(this.state)
-        .filter((source) => (source.mods.sanRegen || 0) > 0)
-        .map((source) => source.label);
-      const before = this.state.san;
-      this.game.changeSan(regen);
-      if (this.state.san > before) {
-        const label = sources.length === 1 ? `「${sources[0]}」让你缓过来` : '呼吸慢下来';
-        this.push('system', `${label}——心 +${this.state.san - before}。`);
-      }
-    }
     const actions = this.queue.slice();
     this.queue = [];
 
@@ -436,13 +424,10 @@ export class Combat {
     }
 
     // 玩家行动结束、敌人行动之前是演出的检查点：崩解、转阶段、处决的对话都在这里播。
+    // 演出与敌人行动结束后，再由 endRound 统一结算每回合回复/失去 HP、心的效果。
     this.flushCues(() => {
       if (this.finished) return;
       this.enemyAct();
-      // 回合收尾再确认一次：崩解转阶段这类不经过 enemyAct 的心伤害也要立刻抽残响。
-      if (!this.finished && this.game.mode === 'prologue' && this.game.prologue) {
-        this.game.prologue.checkYearning();
-      }
     });
   }
 
@@ -713,8 +698,8 @@ export class Combat {
     if (this.skipTurn) {
       this.skipTurn = false;
       this.push('enemy', `${this.enemy.name}的稳态刚散，这一回合没能起身。`);
-      this.round += 1;
       this.deployPhase2();
+      this.endRound();
       return;
     }
     const pattern = this.enemy.pattern && this.enemy.pattern.length ? this.enemy.pattern : [{ type: 'hp', dmg: 2 }];
@@ -724,14 +709,7 @@ export class Combat {
     const kind = attack.type || (attack.hp ? 'hp' : 'san');
     if (kind === 'none') {
       if (attack.text) this.push('enemy', attack.text);
-      this.tickCardRounds();
-      this.round += 1;
-      if (this.round > 12) {
-        this.push('system', '空气变得黏稠。再来一次，就不知道会从里面带出什么了。');
-      }
-      if (this.game.mode === 'prologue' && this.game.prologue) {
-        this.game.prologue.checkYearning();
-      }
+      this.endRound();
       return;
     }
 
@@ -741,8 +719,6 @@ export class Combat {
         'system',
         action ? `${action}——你侧身让开，它落空了。` : '你侧身让开——它的动作落空了。',
       );
-      this.applyDrain();
-      if (this.game.dead) return this.lose();
       this.endRound();
       return;
     }
@@ -779,9 +755,31 @@ export class Combat {
     if (lost > 0) audio.sfx('hurt');
     if (this.game.dead) return this.lose();
 
-    this.applyDrain();
-    if (this.game.dead) return this.lose();
     this.endRound();
+  }
+
+  /**
+   * 每回合结算：在玩家行动、演出与敌方行动之后执行。
+   * 顺序：每回合回复心 → 每回合失去 HP / 心。
+   */
+  applyRoundEffects() {
+    this.applyRegen();
+    if (this.finished || this.game.dead) return;
+    this.applyDrain();
+  }
+
+  applyRegen() {
+    const regen = this.game.mods().sanRegen || 0;
+    if (regen <= 0) return;
+    const sources = modSources(this.state)
+      .filter((source) => (source.mods.sanRegen || 0) > 0)
+      .map((source) => source.label);
+    const before = this.state.san;
+    this.game.changeSan(regen);
+    if (this.state.san > before) {
+      const label = sources.length === 1 ? `「${sources[0]}」让你缓过来` : '呼吸慢下来';
+      this.push('system', `${label}——心 +${this.state.san - before}。`);
+    }
   }
 
   applyDrain() {
@@ -789,8 +787,15 @@ export class Combat {
     if (!drain) return;
     const before = this.state.san;
     this.game.changeSan(-drain);
-    const lost = Math.max(0, before - this.state.san);
-    if (lost > 0) this.push('enemy', `脑子里的声音没有停——心 -${lost}。`);
+    const diff = this.state.san - before;
+    if (diff < 0) this.push('enemy', `脑子里的声音没有停——心 -${-diff}。`);
+    else if (diff > 0) {
+      const sources = modSources(this.state)
+        .filter((source) => (source.mods.sanPerRound || 0) < 0)
+        .map((source) => source.label);
+      const label = sources.length === 1 ? `「${sources[0]}」` : '每回合';
+      this.push('system', `${label}——心 +${diff}。`);
+    }
   }
 
   /** 回合数到期的觉醒（如「先知微光」三回合）在这里退场。 */
@@ -810,6 +815,12 @@ export class Combat {
   }
 
   endRound() {
+    this.applyRoundEffects();
+    if (this.finished) return;
+    if (this.game.dead) {
+      this.lose();
+      return;
+    }
     this.tickCardRounds();
     this.round += 1;
     if (this.round > 12) {

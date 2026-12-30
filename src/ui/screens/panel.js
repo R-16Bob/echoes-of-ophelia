@@ -382,7 +382,7 @@ export function characterPanel(game, app) {
         h(
           'div',
           { class: 'legal' },
-          h('span', {}, `武器：${equipName(s.equipment.weapon)}`),
+          h('span', {}, `武器：${s.equipment.weapon && s.equipment.weapon !== 'fists' ? equipName(s.equipment.weapon) : '空手'}`),
           h('span', {}, `服装：${equipName(s.equipment.outfit)}`),
           h('span', {}, `饰品：${s.equipment.trinkets.filter(Boolean).map(equipName).join(' / ') || '—'}`),
         ),
@@ -538,13 +538,15 @@ export function inventoryPanel(game, app) {
 }
 
 function slotRow(slot, id, game) {
+  // 空手等同于「没有装备武器」：不显示卸下按钮，也不该作为装备出现在背包。
+  const shownId = slot === 'weapon' && id === 'fists' ? null : id;
   // 武器要用「当前实际武器」：保温杯的伤害会随剩余水量变化。
-  const def = slot === 'weapon' ? game.weapon() : getEquip(id);
+  const def = slot === 'weapon' ? game.weapon() : getEquip(shownId);
   return h(
     'div',
-    { class: `slot ${id ? '' : 'slot--empty'}`.trim() },
+    { class: `slot ${shownId ? '' : 'slot--empty'}`.trim() },
     h('div', { class: 'slot__label' }, SLOT_LABEL[slot] || slot),
-    h('div', { class: 'slot__name' }, id ? equipName(id) : slot === 'weapon' ? '空手' : '空'),
+    h('div', { class: 'slot__name' }, shownId ? equipName(shownId) : slot === 'weapon' ? '空手' : '空'),
     def && slot === 'weapon'
       ? h(
           'div',
@@ -552,10 +554,10 @@ function slotRow(slot, id, game) {
           `伤害 ${def.damage} · ${DAMAGE_TYPES[def.damageType]?.name || '—'} · 命中 ${Math.round(def.acc * 100)}% · ${def.speed}t`,
         )
       : null,
-    id
+    shownId
       ? h('button', { class: 'btn btn--small btn--quiet', onclick: () => game.unequip(slot, 0) }, '卸下')
       : null,
-    id ? equipTip(def, { weapon: slot === 'weapon' }) : null,
+    shownId ? equipTip(def, { weapon: slot === 'weapon' }) : null,
   );
 }
 

@@ -210,6 +210,20 @@ function timelineBody(game, combat) {
 
 /* ---------- 战斗叙述（主视觉） ---------- */
 
+function storyLines(combat) {
+  const nodes = [];
+  let lastRound = null;
+  for (const line of combat.log) {
+    const round = line.round || 1;
+    if (round !== lastRound) {
+      nodes.push(h('div', { class: 'log__round' }, `第 ${round} 回合`));
+      lastRound = round;
+    }
+    nodes.push(h('div', { class: `log__line log__line--${logKind(line.kind)}` }, line.text));
+  }
+  return nodes;
+}
+
 function storyBlock(combat) {
   return h(
     'div',
@@ -223,7 +237,7 @@ function storyBlock(combat) {
     h(
       'div',
       { class: 'log log--story' },
-      combat.log.map((line) => h('div', { class: `log__line log__line--${logKind(line.kind)}` }, line.text)),
+      storyLines(combat),
     ),
   );
 }

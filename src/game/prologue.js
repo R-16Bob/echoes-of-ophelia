@@ -111,6 +111,10 @@ export class Prologue {
     this.state = this.game.state;
     this.state.mode = 'prologue';
     this.game.mode = 'prologue';
+    // 空手是默认状态，不应作为装备留在背包里（兼容旧存档）。
+    if (Array.isArray(this.state.inventory)) {
+      this.state.inventory = this.state.inventory.filter((entry) => entry && entry.id && entry.id !== 'fists');
+    }
     const p = this.p;
     // 商店状态只存 id/sold，价格与文案从当前定义补回。
     if (Array.isArray(p.shopStock)) {
@@ -883,9 +887,11 @@ export class Prologue {
   // ── 道具 / 商店 ──────────────────────────────────────
 
   giveItem(id, uses) {
+    if (id === 'fists') return false;
     const equip = getEquip(id);
     if (equip) {
       if (equip.type === 'weapon') {
+        if (this.state.equipment.weapon === id) return true;
         if (!this.state.inventory.some((e) => e.id === id)) {
           this.state.inventory.push({ id, uses: 1 });
         }
