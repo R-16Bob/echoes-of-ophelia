@@ -14,6 +14,7 @@
     "test": "node scripts/verify.mjs && node scripts/smoke.mjs 6",
     "shot": "node scripts/shot.mjs",
     "sim": "node scripts/smoke.mjs 20",
-    "balance": "node scripts/balance.mjs 12"
+    "balance": "node scripts/balance.mjs 12",
+    "img": "py -3.9 scripts/compress-image.py"
   }
 }

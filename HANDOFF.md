@@ -32,7 +32,7 @@ npm run build:site       # 打包 dist/，用于静态托管
 
 - 目录：`F:\DSHWorkSpace\OurGame`
 - 零依赖：原生 ES Module + 静态服务器，没有打包器、框架或 npm 依赖；开发时直接 `node server.mjs`，部署时用 `npm run build:site` 复制出 `dist/`。
-- 资源：BGM/SE 在 `assets/audio/`，立绘与场景图在 `assets/images/`，剧情表情半身像在 `assets/images/faces/<角色id>/`。
+- 资源：BGM/SE 在 `assets/audio/`；场景插画在 `assets/images/scenes/`（WebP），角色立绘（CA）在 `assets/images/CA/characters/`（WebP），旧占位 SVG 与 `alice.jpg` / `ophelia.jpg` 仍在 `assets/images/`，剧情表情半身像在 `assets/images/faces/<角色id>/`。压图工具：`npm run img -- <文件>`（`scripts/compress-image.py`）。
 
 ---
 

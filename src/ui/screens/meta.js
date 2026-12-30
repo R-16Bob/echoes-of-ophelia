@@ -5,13 +5,14 @@ import { prose, windowPanel } from '../common.js';
 import { PROLOGUE } from '../../data/story.js';
 import { ALICE } from '../../data/character.js';
 import { TALENTS } from '../../data/talents.js';
+import { artOf } from '../../data/art.js';
 
 export function titleScreen(game, app) {
   const latest = game.latestSave();
   return h(
     'div',
     { class: 'screen title' },
-    h('div', { class: 'title__bg' }, h('img', { src: 'assets/images/title_bg.png', alt: '' })),
+    h('div', { class: 'title__bg' }, h('img', { src: artOf('title_bg'), alt: '' })),
     h(
       'div',
       { class: 'title__left' },
@@ -118,7 +119,7 @@ export function prologueScreen(game, app) {
   return h(
     'div',
     { class: 'screen curtain' },
-    h('div', { class: 'curtain__art' }, h('img', { src: 'assets/images/title_bg.png', alt: '' })),
+    h('div', { class: 'curtain__art' }, h('img', { src: artOf('title_bg'), alt: '' })),
     h(
       'div',
       { class: 'curtain__body fade-up' },

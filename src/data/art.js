@@ -1,11 +1,13 @@
 // 插画位登记表。
-// 先由占位图填充；替换真实图片时只改这里，或直接把同名文件覆盖到 assets/images/。
+// 场景插画在 assets/images/scenes/（WebP），角色立绘在 assets/images/CA/characters/（WebP）；
+// 占位 SVG 与旧立绘（alice.jpg / ophelia.jpg）仍在 assets/images/。替换图片时只改这里。
 export const ART = {
-  title_bg: 'assets/images/title_bg.png',
+  title_bg: 'assets/images/scenes/title_bg.webp',
   alice: 'assets/images/alice.jpg',
-  alice_ca: 'assets/images/alice_CA_0.png',
-  ophelia_ca: 'assets/images/ophelia_CA_0.png',
+  alice_ca: 'assets/images/CA/characters/alice.webp',
+  ophelia_ca: 'assets/images/CA/characters/ophelia.webp',
   ophelia: 'assets/images/ophelia.jpg',
+  dream: 'assets/images/scenes/dream.webp',
   gate: 'assets/images/gate.svg',
   hall: 'assets/images/hall.svg',
   council: 'assets/images/council.svg',
