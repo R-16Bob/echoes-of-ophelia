@@ -217,7 +217,7 @@ function faceOptions(cast) {
   return Object.entries(cast.faces).map(([name, face]) => ({
     value: name,
     label: face.label ? `${face.label}（${name}）` : name,
-    src: `${cast.dir}/${name}.png`,
+    src: `${cast.dir}/${name}.webp`,
   }));
 }
 

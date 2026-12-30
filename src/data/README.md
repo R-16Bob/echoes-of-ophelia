@@ -108,8 +108,9 @@
 
 每个角色登记 `name`（显示名）、`side`（左 / 右站位）、`dir`（表情图目录）、`defaultFace` 和 `faces`。
 
-- 表情是**一个表情一个文件**：`<dir>/<表情名>.png`（规格与提示词见 `assets/images/faces/README.md`）。
+- 表情是**一个表情一个文件**：`<dir>/<表情名>.webp`（带 alpha 的 WebP；规格与提示词见 `assets/images/faces/README.md`）。
 - `faces` 里每个表情有 `label`（下拉里显示的名字）、`scale` 与 `top`：按图量出来的显示修正，让同一角色各张表情的头大小和头顶高度一致。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回来。**
+- 表情图入库为带 alpha 的 `.webp`（`node scripts/measure-faces.mjs` 需要 Pillow 才能读 WebP，本机用 `py -3.9`）。
 - 新增角色只要加一条数据，再在场景的 `cast` 里写上它。
 
 ## 还没搬进来的

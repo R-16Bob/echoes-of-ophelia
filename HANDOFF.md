@@ -93,7 +93,7 @@ main.js
 | `src/editor/validate.js` | 必填 / 取值 / 引用完整性 + 跨表规则 |
 | `src/editor/main.js` `form.js` `preview*.js` | 编辑器界面、schema 驱动表单、iframe 预览 |
 | `src/data/prologue/script.json` | 剧情脚本（`.js` 只是薄封装）：A0/A1/A2/B1/B2/A3/A4/C1/D1/ED、after 场景与战斗内演出 `cue_*` 小场景。场景带 `bg` / `cast` / `next` / `choice`（结尾分支选项），台词行 `who` 是角色 id、`face` 是表情名 |
-| `src/data/cast.json` | 剧情角色表（`.js` 只是薄封装）：`CAST`（名字、站位、表情目录、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.png` |
+| `src/data/cast.json` | 剧情角色表（`.js` 只是薄封装）：`CAST`（名字、站位、表情目录、表情表）、`NARRATOR`、`getCast` / `getFace` / `faceSrc`；表情图在 `assets/images/faces/<角色id>/<表情名>.webp` |
 | `src/data/prologue/rooms.js` | 西馆平面结构 `PROLOGUE_ROOMS`（6 间房：坐标 `at`、连通 `links`、解锁 `unlock`、封门 `seal`、安全屋 `safehouse`）、`ROOM_ORDER`、`getRoom(id)` |
 | `src/data/prologue/flow.js` | 剧情流程 `PROLOGUE_FLOW`（阈值 `at` + 推进房间 `room` + 里程碑 `milestone` + `flags`/`grant`/`tasks`）、`getFlowNode(id)` |
 | `src/data/prologue/events.js` | 事件卡 `DUO_EVENTS`（15 张）、`ALONE_EVENTS`（8 张）、`GENERAL_EVENTS`（7 张泛用）、`getPrologueEvent(id)`、`eventFitsRoom`、`isRoomExclusive` |
@@ -248,7 +248,7 @@ a1_gate: {
 ```
 
 - **角色表 `src/data/cast.js`**：`who` 写角色 id（旁白仍是 `'n'`，即 `NARRATOR`），名字、名字颜色、表情图都来自角色表，加新角色只加一条数据。
-- **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.png`，规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.json`。**
+- **表情图一张一个文件**：`assets/images/faces/<角色id>/<表情名>.webp`（带 alpha 的 WebP，PNG 母版不留在仓库），规格与提示词见该目录的 `README.md`。渲染是「外层裁剪窗口（头顶线 → 对话框上沿）+ 内层整张图」，`scale` / `top` 把同一角色的头大小和头顶高度拉齐。**重新生成或新增表情后跑 `node scripts/measure-faces.mjs`，把建议值填回 `cast.json`。**
 - **版式 C**：表情半身像坐在对话框上沿，说话者高亮（`.is-speaking`），不说话的淡出；某一行没写 `face` 就沿用该角色上一句的表情。
 - 背景三选一：场景的 `bg` → 压暗的现有场景图 → 纯氛围色兜底。
 - **结尾选项（v0.17.1）**：`choice: { prompt?, options: [{ text, hint?, goto }] }` 写在场景上，不是台词行。台词播完 `finishScene()` 把 `p.scene.choosing = true` 并停住，界面换成选项面板（角色全部淡出、隐藏「跳过」）；玩家点选项走 `chooseOption(index)` → `enterTarget(goto)`，与 `next` 共用出口。`skipDialogue()` / 播完最后一句都只会停在选项上，不替玩家选；`chooseOption` 只在 `choosing` 状态生效。有 `choice` 时 `next` 不生效；`cue_*` 不能带 `choice`。开场先播 `a0_prologue`（A0 · 序），再接 `a0_gate`（侧门），按选项分到 `a0_path` / `a0_ask`。
@@ -543,7 +543,7 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
 
 ### 加一张表情
 
-1. 按 `assets/images/faces/README.md` 的规格出图，放到 `assets/images/faces/<角色id>/<表情名>.png`。
+1. 按 `assets/images/faces/README.md` 的规格出图，输出到 `assets/images/faces/<角色id>/<表情名>.webp`（PNG 母版可用 `npm run img -- <png>` 压缩）。
 2. 跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填进 `src/data/cast.json` 的 `faces`（编辑器里也能直接改）。
 3. 剧本里写 `face: '<表情名>'`；`npm run verify` 会检查剧本用的表情都在表里、图都在磁盘上。
 

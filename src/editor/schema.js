@@ -511,8 +511,8 @@ const CAST_FIELDS = [
     type: 'map',
     of: FACE_FIELDS,
     required: true,
-    thumb: (entry, key) => `${entry.dir}/${key}.png`,
-    hint: '一个表情一个文件：<表情图目录>/<表情名>.png；键名就是表情名',
+    thumb: (entry, key) => `${entry.dir}/${key}.webp`,
+    hint: '一个表情一个文件：<表情图目录>/<表情名>.webp；键名就是表情名',
   },
 ];
 

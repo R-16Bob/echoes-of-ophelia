@@ -36,7 +36,7 @@ npm run editor        # 启动并打开 http://127.0.0.1:4173/editor.html
 
 ### 剧情与表情
 
-- 角色表：`src/data/cast.js`；表情图：`assets/images/faces/<角色id>/<表情名>.png`（规格与提示词见该目录的 `README.md`）。
+- 角色表：`src/data/cast.js`；表情图：`assets/images/faces/<角色id>/<表情名>.webp`（规格与提示词见该目录的 `README.md`）。
 - 新增或重新生成表情后跑 `node scripts/measure-faces.mjs`，把建议的 `scale` / `top` 填回 `cast.js`，同一角色的头大小和高度才会一致。
 - 剧情分支：场景可以写 `choice: { prompt, options: [{ text, hint?, goto }] }`；台词播完停在选项上，玩家选一个后按 `goto` 进入另一个场景或固定去处（开局 `a0_gate` 的选项分到 `a0_path` / `a0_ask`）。
 - 战斗内演出：在敌人数据的 `cues` 里把 `break` / `phase2` / `regather` / `execute` 接到剧情小场景。

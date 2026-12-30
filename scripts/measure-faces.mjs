@@ -10,9 +10,31 @@
 
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
+import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
+// 表情图入库是 WebP（带 alpha），Node 没有现成的零依赖 WebP 解码器，
+// 这里借 Pillow（和 scripts/compress-image.py 一样用 py -3.9 / python3）解码成 RGBA。
+const PY_DECODE = `
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert('RGBA')
+sys.stdout.buffer.write(im.width.to_bytes(4, 'big') + im.height.to_bytes(4, 'big') + im.tobytes())
+`;
+function decodeWebp(file) {
+  let bin = 'py', pre = ['-3.9'];
+  try {
+    var buf = execFileSync(bin, [...pre, '-c', PY_DECODE, file], { maxBuffer: 64 << 20 });
+  } catch {
+    buf = execFileSync('python3', ['-c', PY_DECODE, file], { maxBuffer: 64 << 20 });
+  }
+  const w = buf.readUInt32BE(0);
+  const h = buf.readUInt32BE(4);
+  return { w, h, bpp: 4, px: buf.subarray(8) };
+}
+
 function decode(file) {
+  if (file.endsWith('.webp')) return decodeWebp(file);
   const b = readFileSync(file);
   let off = 8;
   let ihdr = null;
@@ -93,8 +115,8 @@ for (const [id, cast] of Object.entries(CAST)) {
   const dir = cast.dir;
   if (!existsSync(dir)) continue;
   for (const name of Object.keys(cast.faces)) {
-    const file = join(dir, `${name}.png`);
-    if (!existsSync(file)) {
+    const file = [`${name}.webp`, `${name}.png`].map((f) => join(dir, f)).find((f) => existsSync(f));
+    if (!file) {
       rows.push({ id, name, missing: true });
       continue;
     }

@@ -1,8 +1,9 @@
 // 剧情角色表：谁出场、长什么样、有哪些表情。
 // 数据在 `cast.json`，这里只做导出与查询；字段与规则见 `src/data/README.md`。
 //
-// 表情是「一个表情一个文件」：assets/images/faces/<角色id>/<表情名>.png，
-// 规格与提示词见 assets/images/faces/README.md。新增表情只要放一张图、在 faces 里加一行。
+// 表情是「一个表情一个文件」：assets/images/faces/<角色id>/<表情名>.webp（带 alpha 的 WebP，
+// 由 PNG 母版经 npm run img 压缩而来），规格与提示词见 assets/images/faces/README.md。
+// 新增表情只要放一张图、在 faces 里加一行。
 //
 // scale / top 是**按图量出来的显示修正**（scripts/measure-faces.mjs）：
 //   scale — 把这一张放大到与同角色其它表情相同的头部大小（取景范围不同的图，头会忽大忽小）
@@ -36,7 +37,7 @@ export function getFace(castId, name) {
 export function faceSrc(castId, name) {
   const cast = getCast(castId);
   if (!cast) return '';
-  return `${cast.dir}/${faceName(castId, name)}.png`;
+  return `${cast.dir}/${faceName(castId, name)}.webp`;
 }
 
 /** 表情名 → 显示用说明（编辑器下拉、校验提示用）。 */
