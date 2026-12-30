@@ -471,7 +471,11 @@ export class App {
     if (root && root.dataset) root.dataset.text = game.settings.textScale === 'lg' ? 'lg' : 'md';
     // 窗口打开时锁住背景滚动；Node 测试垫片没有 body，这里需要判空。
     const body = typeof document !== 'undefined' ? document.body : null;
-    if (body && body.classList) body.classList.toggle('window-open', Boolean(this.ui.panel));
+    if (body && body.classList) {
+      body.classList.toggle('window-open', Boolean(this.ui.panel));
+      // 标题封面是正午语域，样式层据此关掉黑色暗角。
+      body.classList.toggle('is-title', game.screen === 'title');
+    }
     if (game.screen !== 'safe') this.ui.therapy = false;
     if (game.screen !== 'combat') this.ui.switchPicker = false;
 

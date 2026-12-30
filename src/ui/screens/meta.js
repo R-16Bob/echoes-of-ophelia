@@ -12,7 +12,7 @@ export function titleScreen(game, app) {
   return h(
     'div',
     { class: 'screen title' },
-    h('div', { class: 'title__bg' }, h('img', { src: artOf('title_bg'), alt: '' })),
+    h('div', { class: 'title__bg' }, h('img', { src: artOf('title_noon'), alt: '' })),
     h(
       'div',
       { class: 'title__left' },
@@ -96,18 +96,6 @@ export function titleScreen(game, app) {
         h('span', {}, 'DEMO 0.17.1'),
         h('span', {}, '单人文字冒险'),
         h('span', {}, '建议佩戴耳机'),
-      ),
-    ),
-    h(
-      'div',
-      { class: 'title__right' },
-      h(
-        'div',
-        { class: 'title__note' },
-        h('b', {}, '留 言'),
-        '「奥菲莉亚怕黑，怕一个人待着，怕所有会发出声音的旧东西。」',
-        h('br'),
-        '「可是她一个人，在那栋楼里待了三天。」',
       ),
     ),
   );

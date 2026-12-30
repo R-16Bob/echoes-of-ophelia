@@ -3,6 +3,8 @@
 // 占位 SVG 与旧立绘（alice.jpg / ophelia.jpg）仍在 assets/images/。替换图片时只改这里。
 export const ART = {
   title_bg: 'assets/images/scenes/title_bg.webp',
+  // 标题封面（正午语域）：只给标题画面用，序章过场 / 结局仍走 title_bg。
+  title_noon: 'assets/images/scenes/title_noon.webp',
   alice: 'assets/images/alice.jpg',
   alice_ca: 'assets/images/CA/characters/alice.webp',
   ophelia_ca: 'assets/images/CA/characters/ophelia.webp',

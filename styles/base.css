@@ -95,7 +95,10 @@ a { color: var(--mint); }
   background:
     radial-gradient(120% 90% at 50% 45%, transparent 45%, rgba(0, 0, 0, 0.55) 100%),
     linear-gradient(180deg, rgba(0, 0, 0, 0.5), transparent 14%, transparent 86%, rgba(0, 0, 0, 0.55));
+  transition: opacity 0.35s var(--ease);
 }
+/* 标题封面走正午语域：黑色暗角会把阳光压回去，这一屏关掉 */
+body.is-title .vignette { opacity: 0; }
 
 /* ---------- 版式 ---------- */
 .screen { min-height: 100vh; display: flex; flex-direction: column; }
@@ -367,9 +370,12 @@ a { color: var(--mint); }
 }
 .icon-btn:hover { border-color: var(--mint-2); color: var(--mint); }
 
-/* ---------- 标题画面 ---------- */
-/* 目标：所有内容一屏可见。留白、标题字号和按钮高度都参与视口高度计算，
-   矮屏自动收紧；极端矮屏才退化为左栏内部滚动，绝不裁掉按钮。 */
+/* ---------- 标题画面（正午语域） ----------
+   目标：所有内容一屏可见。留白、标题字号和按钮高度都参与视口高度计算，
+   矮屏自动收紧；极端矮屏才退化为左栏内部滚动，绝不裁掉按钮。
+   封面走序章「西馆的午后」的正午语域：背景不压暗、不叠黑幕，只在左侧铺一层
+   暖白雾托住文字。文字一律深墨褐；青绿只留给「可以进入」的序章按钮；
+   这里不用血红——那一色留给缎带湿掉的那一刻。 */
 .title {
   --title-pad-x: clamp(22px, 5vw, 90px);
   --title-pad-y: clamp(14px, 2.6vh, 48px);
@@ -380,23 +386,40 @@ a { color: var(--mint); }
   --title-btn-pad: clamp(6px, 1.05vh, 13px);
   --title-tool-pad: clamp(5px, 0.8vh, 9px);
   --title-meta-gap: clamp(10px, 1.6vw, 18px);
+  /* 墨色三级：对暖白雾（约 #f3eee3）约 13:1 / 8:1 / 4.8:1 */
+  --noon-ink: #1f1b16;
+  --noon-ink-2: #4a4238;
+  --noon-ink-3: #6f6658;
+  --noon-line: rgba(52, 44, 34, 0.2);
+  --noon-paper: rgba(253, 250, 244, 0.62);
   position: relative;
   height: 100vh;
   height: 100dvh;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  /* 注意：.screen 是 column 方向，这里必须显式写回 row，否则左栏高度会塌成内容高度 */
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
   overflow: hidden;
 }
-.title__bg { position: absolute; inset: 0; }
-.title__bg img { width: 100%; height: 100%; object-fit: cover; filter: brightness(0.62) saturate(0.75); }
+.title__bg { position: absolute; inset: 0; overflow: hidden; }
+.title__bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* 只轻轻收一点饱和，不动亮度：正午的光要留住 */
+  filter: saturate(0.95);
+  transform-origin: 62% 46%;
+  animation: titleDrift 46s ease-in-out infinite alternate;
+}
+/* 暖白雾：只罩住左侧文字区，55% 左右就散尽，右半边还给校舍与铁门 */
 .title__bg::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(90% 80% at 28% 50%, rgba(4, 6, 9, 0.92) 0%, rgba(4, 6, 9, 0.55) 45%, transparent 75%),
-    linear-gradient(180deg, rgba(4, 6, 9, 0.65), transparent 30%, rgba(4, 6, 9, 0.9));
+    linear-gradient(90deg, rgba(251, 247, 239, 0.86) 0%, rgba(251, 247, 239, 0.8) 16%, rgba(251, 247, 239, 0.64) 30%, rgba(251, 247, 239, 0.3) 46%, rgba(251, 247, 239, 0.1) 58%, rgba(251, 247, 239, 0) 66%),
+    linear-gradient(180deg, rgba(253, 250, 244, 0.24) 0%, rgba(253, 250, 244, 0) 16%, rgba(253, 250, 244, 0) 80%, rgba(251, 247, 239, 0.28) 100%);
 }
 .title__left {
   position: relative;
@@ -406,6 +429,7 @@ a { color: var(--mint); }
   justify-content: flex-start;
   gap: var(--title-gap);
   min-height: 0;
+  width: min(760px, 100%);
   padding: var(--title-pad-y) var(--title-pad-x);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -414,37 +438,80 @@ a { color: var(--mint); }
 .title__left > :first-child { margin-top: auto; }
 .title__left > :last-child { margin-bottom: auto; }
 .title__eyebrow { display: flex; align-items: center; gap: 14px; }
-.title__eyebrow .kicker { line-height: 1.35; }
-.title__eyebrow span { width: clamp(24px, 3vw, 42px); height: 1px; background: var(--blood); opacity: 0.8; }
+.title__eyebrow .kicker { line-height: 1.35; color: var(--noon-ink-2); }
+.title__eyebrow span { width: clamp(24px, 3vw, 42px); height: 1px; background: var(--noon-ink-2); opacity: 0.5; }
 .title__name {
   font-family: var(--serif);
   font-size: var(--title-name-size);
   line-height: 1.02;
   letter-spacing: 0.12em;
-  color: var(--bone);
-  text-shadow: 0 0 60px rgba(143, 224, 182, 0.14), 0 10px 40px rgba(0, 0, 0, 0.8);
-  animation: titleFlicker 9s infinite;
+  white-space: nowrap;
+  color: var(--noon-ink);
+  text-shadow: 0 0 40px rgba(255, 252, 244, 0.8), 0 1px 0 rgba(255, 255, 255, 0.5);
+  /* 不用闪烁（那是恐怖片的语言）：改成极慢的光晕呼吸 */
+  animation: titleBreath 11s ease-in-out infinite;
 }
-.title__sub { font-family: var(--serif); font-size: var(--title-sub-size); line-height: 1.4; letter-spacing: 0.34em; color: var(--text-dim); }
+.title__sub { font-family: var(--serif); font-size: var(--title-sub-size); line-height: 1.4; letter-spacing: 0.34em; color: var(--noon-ink-2); }
 .title__menu { display: flex; flex-direction: column; gap: var(--title-menu-gap); width: min(330px, 100%); margin-top: clamp(0px, 1vh, 10px); }
-.title__menu .btn { padding: var(--title-btn-pad) 18px; line-height: 1.35; background: rgba(8, 11, 15, 0.6); border-color: rgba(42, 52, 64, 0.8); }
-.title__tools { display: flex; gap: var(--title-menu-gap); }
-.title__tools .btn { flex: 1; padding: var(--title-tool-pad) 13px; font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.16em; }
-.title__flash { margin-top: clamp(2px, 0.6vh, 8px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.08em; color: var(--mint); }
-.title__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--title-meta-gap); margin-top: clamp(4px, 1vh, 12px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.2em; color: var(--text-faint); }
-.title__right { position: relative; z-index: 2; display: flex; align-items: flex-end; justify-content: flex-end; min-height: 0; padding: clamp(16px, 3vw, 60px); }
-.title__note {
-  max-width: 260px;
-  padding: clamp(10px, 1.8vh, 18px) 20px;
-  border: 1px solid rgba(42, 52, 64, 0.7);
-  background: rgba(6, 8, 12, 0.55);
-  font-family: var(--serif);
-  font-size: clamp(0.8125rem, 1.4vh, 0.875rem);
-  line-height: 1.8;
-  color: var(--text-dim);
-  transform: rotate(-1.2deg);
+/* 无框文字行：平时只有字，hover 才浮起一层暖白并长出墨线 */
+.title__menu .btn {
+  padding: var(--title-btn-pad) 14px;
+  line-height: 1.35;
+  color: var(--noon-ink);
+  background: transparent;
+  border-color: transparent;
 }
-.title__note b { display: block; margin-bottom: clamp(4px, 1vh, 8px); font-weight: 500; color: var(--blood); letter-spacing: 0.2em; font-size: 0.781rem; }
+.title__menu .btn::before { background: var(--noon-ink-2); }
+.title__menu .btn .faint { color: var(--noon-ink-3); }
+.title__menu .btn:hover:not(:disabled),
+.title__menu .btn:focus-visible:not(:disabled) {
+  color: var(--noon-ink);
+  border-color: transparent;
+  background: var(--noon-paper);
+  outline: none;
+}
+.title__menu .btn:active:not(:disabled) { transform: translateX(2px); }
+.title__menu .btn:disabled {
+  color: rgba(74, 66, 56, 0.62);
+  background: transparent;
+  border-color: transparent;
+}
+.title__menu .btn:disabled::before { display: none; }
+.title__menu .btn:disabled .faint { color: rgba(111, 102, 88, 0.78); }
+/* 「序章」= 可以进入：唯一带青绿的地方，一条常驻的竖线，hover 时边线也转青 */
+.title__menu .btn--primary {
+  color: var(--noon-ink);
+  background: transparent;
+  border-color: transparent;
+}
+.title__menu .btn--primary::before { background: var(--mint-2); height: 62%; }
+.title__menu .btn--primary:hover:not(:disabled),
+.title__menu .btn--primary:focus-visible:not(:disabled) {
+  border-color: var(--mint-2);
+  background: rgba(253, 250, 244, 0.82);
+}
+.title__tools { display: flex; gap: 22px; padding: 2px 0 2px 14px; }
+.title__tools .btn {
+  flex: 0 0 auto;
+  padding: 2px 0;
+  font-size: 0.781rem;
+  line-height: 1.5;
+  letter-spacing: 0.16em;
+  color: var(--noon-ink-3);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid transparent;
+}
+.title__tools .btn::before { display: none; }
+.title__tools .btn:hover:not(:disabled),
+.title__tools .btn:focus-visible:not(:disabled) {
+  color: var(--noon-ink);
+  background: none;
+  border-bottom-color: var(--noon-ink-2);
+  outline: none;
+}
+.title__flash { margin-top: clamp(2px, 0.6vh, 8px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.08em; color: #2f6b55; }
+.title__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--title-meta-gap); margin-top: clamp(4px, 1vh, 12px); font-size: 0.781rem; line-height: 1.35; letter-spacing: 0.2em; color: var(--noon-ink-2); }
 /* 大字号档位：rem 整体放大约 16%，这里同步收紧标题专用尺寸 */
 html[data-text="lg"] .title {
   --title-pad-y: clamp(10px, 2vh, 36px);
@@ -454,12 +521,13 @@ html[data-text="lg"] .title {
   --title-btn-pad: clamp(4px, 0.9vh, 10px);
   --title-tool-pad: clamp(3px, 0.6vh, 7px);
 }
-@keyframes titleFlicker {
-  0%, 92%, 100% { opacity: 1; }
-  93% { opacity: 0.55; }
-  94% { opacity: 1; }
-  96% { opacity: 0.72; }
-  97% { opacity: 1; }
+@keyframes titleBreath {
+  0%, 100% { text-shadow: 0 0 34px rgba(255, 252, 244, 0.66), 0 1px 0 rgba(255, 255, 255, 0.5); }
+  50% { text-shadow: 0 0 66px rgba(255, 249, 232, 1), 0 1px 0 rgba(255, 255, 255, 0.5); }
+}
+@keyframes titleDrift {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
 }
 
 /* ---------- 过场 / 结局 ---------- */
@@ -479,7 +547,8 @@ html[data-text="lg"] .title {
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
 body.reduce-motion .grain,
-body.reduce-motion .title__name { animation: none; }
+body.reduce-motion .title__name,
+body.reduce-motion .title__bg img { animation: none; }
 body.reduce-motion .art img { transition: none; }
 body.reduce-motion .fade-up,
 body.reduce-motion .fade-in { animation-duration: 0.01s; }
@@ -492,9 +561,12 @@ body.reduce-motion .fade-in { animation-duration: 0.01s; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
-  .title { grid-template-columns: 1fr; }
-  .title__right { display: none; }
-  .title__bg::after { background: linear-gradient(180deg, rgba(4, 6, 9, 0.7), rgba(4, 6, 9, 0.35) 40%, rgba(4, 6, 9, 0.95)); }
+  /* 窄屏：文字栏铺满，暖白雾改成自上而下消散。
+     文字组垂直居中后会一直延伸到八成高度，所以雾到底部也要留够浓度，否则深墨字会掉进草地里。 */
+  .title__left { width: 100%; }
+  .title__bg::after {
+    background: linear-gradient(180deg, rgba(251, 247, 239, 0.6) 0%, rgba(251, 247, 239, 0.84) 14%, rgba(251, 247, 239, 0.8) 56%, rgba(251, 247, 239, 0.68) 86%, rgba(251, 247, 239, 0.38) 100%);
+  }
   .hud { flex-wrap: wrap; gap: 10px 16px; }
   .hud__bars { order: 3; flex-basis: 100%; max-width: none; }
   .hud__id { min-width: 0; }

@@ -173,7 +173,8 @@ OurGame/
 
 | key | 用途 | 建议尺寸 | 现有文件 |
 | --- | --- | --- | --- |
-| `title_bg` | 标题 / 序章 / 结局背景 | 1600×900 | `title_bg.svg` |
+| `title_noon` | 标题封面（正午语域，只给标题画面用） | 1672×941 | `scenes/title_noon.webp` |
+| `title_bg` | 序章过场 / 结局背景 | 1600×900 | `title_bg.svg` |
 | `alice` | 爱丽丝立绘（侧栏、角色卡） | 600×900（2:3） | `alice.svg` |
 | `gate` | 校门·前庭 | 900×506 | `gate.svg` |
 | `hall` | 教学楼走廊 | 900×506 | `hall.svg` |
