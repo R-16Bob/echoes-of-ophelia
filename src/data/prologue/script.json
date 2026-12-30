@@ -2,8 +2,8 @@
   "a0_prologue": {
     "id": "a0_prologue",
     "bgm": "prologueWarm",
-    "title": "A0 · 序",
-    "bg": "gate",
+    "title": "A0 · 梦",
+    "bg": "dream",
     "next": "a0_gate",
     "lines": [
       {
@@ -31,9 +31,7 @@
         "text": "每一次，都是这样醒来。"
       }
     ],
-    "cast": [
-      "alice"
-    ]
+    "cast": []
   },
   "a0_gate": {
     "id": "a0_gate",
@@ -47,7 +45,7 @@
     "lines": [
       {
         "who": "n",
-        "text": "蝉鸣。山风。你在侧门前回过神来——不记得自己走了多久。"
+        "text": "蝉鸣。山风。你在侧门前回过神来——不记得自己是什么时候来的。"
       },
       {
         "who": "n",
@@ -69,13 +67,13 @@
       },
       {
         "who": "alice",
-        "face": "neutral2",
+        "face": "surprised",
         "text": "你是……"
       },
       {
         "who": "ophelia",
-        "face": "neutral",
-        "text": "是不是又睡迷糊了？还记得我是谁吗？"
+        "face": "sigh_tired",
+        "text": "是不是又睡迷糊了？小爱丽丝~还记得我是谁吗？"
       },
       {
         "who": "n",
@@ -100,10 +98,6 @@
         "who": "ophelia",
         "face": "smile",
         "text": "那走吧？今天可是约好在这里『约会』的哦。"
-      },
-      {
-        "who": "n",
-        "text": "女孩在等着你的回应。"
       }
     ],
     "choice": {
@@ -138,8 +132,8 @@
       },
       {
         "who": "ophelia",
-        "face": "smile",
-        "text": "不行不行。约都约好了，可不许放我鸽子。"
+        "face": "angry",
+        "text": "不行不行。约都约好了，可不许装傻。"
       },
       {
         "who": "n",
@@ -177,7 +171,7 @@
       },
       {
         "who": "n",
-        "text": "风里有百合香。远处，好像有合唱。"
+        "text": "风里有百合香。远处，好像有合唱声。"
       },
       {
         "who": "n",
@@ -195,12 +189,12 @@
       },
       {
         "who": "n",
-        "text": "她顺着看过去。只有齐膝的草，在无风处轻轻伏下去。"
+        "text": "她顺着你的目光看过去。那里只有齐膝的草，在无风处轻轻伏下去。"
       },
       {
         "who": "alice",
         "face": "surprised",
-        "text": "……没什么。"
+        "text": "……没什么。可能是我眼花了。"
       },
       {
         "who": "ophelia",
@@ -209,7 +203,7 @@
       },
       {
         "who": "n",
-        "text": "她朝你伸出手。掌心向上，很暖。"
+        "text": "她微笑着朝你伸出手。"
       }
     ],
     "choice": {
@@ -228,7 +222,6 @@
       ]
     }
   },
-
   "a2_infirmary": {
     "id": "a2_infirmary",
     "bgm": "prologueWarm",

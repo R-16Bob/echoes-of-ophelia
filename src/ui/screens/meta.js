@@ -18,14 +18,14 @@ export function titleScreen(game, app) {
       { class: 'title__left' },
       h('div', { class: 'title__eyebrow' }, h('span', {}), h('div', { class: 'kicker' }, 'A TEXT HORROR ROGUELIKE')),
       h('h1', { class: 'title__name' }, '残响学园'),
-      h('div', { class: 'title__sub' }, '爱丽丝与失踪的奥菲莉亚'),
+      h('div', { class: 'title__sub' }, 'Echoes of Ophelia'),
       h(
         'div',
         { class: 'title__menu' },
         h(
           'button',
           { class: 'btn btn--primary btn--block', dataset: { sfx: 'confirm' }, onclick: () => game.startPrologue() },
-          h('span', {}, '序 章 · 西 馆 的 午 后'),
+          h('span', {}, '序 章'),
           h('span', { class: 'faint' }, 'PROLOGUE'),
         ),
         // 正篇入口暂时下线：恢复时在此加回调用 game.newGame() 的按钮即可。
