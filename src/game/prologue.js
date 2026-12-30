@@ -523,7 +523,8 @@ export class Prologue {
     if (!req) return { ok: true };
     const s = this.state;
     if (req.item) {
-      const ok = s.inventory.some((entry) => entry.id === req.item);
+      // 装备中的物品会离开背包，但玩家依然算持有它。
+      const ok = this.game.ownsThing(req.item);
       const def = getThing(req.item);
       return ok ? { ok: true } : { ok: false, reason: `需要持有「${req.label || (def ? def.name : req.item)}」` };
     }

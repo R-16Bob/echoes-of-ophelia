@@ -6,6 +6,7 @@ process.env.ALICE_TEST = '1';
 const { Game } = await import('../src/game/game.js');
 const { nextStop, passedStop } = await import('../src/data/areas.js');
 const { PROLOGUE_ENEMIES } = await import('../src/data/prologue/enemies.js');
+const { PROLOGUE_EVENTS } = await import('../src/data/prologue/events.js');
 const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/cards.js');
 const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
@@ -639,6 +640,10 @@ ok('序章战斗结束进入剧情', pro.screen === 'pro-dialogue');
 ok('送走黑猫后获得铃铛项圈', pro.state.inventory.some((e) => e.id === 'bell_collar'));
 pro.equipItem('bell_collar');
 ok('铃铛项圈提供幸运与免伤', pro.maxSan === 20 && pro.mods().attr.luk === 1 && pro.mods().firstHitWard === 12);
+ok(
+  '装备中的铃铛项圈仍满足「持有」条件',
+  pro.prologue.choiceAvailable(PROLOGUE_EVENTS.gen_bell.choices[0]).ok,
+);
 
 const leanSave = new Game(9091);
 leanSave.startPrologue();

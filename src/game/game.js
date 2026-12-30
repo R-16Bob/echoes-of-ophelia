@@ -998,8 +998,8 @@ export class Game {
     const req = choice.requires;
     if (!req) return { ok: true };
     if (req.item) {
-      const entry = this.state.inventory.find((e) => e.id === req.item);
-      if (!entry) return { ok: false, reason: `需要「${getThing(req.item)?.name || req.item}」` };
+      // 装备中的物品会离开背包，但玩家依然算持有它。
+      if (!this.ownsThing(req.item)) return { ok: false, reason: `需要「${getThing(req.item)?.name || req.item}」` };
       return { ok: true };
     }
     if (req.talent) {
