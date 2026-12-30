@@ -64,7 +64,7 @@ export class App {
       titleFlash: '',
     };
     this.logOpen = false;
-    this.typewriter = { key: null, full: '', shown: 0, done: true, nextAt: 0, raf: 0, lastShown: -1 };
+    this.typewriter = { key: null, full: '', shown: 0, done: true, nextAt: 0, delay: 0, raf: 0, lastShown: -1 };
     this.typeFlip = false;
     this.game.subscribe(() => this.render());
     this.audio = audio;
@@ -100,13 +100,18 @@ export class App {
     return true;
   }
 
-  prepareTyping(key, text) {
+  /**
+   * 登记要打字的一句。delay 毫秒是开场等待（例如等梦醒转场演完再吐字），
+   * 只在换到新的一句时生效，重复渲染不会重置进度。
+   */
+  prepareTyping(key, text, delay = 0) {
     const t = this.typewriter;
     if (t.key === key && t.full === text) return;
     this.cancelTypingFrame();
     const value = text || '';
     t.key = key;
     t.full = value;
+    t.delay = Math.max(0, Number(delay) || 0);
     t.shown = this.canType() ? 0 : value.length;
     t.done = !this.canType() || !value;
     t.nextAt = 0;
@@ -139,6 +144,7 @@ export class App {
     t.shown = 0;
     t.done = true;
     t.nextAt = 0;
+    t.delay = 0;
     t.lastShown = -1;
   }
 
@@ -180,7 +186,7 @@ export class App {
       this.resetTyping();
       return;
     }
-    if (!t.nextAt) t.nextAt = ts;
+    if (!t.nextAt) t.nextAt = ts + (t.delay || 0);
     let guard = 0;
     const before = t.shown;
     while (t.shown < t.full.length && ts >= t.nextAt && guard++ < t.full.length + 1) {

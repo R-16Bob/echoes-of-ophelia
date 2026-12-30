@@ -52,12 +52,12 @@
   background: rgba(5, 7, 10, 0.9);
 }
 .dlg__bg { position: absolute; inset: 0; pointer-events: none; }
-.dlg__bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.62; }
+.dlg__bg-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.9; }
 .dlg__bg::after {
   content: ''; position: absolute; inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 18%, rgba(143, 224, 182, 0.08), transparent 60%),
-    linear-gradient(180deg, rgba(5, 7, 10, 0.25), rgba(5, 7, 10, 0.9));
+  /* 只留上下两道压边：顶部托住章节标签，底部托住对话框。
+     不叠青绿径向光——青绿是「可以了解、可以动的东西」的代词，不做氛围染色。 */
+  background: linear-gradient(180deg, rgba(5, 7, 10, 0.28) 0%, rgba(5, 7, 10, 0) 18%, rgba(5, 7, 10, 0) 52%, rgba(5, 7, 10, 0.5) 80%, rgba(5, 7, 10, 0.9) 100%);
 }
 .dlg__top {
   position: absolute; top: 22px; left: 30px; right: 30px; z-index: 3;
@@ -125,6 +125,62 @@ body.reduce-motion .dlg__text--typing::after { animation: none; opacity: 0.5; }
 .dlg__foot { display: flex; justify-content: space-between; margin-top: 12px; font-size: 0.781rem; letter-spacing: 0.1em; color: var(--text-dim); }
 .dlg__next { animation: dlgPulse 2.4s ease-in-out infinite; }
 @keyframes dlgPulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+/* ── 梦醒转场：a0_gate 开场上下眼睑合拢再睁开，画面由虚到实 ──
+   时长 1.45s 与 prologue.js 的 ENTER_FX_DELAY.wake 对齐，转场期间文字等它演完再打。 */
+.dlg--wake .dlg__bg-img { animation: wakeScene 1.45s ease-out both; }
+.dlg--wake .dlg__stage { animation: wakeScene 1.45s ease-out both; }
+.dlg__wake {
+  position: absolute; inset: 0; z-index: 12;
+  pointer-events: none; overflow: hidden;
+}
+.dlg__lid { position: absolute; left: -2%; right: -2%; height: 58%; }
+.dlg__lid--top {
+  top: 0;
+  background: linear-gradient(180deg, #020305 0%, #05070a 86%, #0b1114 100%);
+  border-bottom-left-radius: 50% 28px;
+  border-bottom-right-radius: 50% 28px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.9);
+  animation: wakeLidTop 1.45s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+.dlg__lid--bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, #020305 0%, #05070a 86%, #0b1114 100%);
+  border-top-left-radius: 50% 28px;
+  border-top-right-radius: 50% 28px;
+  box-shadow: 0 -14px 34px rgba(0, 0, 0, 0.9);
+  animation: wakeLidBottom 1.45s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+/* 闭眼片刻 → 缓缓睁开 → 轻轻眨一下 → 完全睁开 */
+@keyframes wakeLidTop {
+  0% { transform: translateY(0); }
+  14% { transform: translateY(0); }
+  44% { transform: translateY(-72%); }
+  56% { transform: translateY(-66%); }
+  78% { transform: translateY(-104%); }
+  100% { transform: translateY(-106%); }
+}
+@keyframes wakeLidBottom {
+  0% { transform: translateY(0); }
+  14% { transform: translateY(0); }
+  44% { transform: translateY(72%); }
+  56% { transform: translateY(66%); }
+  78% { transform: translateY(104%); }
+  100% { transform: translateY(106%); }
+}
+@keyframes wakeScene {
+  0% { filter: blur(14px) brightness(1.5) saturate(0.6); transform: scale(1.045); }
+  40% { filter: blur(6px) brightness(1.2) saturate(0.8); }
+  100% { filter: none; transform: none; }
+}
+body.reduce-motion .dlg__wake { display: none; }
+body.reduce-motion .dlg--wake .dlg__bg-img,
+body.reduce-motion .dlg--wake .dlg__stage { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dlg__wake { display: none; }
+  .dlg--wake .dlg__bg-img,
+  .dlg--wake .dlg__stage { animation: none; }
+}
 
 /* 结尾选项：对话框位置换成选项面板，角色淡出等玩家选 */
 .dlg--choice .dlg__stage { padding-bottom: 250px; }

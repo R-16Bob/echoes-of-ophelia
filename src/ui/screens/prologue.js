@@ -110,12 +110,6 @@ export function prologueStage(game, app, main) {
 
 // ── 对话 ─────────────────────────────────────────────
 
-/** 当前队伍：序章里奥菲莉亚在不在场看 duo。 */
-function partyCast(game) {
-  const pro = game.state && game.state.pro;
-  return pro && pro.duo === false ? ['alice'] : ['alice', 'ophelia'];
-}
-
 /** 这个角色在第 index 行该用哪个表情：沿用他上一句写明的表情，没有就用默认。 */
 function faceAt(scene, castId, index) {
   for (let i = Math.min(index, scene.lines.length - 1); i >= 0; i -= 1) {
@@ -177,9 +171,19 @@ function choiceBar(choice, total, onChoose) {
 }
 
 /**
+ * 场景开场转场：进入第一个场景是梦醒，用一次眨眼把画面从黑暗里睁开。
+ * 只在该场景第一句播放；下一页或换场景自然消失。
+ */
+const SCENE_ENTER_FX = { a0_gate: 'wake' };
+
+/** 开场转场时长（毫秒），与 prologue.css 里 wake 动画的 1.45s 保持一致；转场期间先不打字。 */
+const ENTER_FX_DELAY = { wake: 1450 };
+
+/**
  * 剧情演出的画面。普通剧情与战斗内演出共用这一份，只是宿主不同：
  * 整屏（screen）或盖在战斗界面上的叠层（overlay）。
- * 版式：表情半身像浮在对话框上方，说话的人亮，其余淡出；不在 cast 里的角色不渲染。
+ * 版式：表情半身像浮在对话框上方，说话的人亮，其余淡出；不在 cast 里的角色不渲染，
+ * cast 为空或未填时不显示任何立绘，只留背景与台词。
  * 结尾有选项（opts.choosing）时，对话框换成选项面板，角色全部淡出等玩家选。
  */
 export function dialogueView(game, app, scene, index, opts = {}) {
@@ -196,7 +200,8 @@ export function dialogueView(game, app, scene, index, opts = {}) {
   const total = scene.lines.length;
   const choice = choosing ? sceneChoice(scene) : null;
   const atChoice = Boolean(choice);
-  const cast = (scene.cast && scene.cast.length ? scene.cast : partyCast(game))
+  const enterFx = !atChoice && index === 0 ? SCENE_ENTER_FX[scene.id] : null;
+  const cast = (Array.isArray(scene.cast) ? scene.cast : [])
     .map((id) => getCast(id))
     .filter(Boolean)
     .sort((a, b) => (a.side === 'right' ? 1 : 0) - (b.side === 'right' ? 1 : 0));
@@ -206,7 +211,9 @@ export function dialogueView(game, app, scene, index, opts = {}) {
   const bgSrc = overlay ? null : (bgKey ? artOf(bgKey) : null);
   const typingKey = `${scene.id || 'scene'}:${index}`;
   const hasTyping = Boolean(app && typeof app.prepareTyping === 'function');
-  if (hasTyping && !atChoice) app.prepareTyping(typingKey, line.text);
+  if (hasTyping && !atChoice) {
+    app.prepareTyping(typingKey, line.text, enterFx ? ENTER_FX_DELAY[enterFx] || 0 : 0);
+  }
   const typing = !atChoice && hasTyping && app.isTyping(typingKey);
   const shownText = atChoice ? '' : hasTyping ? app.visibleTyping(typingKey, line.text) : line.text;
   const handleAdvance = () => {
@@ -217,7 +224,7 @@ export function dialogueView(game, app, scene, index, opts = {}) {
 
   return h(
     'div',
-    { class: `${overlay ? 'dlg dlg--overlay' : 'screen dlg'}${atChoice ? ' dlg--choice' : ''}` },
+    { class: `${overlay ? 'dlg dlg--overlay' : 'screen dlg'}${atChoice ? ' dlg--choice' : ''}${enterFx ? ` dlg--${enterFx}` : ''}` },
     h('div', { class: 'dlg__bg' }, bgSrc ? h('img', { class: 'dlg__bg-img', src: bgSrc, alt: '' }) : null),
     h(
       'div',
@@ -262,6 +269,14 @@ export function dialogueView(game, app, scene, index, opts = {}) {
             h('span', { class: 'dlg__next' }, typing ? '点击显示全部' : '点击继续'),
           ),
         ),
+    enterFx === 'wake'
+      ? h(
+          'div',
+          { class: 'dlg__wake', 'aria-hidden': 'true' },
+          h('div', { class: 'dlg__lid dlg__lid--top' }),
+          h('div', { class: 'dlg__lid dlg__lid--bottom' }),
+        )
+      : null,
   );
 }
 

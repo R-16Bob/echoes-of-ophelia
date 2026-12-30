@@ -11,7 +11,7 @@ const { EROSION_CARDS, AWAKENING_CARDS } = await import('../src/data/prologue/ca
 const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
-const { prologueHud, prologueCardsScreen, prologueCardRevealScreen, prologueDialogueScreen } = await import('../src/ui/screens/prologue.js');
+const { prologueHud, prologueCardsScreen, prologueCardRevealScreen, prologueDialogueScreen, dialogueView } = await import('../src/ui/screens/prologue.js');
 const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
 const { combatScreen } = await import('../src/ui/screens/combat.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
@@ -583,6 +583,57 @@ ok('序章开场没有主线线索', pro.state.pro.tasks.main.clues.length === 0
   ok('选项渲染为可点击按钮', optionButtons.length === 2 && typeof optionButtons[0].__on?.click === 'function');
   optionButtons[1].__on.click();
   ok('点第二个选项按钮后进入对应分支', ui.state.pro.scene.id === 'a0_ask' && !ui.state.pro.scene.choosing);
+
+  const countClass = (node, cls) => {
+    let count = 0;
+    const visit = (n) => {
+      if (!n) return;
+      if (typeof n.className === 'string' && n.className.split(/\s+/).includes(cls)) count += 1;
+      (n.childNodes || []).forEach(visit);
+    };
+    visit(node);
+    return count;
+  };
+  const emptyCastGame = new Game();
+  emptyCastGame.startPrologue();
+  const emptyCastView = prologueDialogueScreen(emptyCastGame, {});
+  ok(
+    '未选出场角色时只显示背景不显示立绘',
+    emptyCastGame.state.pro.scene.id === 'a0_prologue'
+      && countClass(emptyCastView, 'dlg__actor') === 0
+      && countClass(emptyCastView, 'dlg__bg-img') === 1,
+  );
+  ok(
+    '有出场角色的场景正常显示立绘',
+    countClass(dialogueView(emptyCastGame, {}, SCENES.a0_gate, 0), 'dlg__actor') === 2,
+  );
+  const wakeView = dialogueView(emptyCastGame, {}, SCENES.a0_gate, 0);
+  ok(
+    'a0_gate 开场带梦醒眨眼转场',
+    String(wakeView.className).includes('dlg--wake')
+      && countClass(wakeView, 'dlg__wake') === 1
+      && countClass(wakeView, 'dlg__lid') === 2,
+  );
+  ok(
+    '梦醒转场只在 a0_gate 第一句出现',
+    !String(emptyCastView.className).includes('dlg--wake')
+      && countClass(emptyCastView, 'dlg__wake') === 0
+      && countClass(dialogueView(emptyCastGame, {}, SCENES.a0_gate, 1), 'dlg__lid') === 0,
+  );
+  const typingDelays = [];
+  const typingStub = {
+    prepareTyping: (key, text, delay) => typingDelays.push(delay),
+    isTyping: () => false,
+    visibleTyping: (key, text) => text,
+  };
+  dialogueView(emptyCastGame, typingStub, SCENES.a0_gate, 0);
+  dialogueView(emptyCastGame, typingStub, SCENES.a0_gate, 1);
+  dialogueView(emptyCastGame, typingStub, SCENES.a0_prologue, 0);
+  ok(
+    '梦醒转场时打字机延后开打，其余场景/台词不等',
+    typingDelays[0] > 0 && typingDelays[1] === 0 && typingDelays[2] === 0,
+    JSON.stringify(typingDelays),
+  );
 }
 
 ok('序章任务进度可读', pro.prologue.taskProgress('main') === 0);

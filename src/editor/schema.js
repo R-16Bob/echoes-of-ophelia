@@ -464,8 +464,8 @@ const SCENE_FIELDS = [
     label: '出场角色',
     type: 'multiref',
     ref: 'cast',
-    required: true,
-    hint: '不在这里的角色不会出现在画面上；独白就只选一个人',
+    optional: true,
+    hint: '不在这里的角色不会出现在画面上；独白就只选一个人；一个都不选就只显示背景与台词，不显示任何立绘',
   },
   {
     key: 'next',

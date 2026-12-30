@@ -310,10 +310,11 @@ function crossChecks(data, view, issues) {
         }
       });
     }
-    const onStage = scene.cast || [];
+    // 出场角色为空是有意只显示背景，不提示说话者没上画面。
+    const onStage = Array.isArray(scene.cast) ? scene.cast : [];
     (scene.lines || []).forEach((line, index) => {
       const where = `台词 ${index + 1}`;
-      if (line.who && line.who !== NARRATOR_ID && !onStage.includes(line.who)) {
+      if (onStage.length && line.who && line.who !== NARRATOR_ID && !onStage.includes(line.who)) {
         add('warn', 'scenes', id, where, `说话者「${line.who}」不在出场角色里，画面上不会显示也不会高亮`);
       }
       if (line.who === NARRATOR_ID && line.face) {
