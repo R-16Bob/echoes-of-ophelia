@@ -70,12 +70,14 @@
   gap: 2vw; padding: 0 4vw 186px; pointer-events: none;
 }
 .dlg__stage--1 { gap: 0; }
+/* 不说话的角色靠压暗、降饱和退为陪衬，不降不透明度——立绘始终不透明，
+   背景再亮也不会从角色身上透出来。 */
 .dlg__actor {
   display: flex; align-items: flex-end;
-  transition: opacity 0.35s ease, filter 0.35s ease, transform 0.35s ease;
-  opacity: 0.5; filter: saturate(0.7) brightness(0.72); transform: translateY(8px);
+  transition: filter 0.35s ease, transform 0.35s ease;
+  filter: saturate(0.68) brightness(0.58); transform: translateY(8px);
 }
-.dlg__actor.is-speaking { opacity: 1; filter: saturate(1) brightness(1); transform: translateY(0); }
+.dlg__actor.is-speaking { filter: saturate(1) brightness(1); transform: translateY(0); }
 /* 表情半身像：外层是从「头顶线」到「对话框上沿」的裁剪窗口，内层是整张图。
    --face-scale / --face-top 来自 cast.js：把头放大到统一大小、把头顶对齐到窗口顶边，
    多出来的下半截被窗口裁掉，正好落在对话框后面。宽度按 2:3 的图放大到 1.3 倍也装得下。 */
