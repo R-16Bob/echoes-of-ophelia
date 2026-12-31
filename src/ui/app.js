@@ -33,6 +33,8 @@ import {
 } from './screens/prologue.js';
 import { modalsOverlay } from './modals.js';
 import { logDrawer, logToggle, showLog } from './log.js';
+import { createDocViewer } from './docviewer/docViewer.js';
+import { DOCUMENTS, isDocument } from '../data/documents.js';
 import { audio } from '../audio/index.js';
 import { bgmEventFor } from '../data/audio.js';
 
@@ -64,6 +66,7 @@ export class App {
       titleFlash: '',
     };
     this.logOpen = false;
+    this.docViewer = null;
     this.typewriter = { key: null, full: '', shown: 0, done: true, nextAt: 0, delay: 0, raf: 0, lastShown: -1 };
     this.typeFlip = false;
     this.game.subscribe(() => this.render());
@@ -412,6 +415,50 @@ export class App {
     this.ui.codexTab = tabId;
     this.ui.panel = 'codex';
     this.render();
+  }
+
+  // ── 文件阅读（《残响》文档阅读器） ──────────────────────
+
+  /** 懒创建阅读器：Node 测试垫片没有 body，只有浏览器里才挂到页面上。 */
+  ensureDocViewer() {
+    if (this.docViewer) return this.docViewer;
+    if (typeof document === 'undefined' || !document.body) return null;
+    this.docViewer = createDocViewer({
+      docs: DOCUMENTS,
+      root: document.body,
+      strikeMode: 'reveal',
+      showLabels: false,
+      pickup: 'first',
+      closeOnEnd: true,
+      zIndex: 9000,
+      onAdvance: () => this.audio.sfx('ui'),
+      onClose: () => {
+        this.audio.sfx('menu');
+        this.render();
+      },
+    });
+    return this.docViewer;
+  }
+
+  /**
+   * 打开一份文件。第二个参数可单次覆盖阅读器选项（strikeMode / pickup 等）。
+   * 文档表里没有这个 id、或不在浏览器环境时返回 null。
+   */
+  async openDocument(docId, overrides = {}) {
+    if (!isDocument(docId)) return null;
+    const viewer = this.ensureDocViewer();
+    if (!viewer) return null;
+    try {
+      return await viewer.open(docId, overrides);
+    } catch (error) {
+      if (typeof console !== 'undefined') console.error('[docViewer]', error);
+      return null;
+    }
+  }
+
+  /** 阅读器是否正开着：主入口的键盘处理据此让路，避免按 L 之类穿透到底层界面。 */
+  isDocumentOpen() {
+    return Boolean(this.docViewer && this.docViewer.isOpen);
   }
 
   baseScreen() {

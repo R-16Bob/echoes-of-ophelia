@@ -4,6 +4,14 @@
 
 ---
 
+## 未发布 · 图鉴「文件」与文档阅读器
+
+- **接入《残响》文档阅读器**：`src/ui/docviewer/docViewer.js` / `docViewer.css`（原包里的文档表移到 `src/data/documents.json`，演示页不随游戏发布）。纸张 / 字迹 / 墨线 / 划掉行演出 / 玩家填写处全部保留；阅读器浮在游戏之上（`z-index 9000`），Esc 关闭，回车 / 空格翻页，打开时底层界面不再响应键盘。
+- **图鉴新增「文件」分类**：标题菜单 → 图鉴 → 文件，列出 14 份可阅读文本（报纸 / 公文 / 社刊 / 笔记残页 / 信件）；卡片显示类别、摘要与「阅读」按钮，未解锁显示 `？？？` 与「拾取后记录」。
+- **解锁接口**：新增 `Game.hasDocument(id)` / `Game.collectDocument(id)` 与 `App.openDocument(id)`；图鉴记录仍存 `alice.codex.v1`，新增 `documents` 栏，旧记录读取时自动补齐。
+- **验证期默认全部解锁**：`DOCUMENTS_UNLOCKED_BY_DEFAULT = true`，改成 `false` 并在拾取处调用 `game.collectDocument(id)` 即可切回拾取解锁。开发者模式的「解锁全部图鉴 / 重置图鉴」同步覆盖文件。
+- 开发预览新增 `?dev=document&id=…`；`?dev=codex&tab=documents` 直接看文件页。
+
 ## 未发布 · 标题界面重做（正午语域）
 
 - **标题封面换成正午图**：新增插画位 `title_noon`（`assets/images/scenes/title_noon.webp`，309 KB）。标题画面不再压暗背景、不叠黑幕，只在左侧铺一层暖白雾托住文字；文字改深墨褐。序章过场与结局仍用 `title_bg`。

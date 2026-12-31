@@ -12,7 +12,7 @@ const { TALENT_LIST } = await import('../src/data/talents.js');
 const { rollCheck, checkTarget } = await import('../src/game/checks.js');
 const { getCheckValue, modSources } = await import('../src/game/stats.js');
 const { prologueHud, prologueCardsScreen, prologueCardRevealScreen, prologueDialogueScreen, dialogueView } = await import('../src/ui/screens/prologue.js');
-const { characterPanel, cluesPanel } = await import('../src/ui/screens/panel.js');
+const { characterPanel, cluesPanel, codexPanel } = await import('../src/ui/screens/panel.js');
 const { combatScreen } = await import('../src/ui/screens/combat.js');
 const { titleScreen } = await import('../src/ui/screens/meta.js');
 const {
@@ -323,6 +323,51 @@ game.newGame();
 ok('图鉴跨周目保留', game.codexHas('weapons', 'baseball_bat') && game.codexHas('enemies', 'doll'));
 const reopened = new Game();
 ok('图鉴写入本地存储并在新实例读取', reopened.codexHas('weapons', 'baseball_bat') && reopened.codexHas('enemies', 'doll'));
+
+// ── 图鉴「文件」与文档阅读器接入 ─────────────────────────
+{
+  const { CODEX_CATEGORIES } = await import('../src/data/codex.js');
+  const { DOCUMENT_LIST, DOCUMENTS, DOCUMENT_TYPES, getDocument, isDocument } = await import('../src/data/documents.js');
+  ok(
+    '图鉴包含「文件」分类',
+    CODEX_CATEGORIES.some((category) => category.id === 'documents' && category.name === '文件'),
+  );
+  ok(
+    '文件表每条都有 id / 标题 / 合法类型 / 正文块',
+    DOCUMENT_LIST.length === 14 &&
+      Object.entries(DOCUMENTS).every(([id, doc]) => doc.id === id) &&
+      DOCUMENT_LIST.every((doc) =>
+        doc.name && DOCUMENT_TYPES[doc.type] && Array.isArray(doc.content) && doc.content.length > 0),
+  );
+  ok('文件查询接口可用', isDocument('doc_letter_01') && !isDocument('nope') && getDocument('doc_letter_01').name === '信·十月');
+  ok('文档表不把下划线注释当文件', !Object.keys(DOCUMENTS).some((id) => id.startsWith('_')));
+
+  ok(
+    '文件默认全部解锁',
+    reopened.hasDocument('doc_letter_01') && reopened.codexCount('documents') === DOCUMENT_LIST.length,
+    `${reopened.codexCount('documents')} / ${DOCUMENT_LIST.length}`,
+  );
+
+  const docGame = new Game();
+  docGame.resetCodex();
+  ok('重置图鉴后文件回到未解锁', docGame.codexCount('documents') === 0 && docGame.hasDocument('doc_letter_01') === false);
+  const lockedText = textOf(codexPanel(docGame, { ui: { codexTab: 'documents' } })).replace(/\s+/g, ' ');
+  ok('未拾取的文件在图鉴里显示 ？？？与拾取提示', lockedText.includes('？？？') && lockedText.includes('拾取后记录') && !lockedText.includes('信·十月'));
+
+  ok('拾取接口首次收录返回 true', docGame.collectDocument('doc_letter_01') === true && docGame.hasDocument('doc_letter_01'));
+  ok('重复拾取不重复记录', docGame.collectDocument('doc_letter_01') === false && docGame.codexCount('documents') === 1);
+  ok('不存在的文件不会被收录', docGame.collectDocument('doc_not_exist') === false && docGame.codexCount('documents') === 1);
+  const docReopened = new Game();
+  ok(
+    '文件收录写入本地存储，且未拾取的仍保持锁定',
+    docReopened.hasDocument('doc_letter_01') && !docReopened.hasDocument('doc_letter_02'),
+  );
+  // 清掉这组试验写入的图鉴，后面的用例重新从默认（文件全解锁）开始。
+  localStorage.removeItem('alice.codex.v1');
+  const freshAfterDocs = new Game();
+  ok('清空本地记录后恢复默认全部解锁', freshAfterDocs.codexCount('documents') === DOCUMENT_LIST.length);
+}
+
 const { App } = await import('../src/ui/app.js');
 const appRoot = document.createElement('div');
 const app = new App(appRoot);
@@ -341,6 +386,17 @@ const collectText = (node, out = []) => {
   return out;
 };
 ok('标题界面（无对局）也能看到再战按钮', collectText(appRoot).some((text) => text.includes('再 战')));
+app.setCodexTab('documents');
+const documentsTabText = collectText(appRoot).join(' ').replace(/\s+/g, ' ');
+ok(
+  '图鉴文件页列出文件卡片与阅读入口',
+  documentsTabText.includes('文件 · 已记录 14 / 14')
+    && documentsTabText.includes('旧报纸·四月十一日')
+    && documentsTabText.includes('信·十月')
+    && documentsTabText.includes('阅 读'),
+);
+ok('打开不存在的文件 id 不会报错', (await app.openDocument('doc_not_exist')) === null);
+ok('Node 垫片下没有 body 时打开文件安全返回 null', (await app.openDocument('doc_letter_01')) === null);
 app.closePanel();
 app.game.newGame({ skipPrologue: true });
 app.openPanel('codex');

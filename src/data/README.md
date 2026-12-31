@@ -113,6 +113,14 @@
 - 表情图入库为带 alpha 的 `.webp`（`node scripts/measure-faces.mjs` 需要 Pillow 才能读 WebP，本机用 `py -3.9`）。
 - 新增角色只要加一条数据，再在场景的 `cast` 里写上它。
 
+## `documents.json` · 可收集文件（文档表）
+
+《残响》文档阅读器用的可阅读文本表，顶层键就是文档 id（下划线开头的键是注释，不进游戏）。每份文档含 `id` / `type`（`newspaper` 报纸、`notice` 公文、`article` 社刊、`note` 笔记残页、`letter` 信件）/ `title` / `paper` / `hand` / `where` / `pickup?` / `content`。
+
+- `content` 是块数组：纯字符串＝普通段落；对象块 `{ text, style?, hand?, input?, label? }` 按样式渲染（`kicker` / `h1` / `h2` / `to` / `byline` / `sig` / `hand` / `strike` / `blank` / `poem` / `quote`）。完整字段见 `src/ui/docviewer/README.md`。
+- 本文档表由阅读器原包提供，**不走内容编辑器**；需要增删文件时直接改 JSON（或整表替换），图鉴条目会自动跟着变。
+- `documents.js` 里的 `DOCUMENTS_UNLOCKED_BY_DEFAULT` 控制验证期是否默认全部解锁；正式改为拾取解锁时设成 `false`，并在拾取处调用 `game.collectDocument(id)`。
+
 ## 还没搬进来的
 
 `src/data/events.js`（本篇事件）、`enemies.js`、`skills.js`、`prologue/enemies.js`（含敌人 `cues`）仍是 `.js`。

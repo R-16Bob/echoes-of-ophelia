@@ -106,6 +106,7 @@ npm run sim -- 20     # 指定自动试玩局数
 - **物品 / 装备**：消耗品、关键物品、武器 / 服装 / 5 个饰品槽；背包装备栏悬停可看说明与技能组；随时换装，非战斗可用道具。
 - **保温杯**：既是消耗品也是武器 —— 喝一口回 2 HP、次数 -1；装备后伤害 = 1 + 剩余次数，喝空后只剩 1 点。
 - **线索系统**：检定成功可获得线索并回 2 SAN，收录在「线索」浮层里，作为后续剧情的钩子。
+- **可收集文件**：标题菜单「图鉴 · 文件」收录 14 份可阅读文本（报纸 / 公文 / 社刊 / 笔记残页 / 信件）。点「阅读」用《残响》文档阅读器渲染成纸张：段落格式、不同字迹、墨线抹名、划掉行演出与玩家填写处都保留；Esc 关闭，回车 / 空格翻页。
 - **设置**：可关闭「显示检定数值」，关闭后只显示成功 / 失败（设置存在 localStorage）。
 
 ---
@@ -137,6 +138,8 @@ OurGame/
 │  │  ├─ events.js         事件卡（含固定剧情）
 │  │  ├─ shop.js           商店货品与安全屋文案
 │  │  ├─ story.js          序章 / 结局 / 失败文本
+│  │  ├─ documents.json    可收集文件（《残响》文档表，14 份）
+│  │  ├─ documents.js      文件表封装：图鉴条目、摘要、默认解锁策略
 │  │  └─ art.js            插画 key → 文件路径
 │  ├─ game/                —— 规则层
 │  │  ├─ stats.js          属性、修正汇总、上限计算
@@ -150,6 +153,7 @@ OurGame/
 │  │  ├─ app.js            界面路由与浮层
 │  │  ├─ log.js            事件日志抽屉
 │  │  ├─ modals.js         升级 / 抽卡浮层
+│  │  ├─ docviewer/        《残响》文档阅读器（docViewer.js / docViewer.css / README）
 │  │  └─ screens/          title / map / event / combat / safe / panel / end
 │  └─ dev/preview.js       ?dev= 预览
 ├─ scripts/
@@ -189,6 +193,22 @@ OurGame/
 
 事件 / 区域插图会被裁成横幅（`object-fit: cover`，高 230–360px），主体尽量放中间。
 图片缺失时组件会自动显示「插画位 · key 等待绘制」的占位框，不会报错。
+
+---
+
+## 文件（可收集文本）与文档阅读器（未发布）
+
+1. **图鉴新增「文件」分类**：标题菜单「图 鉴」→「文件」页，每张卡片显示标题、类别、一句摘要与「阅读」按钮；未拾取时显示 `？？？` 与「拾取后记录」。记录仍存在 `alice.codex.v1` 的 `documents` 栏里，跨周目保留。
+2. **阅读器**：`src/ui/docviewer/docViewer.js` + `docViewer.css`（原生 ES Module，零依赖，样式全部限定在 `.dv-` 前缀下）。`App.ensureDocViewer()` 懒创建并挂在 `document.body` 上，层级 9000，盖在图鉴之上；Esc 或读到底后关闭，回到图鉴。阅读器打开时主入口不再响应底层界面按键。
+3. **数据**：正文在 `src/data/documents.json`（《残响》文档表原表），`src/data/documents.js` 提供 `DOCUMENT_LIST` / `getDocument` / `isDocument` 等查询，并给图鉴卡片补上 `name` / `en` / `typeName` / `excerpt`。
+4. **解锁接口（留给后续拾取逻辑）**：
+   - `game.hasDocument(id)`：是否已收集。
+   - `game.collectDocument(id)`：拾取 / 解锁一份文件并写入图鉴，第一次收录返回 `true`，未知 id 或已收录返回 `false`。
+   - `app.openDocument(id, options?)`：打开阅读器；第二个参数可单次覆盖 `strikeMode` / `pickup` 等选项。
+   - 以后在事件 / 剧情里捡到文件：`game.collectDocument('doc_letter_01'); await app.openDocument('doc_letter_01');`
+5. **验证期默认全部解锁**：`src/data/documents.js` 的 `DOCUMENTS_UNLOCKED_BY_DEFAULT = true`。本地旧图鉴记录若没有 `documents` 栏会自动补齐全部文件；开发者模式「重置图鉴」可看未解锁样式，「解锁全部图鉴」可恢复。正式改为拾取解锁时把该常量改成 `false` 即可。
+6. **预览**：`/?dev=codex&tab=documents` 看图鉴文件页；`/?dev=document&id=doc_letter_unsent_full` 直接打开某份文件。
+7. **组件说明**：阅读器自己的选项、事件与文档表格式见 `src/ui/docviewer/README.md`。
 
 ---
 

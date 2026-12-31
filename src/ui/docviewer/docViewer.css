@@ -1,0 +1,208 @@
+/* 《残响》文档阅读器 样式 —— 与 docViewer.js 配套。所有选择器限定在 .dv- 前缀下，不污染全局。 */
+
+.dv-root {
+  /* 字体：全部走系统本地字体栈，不加载任何外部资源 */
+  --dv-serif: "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  --dv-kai: "Kaiti SC", "STKaiti", "KaiTi", "楷体", "AR PL UKai CN", "Yu Mincho", "Hiragino Mincho ProN", serif;
+  --dv-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --dv-ink: #17140f;
+  --dv-alice-ink: #2d3f78;
+
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--dv-serif);
+  color: #1d1b17;
+  user-select: none;
+}
+.dv-root[hidden] { display: none; }
+
+.dv-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 6, 10, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+/* ---------- 拾取旁白 ---------- */
+.dv-pickup {
+  position: relative;
+  max-width: 640px;
+  width: 86vw;
+  color: #ece7dd;
+  font-size: 17px;
+  line-height: 2.1;
+  letter-spacing: 0.04em;
+  white-space: pre-line;
+  text-align: center;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
+}
+
+/* ---------- 纸张 ---------- */
+.dv-wrap {
+  position: relative;
+  width: min(92vw, var(--dv-w, 720px));
+  max-height: 86vh;
+  overflow: auto;
+  border-radius: 3px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.4);
+  animation: dv-paper-in 0.35s ease-out both;
+}
+.dv-paper {
+  padding: 40px 46px 48px;
+  font-size: 16px;
+  line-height: 1.95;
+  letter-spacing: 0.02em;
+  min-height: 200px;
+  background: var(--dv-bg, #f4eddc);
+  color: var(--dv-fg, #1d1b17);
+}
+
+/* 纸张类型 */
+.dv-paper-newsprint { --dv-bg: #d8d1bd; --dv-fg: #1a1815; background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.012) 0 2px, transparent 2px 4px); }
+.dv-paper-school_form { --dv-bg: #f3ebd6; --dv-fg: #221f19; border: 1px solid #b8a782; }
+.dv-paper-magazine { --dv-bg: #f6f2e8; --dv-fg: #1c1a17; }
+.dv-paper-notebook {
+  --dv-bg: #efe7d0; --dv-fg: #26221c;
+  background-image: repeating-linear-gradient(0deg, transparent 0 calc(1.95em - 1px), rgba(80, 90, 130, 0.22) calc(1.95em - 1px) 1.95em);
+  background-position: 0 40px;
+}
+.dv-paper-letter_paper { --dv-bg: #f6efe0; --dv-fg: #2a241d; --dv-w: 580px; font-size: 17px; line-height: 2.1; }
+
+/* 字迹 */
+.dv-font-print { font-family: var(--dv-serif); }
+.dv-font-hand_school { font-family: var(--dv-serif); letter-spacing: 0.08em; }
+.dv-font-hand_a { font-family: var(--dv-serif); letter-spacing: 0.1em; line-height: 2.05; }
+.dv-font-hand_b { font-family: var(--dv-kai); font-size: 1.06em; line-height: 2.1; }
+.dv-font-hand_other { font-family: var(--dv-kai); color: #2d3666; font-size: 0.95em; }
+.dv-font-hand_alice { font-family: var(--dv-kai); color: var(--dv-alice-ink); }
+
+/* ---------- 块 ---------- */
+.dv-paper > * + * { margin-top: 0.95em; }
+.dv-paper > * + .dv-p { margin-top: 1.05em; }
+.dv-paper > .dv-to + * { margin-top: 0.9em; }
+
+.dv-kicker { font-size: 0.82em; line-height: 1.6; letter-spacing: 0.18em; color: #6b6355; }
+.dv-paper > * + .dv-kicker { margin-top: 0.15em; }
+.dv-h1 { font-size: 1.45em; line-height: 1.5; font-weight: 700; margin-top: 0.5em; letter-spacing: 0.04em; }
+.dv-h2 { font-size: 1.15em; font-weight: 600; }
+.dv-to { margin-bottom: 0.2em; }
+.dv-byline { text-align: right; font-size: 0.9em; color: #5f574a; letter-spacing: 0.12em; }
+.dv-sig { text-align: right; white-space: pre-line; margin-top: 1.4em; }
+.dv-poem { white-space: pre-line; margin-left: 1.5em; line-height: 1.9; color: #3a342b; }
+.dv-quote { margin: 1em 0 1em 1.2em; padding-left: 1em; border-left: 2px solid rgba(0, 0, 0, 0.18); font-style: normal; }
+.dv-hand {
+  margin-top: 1.6em;
+  padding: 0.9em 1em 0.2em;
+  border-top: 1px dashed rgba(60, 60, 90, 0.35);
+  line-height: 2;
+  transform: rotate(-0.35deg);
+}
+.dv-paper .dv-hand + .dv-hand { margin-top: 0.2em; padding-top: 0; border-top: none; text-align: right; }
+
+/* 墨线 */
+.dv-ink {
+  background: var(--dv-ink);
+  color: transparent;
+  border-radius: 1px;
+  padding: 0 1px;
+  letter-spacing: 0.06em;
+  user-select: none;
+}
+
+/* 划掉的行：先写出，后被划（段落 .dv-strike，行内划线 .dv-struck） */
+.dv-paper .dv-strike + .dv-strike { margin-top: 0.15em; }
+.dv-struck { position: relative; display: inline; }
+.dv-struck::after {
+  content: "";
+  position: absolute;
+  left: -2px; right: -2px;
+  top: 0.6em;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.85;
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+.dv-struck:not(.dv-static)::after {
+  animation: dv-strike 0.45s ease-out both;
+  animation-delay: var(--strike, 0s);
+}
+.dv-struck.dv-static::after { transform: scaleX(1); }
+
+/* 演出用：延迟浮现；.dv-done＝跳过演出，一切定格 */
+.dv-fade { animation: dv-fade 0.35s ease-out both; animation-delay: var(--fade, 0s); }
+.dv-paper.dv-done .dv-fade { animation: none; opacity: 1; }
+.dv-paper.dv-done .dv-struck::after { animation: none; transform: scaleX(1); }
+
+/* 留白 / 玩家填写 */
+.dv-blank { min-height: 1.6em; }
+.dv-blank-input { margin-top: 0.6em; }
+.dv-label { display: block; font-size: 0.76em; font-style: italic; color: #8a8272; letter-spacing: 0.06em; margin-top: 0.4em; }
+.dv-input-wrap { display: flex; gap: 0.8em; align-items: baseline; margin-top: 0.3em; }
+.dv-input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.05em;
+  letter-spacing: 0.04em;
+  color: var(--dv-alice-ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(45, 63, 120, 0.45);
+  outline: none;
+  padding: 0 0.2em 0.15em;
+  user-select: text;
+}
+.dv-input::placeholder { color: rgba(45, 63, 120, 0.35); }
+.dv-input:focus { border-bottom-color: rgba(45, 63, 120, 0.85); }
+.dv-btn {
+  font: 0.8em var(--dv-sans);
+  letter-spacing: 0.2em;
+  padding: 0.45em 0.9em;
+  color: #e9e3d6;
+  background: #3b3528;
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.dv-btn:hover { opacity: 1; }
+.dv-written { margin-top: 0.3em; font-size: 1.08em; }
+.dv-shake { animation: dv-shake 0.4s ease-in-out; }
+
+/* ---------- 继续提示 ---------- */
+.dv-hint {
+  position: absolute;
+  right: calc(50% - min(46vw, var(--dv-w, 720px) / 2) + 14px);
+  bottom: 7vh;
+  color: #f1ece0;
+  font-size: 14px;
+  opacity: 0;
+  transform: translateY(0);
+  transition: opacity 0.25s;
+  pointer-events: none;
+}
+.dv-hint-on { opacity: 0.85; animation: dv-bob 1.4s ease-in-out infinite; }
+
+@keyframes dv-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes dv-strike { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes dv-paper-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes dv-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@keyframes dv-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  75% { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dv-root *, .dv-root *::after { animation: none !important; transition: none !important; }
+  .dv-struck::after { transform: scaleX(1); }
+}
+
+@media (max-width: 600px) {
+  .dv-paper { padding: 26px 22px 34px; font-size: 15px; }
+  .dv-hint { right: 14px; }
+}
+/* 注：部分内容可能由AI生成 */

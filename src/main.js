@@ -13,6 +13,8 @@ if (root) {
 
   window.addEventListener('keydown', (event) => {
     const game = app.game;
+    // 阅读器打开时由它自己接管键盘（Esc 关闭、回车 / 空格翻页），底层界面不响应。
+    if (app.isDocumentOpen()) return;
     if (event.key === 'l' || event.key === 'L') {
       if (app.ui.panel || game.modals.length) return;
       app.toggleLog();

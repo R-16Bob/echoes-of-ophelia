@@ -18,6 +18,7 @@ import { Combat } from './combat.js';
 import { Prologue } from './prologue.js';
 import { collectMods, getMaxHp, getMaxSan, getAttr, getAllAttrs, getWeapon, getPerCheckHpCost, ATTR_KEYS, ATTR_NAME, ATTR_CAP } from './stats.js';
 import { CODEX_CATEGORIES } from '../data/codex.js';
+import { defaultDocumentIds, isDocument } from '../data/documents.js';
 import { audio } from '../audio/index.js';
 import {
   SAVE_VERSION,
@@ -80,7 +81,7 @@ function saveSettings(settings) {
 
 // 图鉴进度与存档无关，跨周目保留在本机浏览器里。
 const CODEX_KEY = 'alice.codex.v1';
-const CODEX_CATEGORY_IDS = ['enemies', 'weapons', 'outfits', 'trinkets', 'items', 'talents', 'madness', 'virtue'];
+const CODEX_CATEGORY_IDS = CODEX_CATEGORIES.map((category) => category.id);
 
 function emptyCodex() {
   const codex = {};
@@ -90,15 +91,23 @@ function emptyCodex() {
 
 function loadCodex() {
   const codex = emptyCodex();
+  let saved = null;
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(CODEX_KEY) : null;
-    if (!raw) return codex;
-    const saved = JSON.parse(raw);
-    for (const id of CODEX_CATEGORY_IDS) {
-      if (Array.isArray(saved[id])) codex[id] = [...new Set(saved[id])];
+    if (raw) {
+      saved = JSON.parse(raw);
+      for (const id of CODEX_CATEGORY_IDS) {
+        if (Array.isArray(saved[id])) codex[id] = [...new Set(saved[id])];
+      }
+      if (Array.isArray(saved.documents)) codex.documents = codex.documents.filter(isDocument);
     }
   } catch {
     /* 坏数据就当作空图鉴。 */
+    saved = null;
+  }
+  // 旧版本地记录里没有「文件」栏：按当前默认策略补齐（验证期默认全部解锁）。
+  if (!saved || !Array.isArray(saved.documents)) {
+    codex.documents = defaultDocumentIds().filter(isDocument);
   }
   return codex;
 }
@@ -198,6 +207,22 @@ export class Game {
     this.codex = emptyCodex();
     saveCodex(this.codex);
     return this.codex;
+  }
+
+  // ── 文件（可收集文本） ────────────────────────────────
+
+  /** 是否已收集某份文件（记录在图鉴的「文件」栏里）。 */
+  hasDocument(id) {
+    return this.codexHas('documents', id);
+  }
+
+  /**
+   * 拾取 / 解锁一份文件：写进图鉴并持久化，返回是否是第一次收录。
+   * 以后事件、剧情里捡到文件时调用它；需要紧接着给玩家看，再调用 app.openDocument(id)。
+   */
+  collectDocument(id) {
+    if (!isDocument(id)) return false;
+    return this.unlockCodex('documents', id);
   }
 
   // ── 状态初始化 ─────────────────────────────────────────

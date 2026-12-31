@@ -101,6 +101,8 @@ main.js
 | `src/data/prologue/cards.js` | `EROSION_CARDS`（6）、`AWAKENING_CARDS`（8，含 `encouragement`）、`makeCardInstance`（只返回 id + 运行时计数） |
 | `src/data/prologue/meta.js` | 任务 `PROLOGUE_TASKS`、固定线索 `STORY_CLUES`、商店 `PROLOGUE_SHOP_STOCK`、固定剧情卡 `PROLOGUE_MILESTONES`、初始配置 `PROLOGUE_START` |
 | `src/data/clues.js` | 线索定义 registry：汇总 `STORY_CLUES` 与正篇/序章事件里的 `clue`，导出 `getClueDef(id)` / `resolveClue(entry)` |
+| `src/data/documents.json` | 可收集文件表（《残响》文档表，14 份：报纸 / 公文 / 社刊 / 笔记残页 / 信件），键即 id，`_` 开头的键是注释 |
+| `src/data/documents.js` | 文件表封装：`DOCUMENTS`、`DOCUMENT_LIST`、`DOCUMENT_TYPES`、`getDocument` / `isDocument`、`defaultDocumentIds`、`DOCUMENTS_UNLOCKED_BY_DEFAULT` |
 
 ### 控制器与引擎
 
@@ -122,6 +124,7 @@ main.js
 | `src/ui/screens/combat.js` | 战斗界面；序章 HUD、稳态线/BREAK、技能类型、道具 tip |
 | `src/ui/screens/panel.js` | 角色卡/背包/技能/任务/存档/设置；序章任务与卡牌渲染 |
 | `src/ui/log.js` | 事件日志；`LOG_SCREENS` 已含 `pro-map/pro-event/pro-outcome/pro-shop/pro-milestone` |
+| `src/ui/docviewer/` | 《残响》文档阅读器：`docViewer.js`（`createDocViewer`，零依赖 ES Module）、`docViewer.css`（`.dv-` 前缀）、`README.md`（选项 / 事件 / 文档表格式） |
 | `styles/prologue.css` | 序章专属样式（对话与表情半身像、地图、残响、商店、任务、ED） |
 | `src/data/audio.js` | 序章 BGM 事件：`prologueExplore/Warm/Alone/Shop/Battle/Boss/ED` |
 
@@ -510,6 +513,16 @@ cues: { break: { scene: 'cue_break_doll', once: true } }   // 触发点：break 
 - `npm run check:data` 不开浏览器跑同一套校验，改完 JSON 提交前跑一次。
 - 预览是 iframe（`src/editor/preview.html`）：把工作副本注入 `PROLOGUE_EVENTS` / `PROLOGUE_ROOMS`，再用游戏自己的 `prologueEventScreen()` 渲染，所以看到的就是游戏里的样子。
 - 还没搬进 JSON 的：`src/data/events.js`（正篇事件）、`enemies.js`、`skills.js`、`prologue/script.js`、`prologue/enemies.js`，等第二批。
+
+### 6.16 图鉴「文件」与文档阅读器（未发布）
+
+- **数据**：`src/data/documents.json` 是《残响》文档表原表（14 份）；`documents.js` 把每份文档整理成图鉴条目（`name` / `en` / `typeName` / `excerpt`，其余字段原样保留），并导出 `DOCUMENTS` 给阅读器直接用。换文档表只替换 JSON。
+- **阅读器**：`src/ui/app.js` 的 `ensureDocViewer()` 懒创建 `createDocViewer({ docs: DOCUMENTS, root: document.body, zIndex: 9000, ... })`，在浏览器里才创建（Node 测试垫片没有 `body`，`openDocument()` 安全返回 `null`）。`openDocument(id, overrides)` 是对外打开入口；`onAdvance` 播 `ui` 音效，`onClose` 播 `menu` 并 `render()` 回图鉴。`main.js` 键盘处理开头有 `app.isDocumentOpen()` 守卫，防止 `L` 等按键穿透到底层。
+- **图鉴**：`src/data/codex.js` 新增 `documents` 分类（名「文件」、提示「拾取后记录」）；`panel.js` 的 `codexEntryCard` 对 `documents` 单独渲染标题 / 类别标签 / 摘要 / 「阅读」按钮，点在 `app.openDocument(def.id)` 上。未解锁仍走通用 `？？？` 卡片。`styles/game.css` 的 `.codex-entry--doc` 负责让按钮贴底。
+- **解锁接口**：`Game.hasDocument(id)` / `Game.collectDocument(id)`；`collectDocument` 只接受文档表里的 id，走 `unlockCodex('documents', id)`，第一次收录返回 `true`。以后在事件 / 剧情里捡到文件时调用它，需要立刻给玩家看就再 `await app.openDocument(id)`。
+- **默认全部解锁**：`DOCUMENTS_UNLOCKED_BY_DEFAULT = true`。`loadCodex()` 在本地没有 `alice.codex.v1` 或旧记录缺 `documents` 栏时用 `defaultDocumentIds()` 补齐；已有 `documents` 数组（包括重置后的空数组）则尊重存档。要切回拾取解锁只需把常量改成 `false`。重置图鉴会清空文件栏，开发者模式「解锁全部图鉴」会重新解锁（含文件，因为 `CODEX_CATEGORIES` 驱动）。
+- **预览**：`?dev=codex&tab=documents` 看图鉴文件页，`?dev=document&id=doc_letter_unsent_full` 直接打开某份文件。阅读器里 `Esc` 关闭、回车 / 空格 / 点击翻页；有未提交填写处时点击不会关闭。
+- **注意**：`docViewer.css` 在 `index.html` 里单独引入，打包脚本已包含 `src/`，无需改 `build-site.mjs`。阅读器打开时假定游戏暂停输入，事件 / 剧情若在阅读中推进需自行避开。
 
 ### 6.14 打包与部署
 

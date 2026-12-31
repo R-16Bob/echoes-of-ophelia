@@ -5,6 +5,7 @@ import { ENEMIES } from './enemies.js';
 import { WEAPONS, OUTFITS, TRINKETS, ITEMS } from './equipment.js';
 import { TALENT_LIST } from './talents.js';
 import { MADNESS_CARDS, VIRTUE_CARDS } from './cards.js';
+import { DOCUMENT_LIST } from './documents.js';
 
 const CONSUMABLES = Object.values(ITEMS).filter((item) => item.type === 'consumable');
 
@@ -65,6 +66,13 @@ export const CODEX_CATEGORIES = [
     en: 'VIRTUES',
     hint: '抽到后记录',
     entries: () => Object.values(VIRTUE_CARDS),
+  },
+  {
+    id: 'documents',
+    name: '文件',
+    en: 'DOCUMENTS',
+    hint: '拾取后记录',
+    entries: () => DOCUMENT_LIST,
   },
 ];
 

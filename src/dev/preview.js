@@ -16,6 +16,7 @@ export const PREVIEW_VIEWS = [
   'inventory',
   'skills',
   'codex',
+  'document',
   'tasks',
   'clues',
   'levelup',
@@ -52,6 +53,10 @@ export function applyPreview(app) {
   if (view === 'title') return true;
   if (view === 'build') {
     app.openBuild();
+    return true;
+  }
+  if (view === 'document') {
+    app.openDocument(params.get('id') || 'doc_letter_01');
     return true;
   }
   if (view.startsWith('prologue-')) {

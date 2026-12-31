@@ -28,7 +28,7 @@ function exerciseUi(app) {
     app.openPanel(id);
     report.ui.add(`panel:${id}`);
     if (id === 'codex') {
-      for (const tab of ['enemies', 'weapons', 'items', 'talents', 'madness', 'virtue']) app.setCodexTab(tab);
+      for (const tab of ['enemies', 'weapons', 'items', 'talents', 'madness', 'virtue', 'documents']) app.setCodexTab(tab);
     }
     app.closePanel();
   }

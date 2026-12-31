@@ -572,6 +572,34 @@ function codexEntryCard(game, app, categoryId, def) {
     );
   }
 
+  if (categoryId === 'documents') {
+    return h(
+      'div',
+      { class: 'codex-entry codex-entry--doc' },
+      h(
+        'div',
+        { class: 'codex-entry__head' },
+        h('div', { class: 'codex-entry__name' }, def.name),
+        h('div', { class: 'codex-entry__en' }, def.en || ''),
+      ),
+      h('div', { class: 'tag-row' }, h('span', { class: 'tag' }, def.typeName || '文件')),
+      def.excerpt ? h('div', { class: 'codex-entry__desc' }, def.excerpt) : null,
+      h(
+        'div',
+        { class: 'codex-entry__actions' },
+        h(
+          'button',
+          {
+            class: 'btn btn--small btn--quiet',
+            dataset: { sfx: 'confirm' },
+            onclick: () => app.openDocument(def.id),
+          },
+          '阅 读',
+        ),
+      ),
+    );
+  }
+
   const tags = [];
   let desc = def.desc || def.text || def.flavor || '';
   if (categoryId === 'enemies') {
@@ -657,7 +685,7 @@ export function codexPanel(game, app) {
     h(
       'div',
       { class: 'codex__head' },
-      h('div', {}, h('div', { class: 'codex__sub' }, '遇到、获得或抽到的东西会记录在这里，跨周目保留。')),
+      h('div', {}, h('div', { class: 'codex__sub' }, '遇到、获得、抽到或拾取到的东西会记录在这里，跨周目保留。')),
       h('div', { class: 'codex__score' }, h('b', {}, `${allUnlocked} / ${allTotal}`), h('span', {}, `收集率 ${percent}%`)),
     ),
     h(
